@@ -79,6 +79,15 @@ def build_projects_router(root, service):
         try: return library.scope(identity,project_id)
         except KeyError: raise HTTPException(404,'项目不存在') from None
 
+    from .ongoing_research import build_router
+    router.include_router(build_router(library, owner))
+    from . import project_work, analyst_workspace
+    router.include_router(analyst_workspace.build_router(library, owner))
+    if getattr(service, "research_cycles", None) is not None:
+        from .research_cycles import routes
+        router.include_router(routes(service, owner))
+    router.include_router(project_work.build_router(library, owner, service))
+
     @router.get('')
     def get_index(request: Request, response: Response):
         response.headers['Cache-Control']='no-store'
@@ -91,7 +100,7 @@ def build_projects_router(root, service):
         data=body.model_dump(mode='json',exclude_unset=True); data.pop('revision')
         prior_refs=set(prior['assignments'])|set(prior['pinned'])
         for thread in (set(data['assignments'])|set(data['pinned']))-prior_refs:
-            await service.owned_thread(thread)
+            await project_work.check_assignment(service, identity, thread)
         try: return await run_in_threadpool(library.save,identity,body.revision,data)
         except ProjectConflict as exc: raise HTTPException(409,str(exc)) from None
 
@@ -108,6 +117,13 @@ def build_projects_router(root, service):
         identity=owner(request); scope(identity,project_id)
         response.headers['Cache-Control']='no-store'
         return library.search(identity,project_id,query,offset,limit)
+
+    @router.get('/{project_id}/intake')
+    def intake(project_id: UUID, request: Request, response: Response):
+        identity=owner(request)
+        scope(identity,project_id)
+        response.headers['Cache-Control']='no-store'
+        return library.intake(identity,project_id)
 
     @router.get('/{project_id}/storage')
     def storage(project_id: UUID, request: Request, response: Response):
@@ -167,7 +183,7 @@ def build_projects_router(root, service):
             if len(body)>MAX_BYTES: raise HTTPException(413,'单个文件最多20 MiB')
         filename=unquote(request.headers.get('x-file-name',''))
         revision={'parent':parent,'change_kind':change_kind,'note':note} if parent else None
-        try: return await run_in_threadpool(library.documents.add,target,filename,bytes(body),revision=revision)
+        try: return await run_in_threadpool(library.receive,target,filename,bytes(body),revision=revision)
         except KeyError: raise HTTPException(404,'原资料不属于当前项目') from None
         except (asset_versions.RevisionConflict,ProjectAssetUnavailable) as exc: raise HTTPException(409,str(exc)) from None
         except ValueError as exc: raise HTTPException(422,str(exc)) from None

@@ -18,6 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serial
 
 from sec_agent.research.reviewed_evidence_pack import canonical_digest
 from sec_agent.research_foundation.contracts import ResearchRunScope
+from .edinet_public_pdf import EdinetFiling, edinet_document_number, read_edinet_pdf
+from .public_news_copies import PublicNewsCopy
 
 
 class ConversationSourceScope(ResearchRunScope):
@@ -69,6 +71,16 @@ class ExternalSourceError(RuntimeError):
         super().__init__(code)
 
 
+def public_address_failure(code):
+    return isinstance(code, str) and (code in {'capture_resolved_address_forbidden', 'capture_dns_resolution_empty',
+                    'capture_url_invalid_or_forbidden', 'capture_host_invalid'} or code.startswith('capture_dns_resolution_failed:'))
+
+
+WEB_DISPATCH_RECONCILIATION_CODES = frozenset({
+    'deepseek_web_response_unconfirmed', 'deepseek_web_prior_call_unresolved', 'deepseek_web_dispatch_blocked'
+})
+
+
 class ExternalSearchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -82,11 +94,13 @@ class ExternalSearchRequest(BaseModel):
     search_language: str | None = Field(default=None, pattern=r'^(all|[a-z]{2,3}(-[A-Za-z]{2,4})?)$')
     start_published_date: date | None = None
     end_published_date: date | None = None
+    issuer: str | None = Field(default=None, min_length=2, max_length=160,
+        description='Exact SEC issuer name, ticker or CIK for global disclosure lookup.')
 
     @model_serializer(mode='wrap')
     def preserve_legacy_digest(self, handler):
         body=handler(self)
-        for key in ('search_backend','search_language','start_published_date','end_published_date'):
+        for key in ('issuer','search_backend','search_language','start_published_date','end_published_date'):
             if key not in self.model_fields_set:
                 body.pop(key,None)
         return body
@@ -177,9 +191,14 @@ class RetrievalCandidate(BaseModel):
     source_domain: str
     snippet: str
     published_at: str | None = None
+    publisher_first_day: date | None = Field(default=None, exclude_if=lambda value: value is None)
     discovered_at: str
     candidate_is_not_evidence: Literal[True] = True
     search_snippet_is_not_source_text: Literal[True] = True
+    original_pdf_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$",
+                                           exclude_if=lambda value: value is None)
+    attachment_release_url: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    public_news_copy: PublicNewsCopy | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ProviderAttempt(BaseModel):
@@ -196,8 +215,13 @@ class ProviderAttempt(BaseModel):
     issuer_navigation: dict | None = None
     legislation_navigation: list[dict] = Field(default_factory=list)
     candidate_filter_counts: dict[str, int] = Field(default_factory=dict)
+    candidate_trace: list[dict] = Field(default_factory=list)
     verification_failures: dict[str, int] = Field(default_factory=dict)
     unresolved_originals: list[dict] = Field(default_factory=list)
+    timing_ms: dict[str, int] = Field(default_factory=dict)
+    candidate_timings: list[dict] = Field(default_factory=list)
+    query_form: Literal['original', 'compact'] | None = None
+    public_copy_for: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_serializer(mode='wrap')
     def preserve_archived_shape(self, handler):
@@ -210,7 +234,8 @@ class ProviderAttempt(BaseModel):
             body.pop('issuer_navigation', None)
         if 'engine_http' not in self.model_fields_set:
             body.pop('engine_http', None)
-        for key in ('legislation_navigation', 'candidate_filter_counts', 'verification_failures', 'unresolved_originals'):
+        for key in ('legislation_navigation', 'candidate_filter_counts', 'candidate_trace', 'verification_failures',
+                    'unresolved_originals', 'timing_ms', 'candidate_timings', 'query_form'):
             if key not in self.model_fields_set:
                 body.pop(key, None)
         return body
@@ -312,9 +337,29 @@ def _explicit_exa_limit(exc):
     return False
 
 
-async def _exa_call(open_client, name, arguments, quota):
+_anonymous_exa_retry_at = 0.0
+
+
+def _note_anonymous_exa_limit(exc=None):
+    """Share confirmed anonymous provider throttling within this worker."""
+    global _anonymous_exa_retry_at
+    delays = [120]
+    pending = [exc] if exc is not None else []
+    while pending:
+        error = pending.pop()
+        response = getattr(error,'response',None)
+        retry = response.headers.get('retry-after','') if response is not None else ''
+        if re.fullmatch(r'[0-9]{1,6}',str(retry)):
+            delays.append(min(86400,int(retry)))
+        pending.extend(getattr(error,'exceptions',()))
+    _anonymous_exa_retry_at = max(_anonymous_exa_retry_at,time.monotonic()+max(delays))
+
+
+async def _exa_call(open_client, name, arguments, quota, *, anonymous_endpoint=False):
     if quota and quota.limited:
         raise ExternalSourceError('exa_skipped_after_task_limit')
+    if anonymous_endpoint and time.monotonic() < _anonymous_exa_retry_at:
+        raise ExternalSourceError('exa_skipped_during_provider_cooldown')
     try:
         async with open_client() as client:
             result = await client.call_tool(name, arguments)
@@ -323,11 +368,15 @@ async def _exa_call(open_client, name, arguments, quota):
             raise
         if quota:
             quota.record_limit()
+        if anonymous_endpoint:
+            _note_anonymous_exa_limit(exc)
         raise ExternalSourceError('exa_mcp_rate_limited') from exc
     if (_read_attr(result, "is_error", "isError", default=False)
             and _quota_message(' '.join(_tool_result_text(result)))):
         if quota:
             quota.record_limit()
+        if anonymous_endpoint:
+            _note_anonymous_exa_limit()
         raise ExternalSourceError('exa_mcp_rate_limited')
     return result
 
@@ -376,7 +425,8 @@ class ExaHostedMCPProvider:
             # Include connection setup/teardown, not just MCP call read time.
             async with asyncio.timeout(self.timeout_seconds):
                 result = await _exa_call(lambda: self._client(advanced=advanced),
-                    'web_search_advanced_exa' if advanced else 'web_search_exa', arguments, self.quota)
+                    'web_search_advanced_exa' if advanced else 'web_search_exa', arguments, self.quota,
+                    anonymous_endpoint=self.endpoint == EXA_HOSTED_MCP_ENDPOINT and self._client_factory is None)
         except TimeoutError as exc:
             raise ExternalSourceError('exa_mcp_search_timeout') from exc
         except ExternalSourceError:
@@ -424,6 +474,51 @@ class ExaHostedMCPProvider:
 
 
 _engine_http: ContextVar[dict | None] = ContextVar("engine_http", default=None)
+
+
+_BRAVE_CONFIRMATION_PATH = re.compile(r'/go/v1/[A-Za-z0-9_-]{40,2048}')
+
+
+def brave_confirmation_destination(html):
+    """Accept only the same HTTPS destination in Brave's two visible link controls."""
+    from bs4 import BeautifulSoup
+
+    page = BeautifulSoup(html, 'html.parser')
+    title = page.title.get_text(' ', strip=True) if page.title else ''
+    if title.casefold() != 'check this link - brave search':
+        return None
+    shown = set()
+    buttons = set()
+    for link in page.select('a[href]'):
+        href = link['href'].strip()
+        label = link.get_text(' ',strip=True)
+        if href.startswith('https://') and label == href:
+            shown.add(href)
+        if label.casefold() == 'continue to this site' and href.startswith('https://'):
+            buttons.add(href)
+    if len(shown) != 1 or shown != buttons:
+        return None
+    return next(iter(shown))
+
+
+async def resolve_brave_confirmation(url, client):
+    """Read a public search result confirmation. No script decoding or redirect following."""
+    if not _BRAVE_CONFIRMATION_PATH.fullmatch(url):
+        return None
+    import httpx
+    try:
+        async with client.stream('GET','https://search.brave.com'+url) as response:
+            if response.status_code != 200:
+                return None
+            content = bytearray()
+            async for part in response.aiter_bytes():
+                content.extend(part)
+                if len(content) > 128_000:
+                    return None
+        destination = brave_confirmation_destination(bytes(content))
+        return _canonicalize_candidate_url(destination) if destination else None
+    except (httpx.HTTPError, ExternalSourceError, ValueError):
+        return None
 
 
 class DDGSDiagnosticProvider:
@@ -474,6 +569,13 @@ class DDGSDiagnosticProvider:
         # Tool locale must reach the fallback too: DDGS otherwise defaults to
         # us-en even for an explicitly Chinese/Japanese/Korean research request.
         locale = (request.search_language or 'all').lower()
+        if not request.search_language:
+            if re.search(r'[\u3040-\u30ff]',request.query):
+                locale = 'ja-jp'
+            elif re.search(r'[\uac00-\ud7af]',request.query):
+                locale = 'ko-kr'
+            elif re.search(r'[\u3400-\u9fff]',request.query):
+                locale = 'zh-tw' if any(domain.endswith('.tw') for domain in request.include_domains) else 'zh-cn'
         regions = {'zh-cn':'cn-zh', 'zh-tw':'tw-tzh', 'zh-hk':'hk-tzh',
                    'ja-jp':'jp-jp', 'ko-kr':'kr-kr', 'en-us':'us-en',
                    'en-gb':'uk-en', 'ru-ru':'ru-ru', 'all':'wt-wt'}
@@ -496,16 +598,29 @@ class DDGSDiagnosticProvider:
                     raise ExternalSourceError("ddgs_engines_unavailable_or_partial") from exc
                 raise ExternalSourceError("ddgs_reported_no_results") from exc
             raise ExternalSourceError("ddgs_search_failed") from exc
+        inputs = [(row, str(row.get("href") or row.get("url") or "").strip())
+                  for row in rows[:request.max_results]]
+        confirmations = list(dict.fromkeys(url for _,url in inputs
+            if 'brave' in observed and observed['brave'] == 200 and _BRAVE_CONFIRMATION_PATH.fullmatch(url)))
+        resolved = {}
+        if confirmations:
+            import httpx
+            from .public_network import http_options
+            async with httpx.AsyncClient(**http_options(),timeout=10,follow_redirects=False,
+                                        limits=httpx.Limits(max_connections=3)) as client:
+                destinations = await asyncio.gather(*(resolve_brave_confirmation(url,client) for url in confirmations))
+            resolved = dict(zip(confirmations,destinations))
         hits: list[ProviderHit] = []
-        for row in rows[: request.max_results]:
-            url = str(row.get("href") or row.get("url") or "").strip()
+        for row, url in inputs:
             title = str(row.get("title") or "").strip()
             if not url or not title:
                 continue
+            destination = resolved.get(url)
             hits.append(
                 ProviderHit(
                     title=title,
-                    url=url,
+                    url=destination or url,
+                    runtime_compatibility='brave_public_link_confirmation' if destination else None,
                     snippet=str(row.get("body") or row.get("snippet") or "").strip(),
                     published_at=(
                         str(row.get("date") or "").strip() or None
@@ -555,10 +670,17 @@ class ExternalSourceDiscovery:
                 break
             if provider_role == "diagnostic" and candidates:
                 break
+            from .source_search_planning import compact_discovery_query
+            compact = compact_discovery_query(request.query) if provider.provider_id in {
+                'exa_hosted_mcp_web_search', 'searxng',
+            } else request.query
+            dispatch = request if compact == request.query else request.model_copy(update={'query':compact})
+            query_form = 'original' if dispatch is request else 'compact'
             engine_http = {}
             token = _engine_http.set(engine_http)
+            search_started = time.perf_counter()
             try:
-                hits = tuple(await provider.search(request))
+                hits = tuple(await provider.search(dispatch))
             except ExternalSourceError as exc:
                 if exc.code == 'exa_skipped_after_task_limit':
                     continue  # No provider request took place.
@@ -569,6 +691,8 @@ class ExternalSourceDiscovery:
                         returned_hits=0,
                         accepted_hits=0,
                         failure_code=exc.code,
+                        query_form=query_form,
+                        timing_ms={'engine':round((time.perf_counter()-search_started)*1000)},
                         **({"engine_http": engine_http} if engine_http else {}),
                     )
                 )
@@ -581,35 +705,48 @@ class ExternalSourceDiscovery:
                         returned_hits=0,
                         accepted_hits=0,
                         failure_code="provider_unclassified_failure",
+                        query_form=query_form,
+                        timing_ms={'engine':round((time.perf_counter()-search_started)*1000)},
                     )
                 )
                 continue
             finally:
                 _engine_http.reset(token)
 
+            filter_started = time.perf_counter()
             accepted_before = len(candidates)
             rejected_domains = 0
             rejected_overlap = 0
+            trace = []
             for provider_rank, hit in enumerate(hits, start=1):
                 if len(candidates) >= request.max_results:
-                    break
+                    trace.append({'rank':provider_rank,'disposition':'outside_candidate_window'})
+                    continue
                 try:
                     canonical_url = _canonicalize_candidate_url(hit.url)
-                except ExternalSourceError:
+                except ExternalSourceError as exc:
+                    trace.append({'rank':provider_rank,'disposition':'invalid_public_url',
+                                  'reason':'brave_public_link_unresolved'
+                                  if _BRAVE_CONFIRMATION_PATH.fullmatch(hit.url) else exc.code})
                     continue
+                entry = {'rank':provider_rank,'url':canonical_url}
                 host = str(urlsplit(canonical_url).hostname or "").lower()
                 if provider.provider_id in {'ddgs_diagnostic_fallback', 'searxng'}:
                     from .search_result_quality import has_query_overlap
                     if not has_query_overlap(request.query, hit.title, hit.snippet, canonical_url):
                         rejected_overlap += 1
+                        trace.append({**entry,'disposition':'no_query_term_overlap'})
                         continue
                 if request.include_domains and not _host_in_domains(
                     host, request.include_domains
                 ):
                     rejected_domains += 1
+                    trace.append({**entry,'disposition':'outside_requested_domains'})
                     continue
                 if canonical_url in seen_urls:
+                    trace.append({**entry,'disposition':'duplicate_public_url'})
                     continue
+                trace.append({**entry,'disposition':'queued_for_verification'})
                 seen_urls.add(canonical_url)
                 body = {
                     "provider_id": provider.provider_id,
@@ -655,6 +792,10 @@ class ExternalSourceDiscovery:
                     status="ok" if accepted else "zero_results",
                     returned_hits=len(hits),
                     accepted_hits=accepted,
+                    candidate_trace=trace,
+                    query_form=query_form,
+                    timing_ms={'engine':round((filter_started-search_started)*1000),
+                               'candidate_filter':round((time.perf_counter()-filter_started)*1000)},
                     **({'candidate_filter_counts':{
                         **({'outside_requested_domains':rejected_domains} if rejected_domains else {}),
                         **({'no_query_term_overlap':rejected_overlap} if rejected_overlap else {})}}
@@ -712,6 +853,7 @@ class ExternalCaptureRequest(BaseModel):
     render_policy: Literal["auto", "static", "hosted", "browser"] = "auto"
     minimum_useful_characters: int = Field(default=200, ge=1, le=2_000)
     timeout_seconds: float = Field(default=20.0, ge=1.0, le=60.0)
+    pdf_page: int | None = Field(default=None, ge=1, le=2000)
     transport_authority: Literal["qualification_only"] = "qualification_only"
     production_status: Literal["HOLD"] = "HOLD"
 
@@ -752,16 +894,37 @@ class ExternalCaptureRequest(BaseModel):
         return self.candidate.canonical_url
 
 
+class PDFWindow(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    first_page: int = Field(ge=1)
+    last_page: int = Field(ge=1)
+    page_count: int = Field(ge=1)
+    original_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    edinet_filing: EdinetFiling | None = Field(default=None, exclude_if=lambda value: value is None)
+    page_starts: tuple[int, ...] | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if not self.first_page <= self.last_page <= self.page_count:
+            raise ValueError("capture_pdf_invalid_window")
+        if self.page_starts is not None and (
+                len(self.page_starts) != self.last_page - self.first_page + 1
+                or self.page_starts[0] != 0 or tuple(sorted(self.page_starts)) != self.page_starts):
+            raise ValueError("capture_pdf_invalid_page_offsets")
+        return self
+
+
 class FetchedPage(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     final_url: str
     html: str = ""
     extracted_text: str | None = None
-    extraction_method: Literal["sec_edgar_html", "x_public_embed", "deepseek_hosted_notice", "hosted_reader_html", "deepseek_hosted_publication", "arxiv_api_metadata", "playwright_browser"] | None = None
+    extraction_method: Literal["sec_edgar_html", "x_public_embed", "deepseek_hosted_notice", "hosted_reader_html", "deepseek_hosted_publication", "arxiv_api_metadata", "playwright_browser", "pdfium_edinet_public_pdf"] | None = None
     origin_failure_code: str | None = None
     status_code: int | None = None
     content_type: str | None = None
+    pdf_window: PDFWindow | None = None
 
 
 class PageFetcher(Protocol):
@@ -778,6 +941,7 @@ class CaptureAttempt(BaseModel):
         "x_public_embed",
         "sec_edgar_html",
         "pypdf_static",
+        "pdfium_edinet_public_pdf",
         "trafilatura_static",
         "exa_hosted_web_fetch",
         "playwright_browser",
@@ -820,6 +984,7 @@ class CaptureReceipt(BaseModel):
         "x_public_embed",
         "sec_edgar_html",
         "pypdf_static",
+        "pdfium_edinet_public_pdf",
         "trafilatura_static",
         "exa_hosted_web_fetch",
         "playwright_browser",
@@ -832,6 +997,7 @@ class CaptureReceipt(BaseModel):
     truncated: bool
     decoded_html_utf8_sha256: str | None
     text_digest: str | None
+    pdf_window: PDFWindow | None = Field(default=None, exclude_if=lambda value: value is None)
     captured_at: str
     elapsed_ms: int = Field(ge=0)
     captured_candidate_is_not_evidence: Literal[True] = True
@@ -912,36 +1078,74 @@ class StaticHTTPPageFetcher:
         maximum_redirects: int = 5,
         maximum_response_bytes: int = 20_000_000,
         session_factory: Callable[[], Any] | None = None,
+        accept: str = 'text/html,application/xhtml+xml,application/pdf,text/plain,application/xml;q=0.9,*/*;q=0.8',
     ) -> None:
         self.guard = guard
         self.user_agent = user_agent
         self.maximum_redirects = maximum_redirects
         self.maximum_response_bytes = maximum_response_bytes
         self._session_factory = session_factory
+        self.accept = accept
 
     @staticmethod
-    def _decode(body, final_url, status_code, content_type, maximum_response_bytes):
+    def _decode(body, final_url, status_code, content_type, maximum_response_bytes, *, pdf_page=None):
+        # Retain bytes only inside an eligible project read. The successful
+        # receipt must still name this URL before the bytes can be committed.
+        from .research_capture import collect
+        collect(final_url, status_code, content_type, body)
+        if pdf_page is not None and not body.startswith(b"%PDF-"):
+            raise ExternalSourceError("capture_requested_page_is_not_an_original_pdf")
         from .spreadsheet_sources import XLSX_TYPE, spreadsheet_text
         if (content_type or '').split(';')[0] == XLSX_TYPE or urlsplit(final_url).path.lower().endswith('.xlsx'):
             return FetchedPage(final_url=final_url, extracted_text=spreadsheet_text(body,
                 maximum_characters=maximum_response_bytes), status_code=status_code, content_type=XLSX_TYPE)
         if body.startswith(b"%PDF-"):
+            document_number = edinet_document_number(final_url)
+            if document_number:
+                return read_edinet_pdf(body, final_url, status_code, document_number,
+                                       maximum_response_bytes, pdf_page=pdf_page)
             from io import BytesIO
             from pypdf import PdfReader
 
             reader = PdfReader(BytesIO(body))
-            if reader.is_encrypted or len(reader.pages) > 250:
+            if reader.is_encrypted:
                 raise ExternalSourceError("capture_pdf_not_readable_within_limits")
+            page_count = len(reader.pages)
+            if not 1 <= page_count <= 2000:
+                raise ExternalSourceError("capture_pdf_page_tree_outside_limits")
+            if pdf_page is not None and not 1 <= pdf_page <= page_count:
+                raise ExternalSourceError("capture_pdf_page_outside_document")
+            if pdf_page is not None or page_count > 250:
+                first, last = (pdf_page, pdf_page) if pdf_page is not None else (1, 3)
+            else:
+                first, last = 1, page_count
+            first_part = None
+            if pdf_page is None and page_count > 250:
+                from .public_evidence_focus import government_budget_intro
+                first_part = reader.pages[0].extract_text() or ""
+                if government_budget_intro(final_url, first_part):
+                    last = min(12, page_count)
             parts = []
+            starts = []
             characters = 0
-            for page in reader.pages:
-                part = page.extract_text() or ""
+            for index in range(first - 1, last):
+                page = reader.pages[index]
+                part = first_part if index == 0 and first_part is not None else page.extract_text() or ""
+                starts.append(characters + 2 * len(parts))
                 characters += len(part)
                 if characters > maximum_response_bytes:
                     raise ExternalSourceError("capture_pdf_text_too_large")
                 parts.append(part)
-            return FetchedPage(final_url=final_url, extracted_text="\n\n".join(parts),
-                               status_code=status_code, content_type="application/pdf")
+            joined = "\n\n".join(parts)
+            trimmed = joined.strip()
+            if not trimmed:
+                raise ExternalSourceError("capture_pdf_window_no_text_check_ocr")
+            leading = len(joined) - len(joined.lstrip())
+            window = PDFWindow(first_page=first, last_page=last, page_count=page_count,
+                               original_sha256=sha256(body).hexdigest(),
+                               page_starts=tuple(max(0, min(value - leading, len(trimmed))) for value in starts))
+            return FetchedPage(final_url=final_url, extracted_text=trimmed,
+                               status_code=status_code, content_type="application/pdf", pdf_window=window)
         # Requests defaults text/html without a charset to Latin-1.
         # That fallback is not publisher metadata and corrupts Asian
         # pages. Let the maintained decoder inspect BOM/meta/bytes;
@@ -965,7 +1169,7 @@ class StaticHTTPPageFetcher:
             content_type=content_type,
         )
 
-    async def _fetch(self, raw_url: str, timeout_seconds: float, *, transport_options=None) -> FetchedPage:
+    async def _fetch(self, raw_url: str, timeout_seconds: float, *, transport_options=None, pdf_page=None) -> FetchedPage:
         import httpx
         url = await asyncio.to_thread(self.guard.validate, raw_url)
         from .public_network import http_options
@@ -973,10 +1177,17 @@ class StaticHTTPPageFetcher:
             transport_options if transport_options is not None else http_options())))
         async with factory() as session:
             for redirect_index in range(self.maximum_redirects + 1):
+                target = urlsplit(url)
+                public_wire_html = (target.hostname == 'www.theweek.in' and (
+                    target.path == '/searchresults.html' or
+                    target.path.startswith('/wire-updates/') and target.path.endswith('.html')))
+                headers = {'Accept': 'text/html,application/xhtml+xml' if public_wire_html else self.accept}
+                # The Week serves its public HTML to the standard HTTP client
+                # profile. Use httpx's own identity on this route.
+                if self.user_agent is not None or not public_wire_html:
+                    headers['User-Agent'] = self.user_agent or 'FinSight/0.1 (public-source-reader)'
                 async with session.stream('GET', url, follow_redirects=False,
-                    timeout=timeout_seconds,
-                    headers={'User-Agent': self.user_agent or 'FinSight/0.1 (public-source-reader)',
-                        'Accept':'text/html,application/xhtml+xml,application/pdf,text/plain,application/xml;q=0.9,*/*;q=0.8'}) as response:
+                    timeout=timeout_seconds, headers=headers) as response:
                     status = int(response.status_code)
                     if status in (301, 302, 303, 307, 308):
                         if redirect_index >= self.maximum_redirects:
@@ -987,6 +1198,19 @@ class StaticHTTPPageFetcher:
                         url = await asyncio.to_thread(self.guard.validate, urljoin(url, location))
                         continue
                     if status < 200 or status >= 300:
+                        from .public_page_access import ERROR_PAGE_LIMIT, access_error_code
+                        if status in {401, 403} and response.headers.get('content-type', '').lower().startswith('text/html'):
+                            prefix = bytearray()
+                            try:
+                                async with asyncio.timeout(0.8):
+                                    async for chunk in response.aiter_bytes(chunk_size=2048):
+                                        prefix.extend(chunk[:ERROR_PAGE_LIMIT - len(prefix)])
+                                        if len(prefix) == ERROR_PAGE_LIMIT:
+                                            break
+                            except (TimeoutError, httpx.HTTPError):
+                                pass  # Keep the original HTTP status if diagnostics cannot be read.
+                            if code := access_error_code(status, response.headers, prefix):
+                                raise ExternalSourceError(code)
                         raise ExternalSourceError(f'capture_http_status_{status}')
                     declared = str(response.headers.get('Content-Length') or '').strip()
                     if declared.isdigit() and int(declared) > self.maximum_response_bytes:
@@ -998,10 +1222,10 @@ class StaticHTTPPageFetcher:
                             raise ExternalSourceError('capture_response_too_large')
                     final_url = await asyncio.to_thread(self.guard.validate, str(response.url))
                     return await asyncio.to_thread(self._decode, body, final_url, status,
-                        response.headers.get('Content-Type'), self.maximum_response_bytes)
+                        response.headers.get('Content-Type'), self.maximum_response_bytes, pdf_page=pdf_page)
         raise ExternalSourceError('capture_static_unreachable')
 
-    async def fetch(self, url: str, *, timeout_seconds: float) -> FetchedPage:
+    async def fetch(self, url: str, *, timeout_seconds: float, pdf_page=None) -> FetchedPage:
         import httpx
         try:
             # Socket inactivity limits do not bound slow headers or trickling
@@ -1010,7 +1234,16 @@ class StaticHTTPPageFetcher:
             # requests thread. The caller may investigate other candidates.
             async with asyncio.timeout(timeout_seconds):
                 try:
-                    return await self._fetch(url, timeout_seconds)
+                    return await self._fetch(url, timeout_seconds, pdf_page=pdf_page)
+                except (httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError) as exc:
+                    # Exact, idempotent, non-metered GET under the original deadline.
+                    # A certificate failure requires a corrected transport.
+                    if 'certificate' in str(exc).casefold():
+                        raise
+                    await asyncio.sleep(0.15)
+                    page = await self._fetch(url, timeout_seconds, pdf_page=pdf_page)
+                    return page.model_copy(update={'origin_failure_code':
+                        'capture_static_transport_interrupted;single_retry_succeeded'})
                 except ExternalSourceError as exc:
                     from .public_network import forbidden_retry_options
                     options = forbidden_retry_options() if (exc.code == 'capture_http_status_403'
@@ -1018,7 +1251,7 @@ class StaticHTTPPageFetcher:
                     if options is None:
                         raise
                     try:
-                        page = await self._fetch(url, timeout_seconds, transport_options=options)
+                        page = await self._fetch(url, timeout_seconds, transport_options=options, pdf_page=pdf_page)
                     except ExternalSourceError as retry:
                         raise ExternalSourceError('capture_http_status_403;local_proxy:' + retry.code) from retry
                     return page.model_copy(update={'origin_failure_code':
@@ -1280,6 +1513,7 @@ class ExternalSourceCapture:
         *,
         guard: PublicURLGuard,
         static_fetcher: PageFetcher | None = None,
+        pdf_fetcher: StaticHTTPPageFetcher | None = None,
         hosted_fetcher: PageFetcher | None = None,
         browser_fetcher: PageFetcher | None = None,
         extractor: Callable[[str], str] = trafilatura_extract_text,
@@ -1288,6 +1522,7 @@ class ExternalSourceCapture:
     ) -> None:
         self.guard = guard
         self.static_fetcher = static_fetcher
+        self.pdf_fetcher = pdf_fetcher
         self.hosted_fetcher = hosted_fetcher
         self.browser_fetcher = browser_fetcher
         self.extractor = extractor
@@ -1330,6 +1565,8 @@ class ExternalSourceCapture:
         methods: list[
             tuple[
                 Literal[
+                    "pypdf_static",
+                    "pdfium_edinet_public_pdf",
                     "trafilatura_static",
                     "exa_hosted_web_fetch",
                     "playwright_browser",
@@ -1346,6 +1583,11 @@ class ExternalSourceCapture:
             methods.append(("exa_hosted_web_fetch", self.hosted_fetcher))
         if request.render_policy in {"auto", "browser"} and self.browser_fetcher:
             methods.append(("playwright_browser", self.browser_fetcher))
+        edinet_document = edinet_document_number(requested_url)
+        if edinet_document or request.pdf_page is not None:
+            pdf_method = "pdfium_edinet_public_pdf" if edinet_document else "pypdf_static"
+            pdf_origin = self.static_fetcher if edinet_document and request.pdf_page is None else self.pdf_fetcher
+            methods = [(pdf_method, pdf_origin or StaticHTTPPageFetcher(guard=self.guard))]
         if request.render_policy in {"browser", "hosted"} and not methods:
             missing_method = (
                 "playwright_browser"
@@ -1380,6 +1622,7 @@ class ExternalSourceCapture:
             "x_public_embed",
             "sec_edgar_html",
             "pypdf_static",
+            "pdfium_edinet_public_pdf",
             "trafilatura_static",
             "exa_hosted_web_fetch",
             "playwright_browser",
@@ -1389,16 +1632,21 @@ class ExternalSourceCapture:
         from .scholarly_sources import arxiv_locator
         scholarly_locator = arxiv_locator(requested_url)
         exact_scholarly_record = scholarly_locator is not None and scholarly_locator[0] == 'api'
-        if exact_public_post or exact_scholarly_record:
+        news_copy = request.candidate.public_news_copy
+        if exact_public_post or exact_scholarly_record or news_copy:
             # Hosted page text cannot replace an unavailable/version-rejected
             # post while retaining the original post's identity and timestamp.
             methods = [(method, fetcher) for method, fetcher in methods if method == 'trafilatura_static']
         for method, fetcher in methods:
             try:
-                page = await fetcher.fetch(
-                    requested_url,
-                    timeout_seconds=request.timeout_seconds,
-                )
+                page_args = {"pdf_page":request.pdf_page} if request.pdf_page is not None else {}
+                page = await fetcher.fetch(requested_url, timeout_seconds=request.timeout_seconds, **page_args)
+                if edinet_document and (page.final_url != requested_url or
+                        page.extraction_method != "pdfium_edinet_public_pdf" or not page.pdf_window):
+                    raise ExternalSourceError("capture_edinet_pdf_identity_unverified")
+                if request.candidate.original_pdf_sha256 and (
+                        not page.pdf_window or page.pdf_window.original_sha256 != request.candidate.original_pdf_sha256):
+                    raise ExternalSourceError("capture_public_pdf_changed_since_discovery")
                 if exact_public_post and page.extraction_method != 'x_public_embed':
                     raise ExternalSourceError('x_original_not_verified')
                 if exact_scholarly_record and page.extraction_method != 'arxiv_api_metadata':
@@ -1423,6 +1671,9 @@ class ExternalSourceCapture:
                     if page.extracted_text is not None
                     else self.extractor(page.html).strip()
                 )
+                if news_copy and (final_url != requested_url
+                        or sha256(text.encode()).hexdigest() != news_copy.text_sha256):
+                    raise ExternalSourceError("public_news_copy_changed_since_discovery")
             except ExternalSourceError as exc:
                 attempts.append(
                     CaptureAttempt(
@@ -1434,6 +1685,9 @@ class ExternalSourceCapture:
                 )
                 text = ""
                 page = None
+                if exc.code in {'capture_browser_verification_required','capture_http_status_401', 'capture_http_status_402', 'capture_http_status_429',
+                                'sec_http_401', 'sec_http_402', 'sec_http_429'} or public_address_failure(exc.code):
+                    break
             except Exception:
                 attempts.append(
                     CaptureAttempt(
@@ -1521,6 +1775,8 @@ class ExternalSourceCapture:
             "transport_authority": request.transport_authority,
             "production_status": request.production_status,
         }
+        if last_page.pdf_window is not None:
+            body["pdf_window"] = last_page.pdf_window.model_dump(mode="json")
         return CaptureReceipt(**body, receipt_digest=canonical_digest(body))
 
     def _failure_receipt(
@@ -1771,6 +2027,9 @@ def _require_public_address(raw_address: str) -> None:
 
 
 def _resolve_host(host: str) -> tuple[str, ...]:
+    from .public_network import public_dns_proxy, resolve_public_dns
+    if proxy := public_dns_proxy():
+        return resolve_public_dns(host, proxy)
     rows = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
     return tuple(sorted({str(row[4][0]) for row in rows}))
 

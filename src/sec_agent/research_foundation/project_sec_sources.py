@@ -82,6 +82,15 @@ class ProjectSecSources:
         with self.library.documents.connect() as db:
             db.execute('UPDATE project_sec_versions SET body=? WHERE scope=? AND version=?',
                        (json.dumps(body), scope, version))
+        if body['status']=='complete':
+            # Indexing is recoverable independently of the immutable network capture.
+            try:
+                from .financial_disclosures import index
+                body['financial_index']=index(self.library,owner,project,version)
+            except Exception as exc:
+                import logging
+                logging.getLogger(__name__).warning('financial_index_failed type=%s',type(exc).__name__)
+                body['financial_index']={'status':'pending','message':'原件已保存，请在研究模型中重试字段入库。'}
         return body
 
     def _saved(self, owner, project, version):

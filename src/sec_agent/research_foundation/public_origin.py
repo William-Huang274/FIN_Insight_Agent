@@ -71,10 +71,13 @@ class PublicOriginFetcher:
 
     async def fetch(self, url, *, timeout_seconds):
         from .publisher_state_metadata import hydration_incomplete
+        from .official_publication_dates import government_budget_release_navigation
         started = time.monotonic()
         try:
             page = await self.static.fetch(url, timeout_seconds=timeout_seconds)
-            if page.extracted_text is not None or not (needs_render(page.html) or hydration_incomplete(page.html, page.final_url)):
+            if (page.extracted_text is not None
+                    or government_budget_release_navigation(page.final_url, page.html)
+                    or not (needs_render(page.html) or hydration_incomplete(page.html, page.final_url))):
                 return page
             failure = 'capture_dynamic_shell'
         except ExternalSourceError as exc:

@@ -137,12 +137,14 @@ def build_report_session_graph(*, writer, verifier, artifacts, initial, audits=N
             target = "research_revision"
         if target == "quick_writer" and quick_writer is None:
             raise ValueError("quick_answer_not_configured")
+        message_id=config.get('configurable',{}).get('finsight_request_message_id')
         return Command(update={"request_action": action.action, "message": message,
             "revision_target": action.target.model_dump(mode="json") if action.target else None,
             "handled_revision_request_ids": [*state.get("handled_revision_request_ids", []), str(action.target.request_id)]
                 if action.target else state.get("handled_revision_request_ids", []),
             "phase": "working", "conversation": [{"role": "user", "content": action.message,
-                "action": action.action, "answer_mode": action.answer_mode}]}, goto=target)
+                "action": action.action, "answer_mode": action.answer_mode,
+                **({"request_message_id":message_id} if message_id else {})}]}, goto=target)
 
     def seed(state, role):
         current_artifacts = artifacts(state) if callable(artifacts) else artifacts
@@ -274,6 +276,7 @@ def session_audit_sinks(audit_root):
                 filename = 'research-activity.jsonl'
             with lock, (audit_root / filename).open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(event, ensure_ascii=False) + "\n")
+        write.generation_root = audit_root
         return write
     return sink("model-call-events.jsonl"), sink("model-context-reasoning.private.jsonl")
 

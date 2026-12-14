@@ -44,7 +44,10 @@ def legislation_tool(*, thread_id, cache_root, research_as_of=None, api=None, or
         query is a Congress.gov bill URL (overview or /text), or explicit
         congress/type/number, e.g. 119/hr/1. Never guess Congress from a bare number.
         For a topic, first use read_public_source search to identify a bill.
-        record identifies the bill; texts lists versions and exact read_public_source
+        record identifies the bill. If its official latestAction explicitly gives the
+        public-law number and enactment date, use it for those facts. Use actions
+        when that record is withheld or the question needs the procedural history.
+        texts lists versions and exact read_public_source
         calls for verified GovInfo renditions; actions reads procedural records.
         API metadata is not bill full text or proof of enactment. Choose versions,
         read their actual text and assess policy status. Paginate using next_offset;

@@ -1,0 +1,16 @@
+.rc-panel,.rc-outline{margin:.6rem 0;line-height:1.65;overflow-wrap:anywhere;text-align:left}
+.rc-panel summary,.rc-outline summary{cursor:pointer;padding:.36rem 0}
+.rc-panel svg,.rc-list svg{vertical-align:middle}
+.rc-list{padding:.6rem .2rem;max-width:62rem}
+.rc-tools{display:flex;gap:.35rem;flex-wrap:wrap;margin-bottom:.55rem}
+.rc-list .rc-tools button,.rc-list input{width:auto;display:inline-flex;align-items:center;gap:.33rem;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:7px;padding:.36rem .7rem}
+.rc-list .rc-tools button[aria-pressed=true],.rc-outline span{background:color-mix(in srgb,#6575fa 16%,transparent);font-weight:600}
+.rc-list input{display:block;width:100%;max-width:30rem;margin:.45rem 0}
+.rc-list article{border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);margin-top:.7rem;padding:.7rem 0}
+.rc-list p,.rc-outline p{white-space:pre-wrap;margin:.35rem 0}
+.rc-list blockquote{border-left:3px solid #b58a43;margin:.55rem 0;padding-left:.65rem}
+.rc-list a{text-decoration:underline;text-underline-offset:.18em}
+.rc-list .rc-warn{font-weight:650;border-left:3px solid #cb9034;padding-left:.6rem}
+.rc-list .rc-panel,.rc-outline details{padding-left:1rem;font-size:.94em}
+.rc-outline span{border-radius:4px;padding:.15rem .36rem;margin-right:.5rem}
+.rc-outline code{display:block;white-space:pre-wrap;overflow-wrap:anywhere}

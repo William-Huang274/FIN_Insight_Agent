@@ -12,16 +12,28 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .external_sources import ExternalSourceError, ProviderHit, _engine_http
+from .external_sources import ExternalSourceError, ProviderHit, _engine_http, _host_in_domains
 
 SearchBackend = Literal['auto', 'bing', 'bing_china', 'baidu', 'github', 'bilibili']
 ENGINES = {'bing': 'bing', 'bing_china': 'bing china', 'baidu': 'baidu',
-           'github': 'github', 'bilibili': 'bilibili'}
+           'github': 'github', 'bilibili': 'bilibili', 'yahoo': 'yahoo',
+           'yandex': 'yandex', 'naver': 'naver'}
+_GENERAL_ENGINES = {'bing', 'bing_china', 'yahoo', 'yandex', 'naver'}
+
+
+def _auto_engines():
+    value = os.environ.get('FIN_SEARXNG_AUTO_ENGINES')
+    if value is None:
+        return ('bing', 'bing_china')
+    configured = tuple(dict.fromkeys(name.strip() for name in value.split(',')))
+    if any(name not in _GENERAL_ENGINES for name in configured):
+        raise ExternalSourceError('searxng_auto_engines_invalid')
+    return configured
 
 
 def search_availability():
     """Deployment health overrides, not a claim that configured engines work."""
-    disabled = set(os.environ.get('FIN_SEARCH_DISABLED_BACKENDS', '').split(','))
+    disabled = {name.strip() for name in os.environ.get('FIN_SEARCH_DISABLED_BACKENDS', '').split(',')}
     return {'disabled_backends': [name for name in ENGINES if name in disabled],
             'reason': os.environ.get('FIN_SEARCH_DISABLED_REASON', 'deployment_health_check_failed'),
             'alternative': {'tool': 'read_public_source',
@@ -32,6 +44,7 @@ def search_availability():
 
 class SearxNGProvider:
     provider_id = 'searxng'
+    filters_discovery_domains = True
 
     def __init__(self, endpoint: str | None = None, *, transport=None):
         self.endpoint = (endpoint or os.environ.get('FIN_SEARXNG_URL', '')).rstrip('/')
@@ -47,7 +60,7 @@ class SearxNGProvider:
         backend = getattr(request, 'search_backend', 'auto')
         availability = search_availability()
         disabled = set(availability['disabled_backends'])
-        selected = [backend] if backend != 'auto' else ['bing', 'bing_china']
+        selected = (backend,) if backend != 'auto' else _auto_engines()
         enabled = [name for name in selected if name not in disabled]
         if not enabled:
             observed = _engine_http.get()
@@ -55,9 +68,21 @@ class SearxNGProvider:
                 for name in selected:
                     observed['searxng:' + ENGINES[name]] = 'disabled: ' + availability['reason'][:120]
             raise ExternalSourceError('searxng_selected_engines_disabled_use_auto_or_other_backend')
-        # Baidu is explicitly selectable, never silently added to the default.
+        requested_engines = {ENGINES[name] for name in enabled}
         engines = ','.join(ENGINES[name] for name in enabled)
-        language = getattr(request, 'search_language', None) or ('zh-CN' if backend in {'bing_china', 'baidu', 'bilibili'} else 'all')
+        domains = getattr(request, 'include_domains', ())
+        language = getattr(request, 'search_language', None)
+        if not language:
+            if backend in {'bing_china', 'baidu', 'bilibili'}:
+                language = 'zh-CN'
+            elif backend == 'auto' and re.search(r'[\u3040-\u30ff]', request.query):
+                language = 'ja-JP'
+            elif backend == 'auto' and re.search(r'[\uac00-\ud7af]', request.query):
+                language = 'ko-KR'
+            elif backend == 'auto' and re.search(r'[\u3400-\u9fff]', request.query):
+                language = 'zh-TW' if any(domain.endswith('.tw') for domain in domains) else 'zh-CN'
+            else:
+                language = 'all'
         try:
             async with httpx.AsyncClient(timeout=30, transport=self.transport, follow_redirects=False) as client:
                 response = await client.get(self.endpoint + '/search', params={
@@ -88,22 +113,27 @@ class SearxNGProvider:
         for row in data['results']:
             if not isinstance(row, dict) or row.get('is_ad') or row.get('sponsored'):
                 continue
-            if not set(row.get('engines') or []) & set(engines.split(',')):
+            if not set(row.get('engines') or []) & requested_engines:
                 continue  # Never present an unrequested engine as the selected one.
             url, title = str(row.get('url') or ''), str(row.get('title') or '')
             if not title or urlsplit(url).scheme not in {'http', 'https'}:
                 continue
             host = (urlsplit(url).hostname or '').lower()
-            if site and host != site and not host.endswith('.' + site):
+            if (site and not _host_in_domains(host, (site,))) or (domains and not _host_in_domains(host, domains)):
                 rejected_sites += 1
                 continue
             # Metadata such as a repository's updated_at is NOT publication
             # of the underlying content. Verify dates at the original as usual.
+            if observed is not None:
+                for engine in set(row['engines']) & requested_engines:
+                    observed.setdefault('searxng:' + engine, 'result_received')
             hits.append(ProviderHit(title=title, url=url, snippet=str(row.get('content') or ''), published_at=None))
             if len(hits) >= request.max_results:
                 break
         if not hits and failures:
             raise ExternalSourceError('searxng_engines_unavailable')
+        if rejected_sites and observed is not None:
+            observed['searxng:outside_requested_domains'] = str(rejected_sites)
         if not hits and rejected_sites:
             raise ExternalSourceError('searxng_site_constraint_ignored')
         return tuple(hits)
@@ -115,5 +145,13 @@ class SelectedSearchDiscovery:
         self.default, self.regional = default, regional
 
     async def search(self, request):
+        if request.issuer:
+            raise ExternalSourceError('explicit_sec_issuer_requires_dated_disclosure_search')
+        # The undated surface must preserve the same literal locator as dated reads.
+        # Let normal capture check the URL again and apply its bounded read fallbacks.
+        from .dated_web_discovery import PublicLocator, is_url_query
+        from .external_sources import ExternalSourceDiscovery
+        if is_url_query(request.query):
+            return await ExternalSourceDiscovery(primary=PublicLocator()).search(request)
         target = self.regional if request.search_backend != 'auto' else self.default
         return await target.search(request)

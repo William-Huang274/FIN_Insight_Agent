@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { Database } from "lucide-react";
+import { ChartNoAxesCombined, Library, Database } from "lucide-react";
 import { ChevronRight, FolderPlus, Pin, Workflow, BookOpen, CircleUserRound, FileClock, Files, FolderOpen, House, Layers, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Radio, Settings2, ShieldCheck, X } from "lucide-react";
 import type { ProjectIndex } from "./workspaceProjects";
+import {statusLabel} from './questionGroups';
 import type { Session } from "../api/reportSessions";
 
 export const taskViews = [
@@ -11,7 +12,7 @@ export const taskViews = [
 ] as const;
 export const pageTitles: Record<string, string> = { completed: "已完成研究", home: "开始研究", studio: "研究配置", all: "全部研究", inbox: "待审阅", new: "新建研究", preferences: "外观与偏好", review: "审查意见", ...Object.fromEntries(taskViews.map(v => [v.id, v.title])) };
 export const isResearchComplete = (s: Session) => !["busy","error"].includes(s.status) && ["human_completed","human_reviewed_not_released"].includes(s.phase || "");
-export const sessionStatus = (s: Session) => s.is_draft || s.phase === "draft" ? "资料准备中" : s.status === "busy" ? "运行中" : s.status === "error" ? "执行失败" : s.phase === "research_orientation_submitted" ? "预研究完成" : s.phase === "research_needs_attention" ? "研究受阻 · 待处理" : s.phase === "single_agent_unreviewed" ? "单 Agent 结果 · 未复核" : s.phase === "human_completed" ? `人工修改 ${s.human_edit_count || s.human_edits?.length || 0} 次 · 已完成` : s.phase === "human_reviewed_not_released" ? "已人工审阅" : s.status === "interrupted" ? "等待审阅" : "已保存";
+export const sessionStatus = (s: Session) => statusLabel(s,s.phase === "research_orientation_submitted" ? "预研究完成" : s.phase === "research_needs_attention" ? "研究受阻 · 待处理" : s.phase === "single_agent_unreviewed" ? "单 Agent 结果 · 未复核" : s.phase === "human_completed" ? `人工修改 ${s.human_edit_count || s.human_edits?.length || 0} 次 · 已完成` : s.phase === "human_reviewed_not_released" ? "已人工审阅" : "已保存");
 
 export function WorkspaceNavigation({ sessions, id, page, collapsed, onCollapse, navigate, projects, onProjects, editingDisabled, onOpenProject }: { sessions: Session[]; id: string; page: string; collapsed: boolean; onCollapse: () => void; navigate: (page: string, id?: string) => void; projects: ProjectIndex; onProjects: (index: ProjectIndex) => Promise<boolean>; editingDisabled: boolean; onOpenProject: (id:string)=>void }) {
   const dataArea = ["library", "financial-data"].includes(page);
@@ -26,6 +27,8 @@ export function WorkspaceNavigation({ sessions, id, page, collapsed, onCollapse,
     {dataArea ? <><nav className="fs-global-nav" aria-label="资料与数据导航"><button aria-current={page==="library"?"page":undefined} onClick={()=>go("library")}><BookOpen size={17}/><span>公司资料库</span></button><button aria-current={page==="financial-data"?"page":undefined} onClick={()=>go("financial-data")}><Database size={17}/><span>财务数据</span></button></nav><div className="fs-library-guide">查阅公开资料与财务数据覆盖。研究问题、底稿和历史报告在研究工作台中。</div></> : <>
     <button className="fs-create" title="新建研究" onClick={() => go("new")}><Plus size={17} /><span>新建研究</span></button>
     <a className="fs-assistant-entry" href="/workspace/assistant"><MessageSquare size={17}/><span>通用对话</span></a>
+    <a className="fs-assistant-entry" href="/workspace/markets"><ChartNoAxesCombined size={17}/><span>市场行情</span></a>
+    <a className="fs-assistant-entry" href="/workspace/assets?view=library"><Library size={17}/><span>知识库</span></a>
     <a className="fs-assistant-entry" href="/workspace/projects"><FolderOpen size={17}/><span>所有项目</span></a>
     <a className="fs-assistant-entry" href="/workspace/assets?view=files"><Database size={17}/><span>资料库</span></a>
     <nav aria-label={mobile ? "移动工作区导航" : "工作区导航"} className="fs-global-nav">{[

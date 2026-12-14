@@ -26,7 +26,9 @@ async def remember_research(sdk, thread_id, owner):
     return {'memory_id':key,**value}
 
 
-def research_memory_tools(sdk,owner):
+def research_memory_tools(sdk,owner, *, thread_id=None, attachments_root=None):
+    from .personal_history import PersonalSourceAccess
+    access = PersonalSourceAccess(sdk, owner, thread_id, attachments_root, 'research_workbench')
     from .conversation_agent import GrantedTool
     namespace=['finsight-research-memory',owner]
 
@@ -41,7 +43,8 @@ def research_memory_tools(sdk,owner):
         if offset<0:raise ToolException('offset必须为非负整数')
         result=await sdk.store.search_items(namespace,limit=50,offset=offset)
         rows=result['items']
-        return {'items':[{'memory_id':r['key'],**r['value']} for r in rows if not query or query.casefold() in r['value']['title'].casefold()],
+        matches = [r for r in rows if not query or query.casefold() in r['value']['title'].casefold()]
+        return {'items':[{'memory_id':r['key'],**r['value']} for r in await access.visible(matches)],
             'next_offset':offset+50 if len(rows)==50 else None,'notice':'目录按标题检索；无匹配不代表没有资料。可留空浏览。'}
 
     @tool
@@ -55,9 +58,8 @@ def research_memory_tools(sdk,owner):
         if offset<0:raise ToolException('offset必须为非负整数')
         row=await sdk.store.get_item(namespace,memory_id)
         if not row:raise ToolException('当前用户没有这份研究记忆')
-        ref=row['value'];thread=await sdk.threads.get(ref['source_thread'])
-        if thread.get('metadata',{}).get('owner_id','local-pilot')!=owner:raise ToolException('原研究权限已变化')
-        state=await sdk.threads.get_state(ref['source_thread'],checkpoint={'checkpoint_id':ref['checkpoint_id'],'checkpoint_ns':''})
+        ref = row['value']
+        state = await access.checkpoint(ref)
         values=state.get('values',{})
         if region=='numbers':
             entries=list((values.get('report') or {}).get('citations',{}).items())

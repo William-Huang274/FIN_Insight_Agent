@@ -1,0 +1,26 @@
+ .rr{padding:18px 0 24px;border-bottom:1px solid #8793a44d;margin-bottom:20px;overflow-wrap:anywhere;min-width:0}
+.rr .rr-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
+.rr h2{margin:0 auto 0 0}.rr h3{margin:20px 0 8px;font-size:1.02rem}
+.rr :is(input,select,button){max-width:100%;min-width:0}.rr .rr-line select{max-width:min(100%,420px)}
+.rr details{padding:8px 0}.rr details details{margin-left:16px}
+.rr summary{cursor:pointer;font-weight:600}.rr .rr-row{padding:8px 0;border-bottom:1px solid #8793a433}
+.rr .rr-row small{display:block}.rr .rr-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:20px}
+.rr .rr-pair>div,.rr details>div{max-height:55vh;overflow:auto;line-height:1.75}
+.rr a svg{vertical-align:middle}.rr>small{display:block;line-height:1.6}
+
+.rr-revisions article,.rr-revisions details section{padding:1rem 0;border-bottom:1px solid #8996a740;overflow-wrap:anywhere}
+.rr-revisions summary,.wp-basis summary{cursor:pointer;padding:.55rem 0}
+.rr-revisions .rr-pair>div{padding:.75rem;background:#8996a710;border-inline-start:3px solid #8996a7;min-width:0}
+.rr-revisions .rr-pair>div+div{border-color:#249579}
+.rr-revisions p,.wp-basis p{white-space:pre-wrap;overflow-wrap:anywhere;margin:.35rem 0 .85rem}
+.wp-basis{padding:.7rem 0;line-height:1.65}
+
+.rr [hidden]{display:none!important}
+.rr-focus{position:fixed;inset:0;z-index:90;background:var(--background,Canvas);padding:1rem;overflow:auto}
+.rr-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;border-bottom:1px solid #8791ac55;padding:.5rem 0;margin-bottom:1rem}
+.rr-tabs button[aria-pressed=true]{color:#4752cb;border-bottom:3px solid currentColor;background:#8791ac15}
+.rr-tabs button:nth-child(4){margin-left:auto}
+.rr-receipt,.rr-dependency{background:#7284b010;border-inline-start:3px solid #7884b5;padding:.65rem .9rem;margin:.5rem 0;overflow-wrap:anywhere}
+.rr-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem}
+.rr-columns>section{min-width:0;overflow:auto;max-height:76vh}
+@media(max-width:980px){.rr-columns{display:block}.rr-columns>section{max-height:none}}

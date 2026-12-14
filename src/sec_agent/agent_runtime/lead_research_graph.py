@@ -118,13 +118,16 @@ _PLANNED_LEAD_TOOLS = {
 
 
 def lead_tool_models(*, require_execution_plan=False, source_read_enabled=False, assistance=False, orientation_only=False,
-                     orientation_source_space='library'):
+                     orientation_source_space='library', include_history=False):
     if orientation_only:
         from .research_orientation import SubmitResearchOrientationAction, OrientationLibraryReadAction, OrientationOrganizationReadAction
         from .research_feedback import ReportResearchIssuesAction
         if orientation_source_space not in {'library','organization'}:
             raise ValueError('orientation_source_space_not_supported')
         reader = OrientationOrganizationReadAction if orientation_source_space == 'organization' else OrientationLibraryReadAction
+        if include_history and orientation_source_space == 'library':
+            from .research_orientation import PersonalOrientationReadAction
+            reader = PersonalOrientationReadAction
         return {"SubmitResearchOrientationAction": SubmitResearchOrientationAction,
                 "ReportResearchIssuesAction": ReportResearchIssuesAction,
                 **({"RequestSourceAction": reader} if source_read_enabled else {})}
@@ -210,7 +213,7 @@ def lead_capability_catalog(rows):
     contracts. Do not tell the Lead all workers are restricted to the seed's
     ticker/topics or inherit its satisfied routes.
     """
-    keys = {"capability_ref", "actions", "source_spaces", "scope", "numeric_policy",
+    keys = {"capability_ref", "actions", "source_spaces", "scope", "numeric_policy", "history_usage",
             "known_non_capabilities", "candidate_is_not_evidence", "answer_free", "grants_authority"}
     return [{**{key: value for key, value in row.items() if key in keys},
              **({"capability_limit_scope": "known_non_capabilities describes this query interface only. It does not prove that the issuer, uploaded originals or external sources lack those disclosures. Inspect sources before making availability claims."}
@@ -266,6 +269,10 @@ def build_lead_research_graph(
         raise LeadResearchError('lead_tool_capacity_invalid')
     allowed = set(allowed_branch_ids)
     orientation_space = (orientation_context or {}).get('source_space', 'library')
+    history_enabled = orientation_only and orientation_space == 'library' and any(
+        'history' in row.get('source_spaces', []) for row in expected_input.l0_context.capability_summaries)
+    if history_enabled:
+        orientation_context = {**(orientation_context or {}), 'include_history': True}
     if open_task_scope is None:
         open_task_scope = bool(expected_input and expected_input.task.case_id.startswith('research:'))
     from .research_contracts import task_binding_branch
@@ -273,7 +280,7 @@ def build_lead_research_graph(
         return set(tags).issubset(allowed) and (open_task_scope or len(tags) == 1)
     planning_tools = lead_tool_models(require_execution_plan=require_execution_plan,
         source_read_enabled=source_reader is not None, orientation_only=orientation_only,
-        orientation_source_space=orientation_space)
+        orientation_source_space=orientation_space, include_history=history_enabled)
     if orientation_only and (source_reader is None or seed_workpapers or recovery_tasks or unfinished_only):
         raise LeadResearchError("orientation_requires_fresh_read_only_research_scope")
     if orientation_only and expected_input is not None and not any(
@@ -441,7 +448,7 @@ def build_lead_research_graph(
                     'feedback_policy': 'User opinions guide this task, not source evidence or permission to change the library. A request_check choice alone does not enable web tools.'}
             operations = (['catalog', 'outline', 'search', 'read'] if orientation_space == 'organization'
                 else ['catalog', 'search', 'read', 'related', 'observations', 'company', 'data'])
-            request['capabilities'] = [{**row, 'source_spaces': [orientation_space], 'actions': operations}
+            request['capabilities'] = [{**row, 'source_spaces': [orientation_space, 'history'] if history_enabled else [orientation_space], 'actions': operations}
                 for row in request['capabilities'] if orientation_space in row.get('source_spaces', [])]
         request["context_digest"] = canonical_sha256(request)
         response = model_turn(request)

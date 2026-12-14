@@ -1,5 +1,6 @@
 """User research scope over native run configuration, never provider authority."""
 from copy import deepcopy
+from .model_choices import GPT
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
@@ -10,7 +11,7 @@ DeliveryIntent = Literal["answer", "workpaper", "report"]
 class ExecutionOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mode: Literal["standard", "auto", "selected", "single", "normal"] = "standard"
-    model: Literal["default", "deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"] = "default"
+    model: Literal["default", "deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"] | GPT = "default"
     runtime_profile: str | None = Field(default=None, pattern=r"^sol-high-flash@[a-f0-9]{64}$")
     delivery_intent: DeliveryIntent = Field(default="report",
         description="Requested deliverable, independent of actor count or research scope. Omitted legacy configurations retain their report workflow; this field grants no execution or review authority.")

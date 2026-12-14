@@ -149,12 +149,12 @@ class ResearchDataMCPDependencies:
     """Ports supplied by FIN domain services; this module owns transport only."""
 
     method_reader: MethodReader
-    local_knowledge_reader: LocalKnowledgeReader
-    reviewed_evidence_search_reader: EvidenceSearchReader
-    reviewed_evidence_reader: EvidenceReader
-    financial_fact_reader: FinancialFactReader
-    external_discovery: ExternalSourceDiscovery
-    external_capture: ExternalSourceCapture
+    local_knowledge_reader: LocalKnowledgeReader | None = None
+    reviewed_evidence_search_reader: EvidenceSearchReader | None = None
+    reviewed_evidence_reader: EvidenceReader | None = None
+    financial_fact_reader: FinancialFactReader | None = None
+    external_discovery: ExternalSourceDiscovery | None = None
+    external_capture: ExternalSourceCapture | None = None
     legacy_reviewed_evidence_cell_reader: CellReader | None = None
     legacy_numeric_fact_cell_reader: CellReader | None = None
     source_document_reader: Callable[..., Any] | None = None
@@ -168,7 +168,7 @@ class ResearchDataMCPDependencies:
 
 def build_research_data_mcp_server(
     dependencies: ResearchDataMCPDependencies,
-    *, role_method_reader=None, source_access_check=None,
+    *, role_method_reader=None, source_access_check=None, source_guidance='',
 ) -> Any:
     """Build the thin MCP v2 surface for the active research composition.
 
@@ -225,6 +225,10 @@ def build_research_data_mcp_server(
         source_registry.remember(tool_name, body)
         return result
 
+    def when_available(port, **kwargs):
+        # Do not advertise archived data operations to tasks without these readers.
+        return server.tool(**kwargs) if port is not None else lambda fn: fn
+
     @server.tool(name="get_research_method",
         description="Read research teaching resources. Empty method_id lists the catalog and section titles; select a method_id and optional exact section title. Methods are not evidence or extra permissions.",
         structured_output=True)
@@ -259,7 +263,7 @@ def build_research_data_mcp_server(
             source_policy=source_policy,
         )
 
-    @server.tool(
+    @when_available(dependencies.local_knowledge_reader,
         name=SEARCH_LOCAL_KNOWLEDGE_TOOL,
         description=(
             "Search the versioned local knowledge base for the active research "
@@ -303,7 +307,7 @@ def build_research_data_mcp_server(
             ),
         )
 
-    @server.tool(
+    @when_available(dependencies.reviewed_evidence_search_reader,
         name=SEARCH_REVIEWED_EVIDENCE_TOOL,
         description=(
             "Discover stable IDs for already-reviewed, writer-citable Evidence. "
@@ -337,7 +341,7 @@ def build_research_data_mcp_server(
                if eligible_evidence_ids is not None else {}),
         )
 
-    @server.tool(
+    @when_available(dependencies.reviewed_evidence_reader,
         name=READ_REVIEWED_EVIDENCE_BY_ID_TOOL,
         description=(
             "Read selected writer-citable Evidence by stable evidence IDs from "
@@ -370,12 +374,15 @@ def build_research_data_mcp_server(
         )
         return remember_sources(READ_REVIEWED_EVIDENCE_BY_ID_TOOL, result)
 
-    @server.tool(
+    @when_available(dependencies.financial_fact_reader,
         name=QUERY_COMPANY_FINANCIAL_FACTS_TOOL,
         description=(
             "Query company financial facts through the injected typed SQL/domain "
             "port. Every query field is explicit in the MCP schema; there is no "
-            "free-form request object or narrative numeric fallback. Prefer catalog derived metric IDs "
+            "free-form request object or narrative numeric fallback. Use this first for covered financial "
+            "facts with a known company, period and accounting basis. If the user requests a specific "
+            "disclosure or exact table row, verify that source and read it directly when its locator is known. "
+            "Prefer catalog derived metric IDs "
             "for standard ratios and period comparisons, rather than re-entering formulas. "
             "Use the returned NumericFact IDs unchanged in workpapers, report citations and charts; "
             "formula_trace preserves inputs, period and interpretation limits."
@@ -439,7 +446,7 @@ def build_research_data_mcp_server(
         from .research_methods import REPORT_PROCESSING_TOOL_GUIDANCE
 
         @server.tool(name=READ_SOURCE_DOCUMENT_TOOL, structured_output=True,
-                     description="Read sources from runtime-enabled spaces: library catalog/company/data/related/observations/search/read; local case catalog/outline/search/read; web search/read; uploads task-only catalog/outline/search/read and inspect_image for uploaded image or PDF page. Inspect_image delegates to a vision model and returns fallible source-linked interpretation, not authoritative facts. Unavailable spaces are rejected. Use returned server document IDs, never paths or shell. Web offsets are characters. Search previews cannot be cited; source passages are not Reviewed Evidence or NumericFacts." + REPORT_PROCESSING_TOOL_GUIDANCE)
+                     description=source_guidance + "Read sources from runtime-enabled spaces: library catalog/company/data/related/observations/search/read; local case catalog/outline/search/read; web search/read; uploads task-only catalog/outline/search/read and inspect_image for uploaded image or PDF page. Inspect_image delegates to a vision model and returns fallible source-linked interpretation, not authoritative facts. Unavailable spaces are rejected. Use returned server document IDs, never paths or shell. Web offsets are characters. Search previews cannot be cited; source passages are not Reviewed Evidence or NumericFacts." + REPORT_PROCESSING_TOOL_GUIDANCE)
         async def read_source_document(
             request: SourceDocumentToolRequest, branch_id: str, run_scope: ResearchRunScope,
         ) -> SourceDocumentResult:
@@ -519,7 +526,7 @@ def build_research_data_mcp_server(
                 cell_id=cell_id.strip(),
             )
 
-    @server.tool(
+    @when_available(dependencies.external_discovery,
         name=SEARCH_EXTERNAL_SOURCES_TOOL,
         description=(
             "Discover public external locators for one branch. Results and snippets "
@@ -550,7 +557,7 @@ def build_research_data_mcp_server(
         )
         return await dependencies.external_discovery.search(request)
 
-    @server.tool(
+    @when_available(dependencies.external_capture,
         name=CAPTURE_EXTERNAL_SOURCE_TOOL,
         description=(
             "Read one bound frozen exact-URL candidate when available, otherwise "

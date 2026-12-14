@@ -11,6 +11,10 @@ from sec_agent.research_foundation.project_source_captures import CaptureRequest
 from sec_agent.research_foundation.source_document_navigation import SourceDocumentRequest
 
 
+from sec_agent.research_foundation.research_filing import FilingEdit, filing
+from sec_agent.research_foundation import project_work
+
+
 class ProfileEdit(BaseModel):
     model_config = ConfigDict(extra='forbid')
     body: str = Field(max_length=4000)
@@ -80,6 +84,34 @@ def build_asset_workspace_router(root, *, attachments_root=None, fact_mart=None,
             raise HTTPException(503, '组织检索服务尚未启用')
         return await run_in_threadpool(call, navigation_service.navigate, actor, str(project_id),
             str(draft_id), str(execution_id), str(request.base_url).rstrip('/'), body)
+
+    @router.get('/organization-projects/{project_id}/research-drafts/{draft_id}/executions/{execution_id}/suggestions')
+    def execution_suggestions(project_id: UUID, draft_id: UUID, execution_id: UUID,
+                              request: Request, response: Response, offset: int = 0):
+        from .ongoing_research import organization_proposals
+        if offset < 0:
+            raise HTTPException(422, 'offset 不能为负')
+        return organization_proposals(shared.workspace, space_business_request, identity(request, response),
+                                      str(project_id), str(draft_id), str(execution_id), offset)
+
+    def organize(project_id, request, response, body=None):
+        owner = identity(request, response, body is not None)
+        try:
+            return filing(workspace.library, owner, project_id, body)
+        except project_work.Unavailable:
+            raise HTTPException(404, "项目或会话不可用") from None
+        except project_work.Conflict as err:
+            raise HTTPException(409, str(err)) from None
+        except ValueError as err:
+            raise HTTPException(422, str(err)) from None
+
+    @router.get('/projects/{project_id}/filing')
+    def folders(project_id: UUID, request: Request, response: Response):
+        return organize(project_id, request, response)
+
+    @router.put('/projects/{project_id}/filing')
+    def file_assets(project_id: UUID, request: Request, response: Response, body: FilingEdit):
+        return organize(project_id, request, response, body)
 
     @router.get('/projects/{project_id}')
     def catalog(project_id: UUID, request: Request, response: Response):
@@ -190,7 +222,7 @@ def build_asset_workspace_router(root, *, attachments_root=None, fact_mart=None,
             if not existing['editable']:
                 raise HTTPException(409, '此资产请通过原始资料或报告编辑入口维护')
             revision = {'parent': body.base_ref.version_id, 'change_kind': 'correction', 'note': '用户在资产工作区编辑'}
-        filename = body.title if body.title.lower().endswith(('.md', '.txt')) else body.title + '.md'
+        filename = body.title if body.title.lower().endswith(('.md', '.txt', '.csv')) else body.title + '.md'
         return call(lambda: workspace.library.documents.add(scope, filename, body.text.encode(), revision=revision))
 
     @router.post('/contexts')

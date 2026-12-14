@@ -115,6 +115,7 @@ class ResearchSnapshot:
 
     def _query(self, sql, parameters=()):
         with closing(sqlite3.connect(self.path.as_uri() + '?mode=ro', uri=True)) as db:
+            db.execute('PRAGMA mmap_size=2147483647')
             db.row_factory = sqlite3.Row
             return [dict(r) for r in db.execute(sql, parameters)]
 
@@ -126,6 +127,10 @@ class ResearchSnapshot:
         return rows
 
     def read(self, source_id, as_of, *, start=0, limit=8):
+        return self._read_window(source_id, as_of, start, limit,
+            'SELECT * FROM passages WHERE source_id=? ORDER BY rowid LIMIT ? OFFSET ?')
+
+    def _read_window(self, source_id, as_of, start, limit, query):
         if not 0 <= start or not 1 <= limit <= 40:
             raise ValueError('invalid_page_window')
         sources = self._query('SELECT * FROM sources WHERE id=?', (source_id,))
@@ -136,7 +141,7 @@ class ResearchSnapshot:
             return {'status': s['access_state'], 'source': s, 'items': []}
         if not s['eligible']:
             return {'status': 'ineligible_vintage_or_date', 'source': s, 'items': []}
-        items = self._query('SELECT * FROM passages WHERE source_id=? ORDER BY rowid LIMIT ? OFFSET ?', (source_id, limit+1, start))
+        items = self._query(query, (source_id, limit+1, start))
         return {'status': 'readable', 'source': s, 'items': items[:limit],
                 'next_start': start+limit if len(items) > limit else None}
 

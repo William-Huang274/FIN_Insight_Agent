@@ -73,7 +73,12 @@ class SecEdgarConnector:
         ordinary = (parsed.netloc in {'data.sec.gov', 'www.sec.gov'}
                     and parsed.path.startswith(('/files/', '/submissions/', '/Archives/edgar/data/')))
         fulltext = parsed.netloc == 'efts.sec.gov' and parsed.path == '/LATEST/search-index'
-        if parsed.scheme != 'https' or not (ordinary or fulltext):
+        fund_registry = (parsed.netloc == 'www.sec.gov' and not (parsed.query or parsed.fragment)
+                         and parsed.path == '/data-research/sec-markets-data/investment-company-series-class-information')
+        concept = (parsed.netloc == 'data.sec.gov' and not (parsed.query or parsed.fragment)
+                   and bool(re.fullmatch(r'/api/xbrl/companyconcept/CIK[0-9]{10}/(?:us-gaap|ifrs-full|dei)/'
+                                         r'[A-Za-z][A-Za-z0-9]{0,199}\.json', parsed.path)))
+        if parsed.scheme != 'https' or not (ordinary or fulltext or concept or fund_registry):
             raise SecEdgarConnectorError('Untrusted SEC endpoint', reason_code='sec_url_outside_contract')
         with self._live_lock:
             delay = self.min_interval - (time.monotonic() - SecEdgarConnector._last_live_request)
@@ -90,7 +95,10 @@ class SecEdgarConnector:
                     chunks.extend(chunk)
                     if len(chunks) > max_bytes:
                         raise SecEdgarConnectorError('SEC resource too large', reason_code='sec_resource_too_large')
-                return bytes(chunks)
+                raw = bytes(chunks)
+                from sec_agent.research_foundation.research_capture import collect
+                collect(url,200,"application/json" if concept else getattr(response,"headers",{}).get("Content-Type",""),raw)
+                return raw
         except requests.RequestException as exc:
             raise SecEdgarConnectorError('SEC request unavailable', reason_code='sec_transport_error') from exc
 

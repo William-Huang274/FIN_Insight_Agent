@@ -14,7 +14,8 @@ from hashlib import sha256
 import json
 from urllib.parse import urlsplit
 
-from .external_sources import ExternalCaptureRequest, ExternalSearchRequest, DiscoveryReceipt
+from .external_sources import (CaptureAttempt, ExternalCaptureRequest, ExternalSearchRequest, DiscoveryReceipt,
+                               ExternalSourceError, public_address_failure)
 from sec_agent.research.reviewed_evidence_pack import canonical_digest
 from .source_document_navigation import SourceDocumentRequest, SourceDocumentResult, SourceExecutionReceipt, navigate_source_nodes
 
@@ -35,9 +36,11 @@ class WebSourceReader:
         self.discovery, self.capture = discovery, capture
         self._candidates = {}
         self._captures = {}
+        self._pdf_versions = {}
         self._link_receipts = {}
         self._link_rows = {}
         self._navigation_receipts = {}
+        self._discovery_queries = {}
 
     def restore_navigation(self, receipts, *, branch_id, run_scope):
         """Host-only checkpoint restoration; never accept receipts from a model."""
@@ -97,7 +100,7 @@ class WebSourceReader:
         self._link_rows[cache_key] = rows
         return rows
 
-    async def __call__(self, *, request: SourceDocumentRequest, branch_id, run_scope):
+    async def __call__(self, *, request: SourceDocumentRequest, branch_id, run_scope, focus_pdf=True):
         if request.source_space != "web" or branch_id not in run_scope.selected_branch_ids:
             raise ValueError("web_source_scope_invalid")
         key = (run_scope.run_scope_digest, branch_id)
@@ -105,7 +108,7 @@ class WebSourceReader:
             receipt = await self.discovery.search(ExternalSearchRequest(
                 query=request.query, branch_id=branch_id, run_scope=run_scope,
                 purpose="Agent-selected public source research; no Evidence or NumericFact promotion",
-                **{k:getattr(request,k) for k in ('search_backend','search_language','include_domains','start_published_date','end_published_date') if k in request.model_fields_set},
+                **{k:getattr(request,k) for k in ('issuer','search_backend','search_language','include_domains','start_published_date','end_published_date') if k in request.model_fields_set},
                 max_results=min(request.limit, 8)))
             if any(a.model_dump().get('legislation_navigation') for a in receipt.attempted_providers):
                 self._navigation_receipts[receipt.receipt_digest]=receipt
@@ -113,11 +116,20 @@ class WebSourceReader:
             for candidate in receipt.candidates:
                 doc_id = "WEB::" + candidate.candidate_id
                 self._candidates[(*key, doc_id)] = (receipt, candidate)
+                self._discovery_queries[(*key, doc_id)] = request.query
                 items.append({"result_state": "retrieval_candidate", "document_id": doc_id,
                     "candidate_id": doc_id, "title": candidate.title, "source_url": candidate.canonical_url,
                     "publication_date": candidate.published_at, "preview": candidate.snippet,
                     "writer_citable": False, "numeric_fact_authority": False,
                     "publication_date_status": "publication_day_checked" if run_scope.data_snapshot_id == "dated-public-sources-v2" else "search_provider_metadata_not_independently_verified"})
+                if candidate.publisher_first_day:
+                    items[-1].update(publication_date=candidate.publisher_first_day.isoformat(),
+                                     version_date=candidate.published_at, original_snapshot_verified=False)
+                if candidate.public_news_copy:
+                    items[-1].update(public_news_copy=candidate.public_news_copy.model_dump(mode="json"),
+                                     publication_date=candidate.public_news_copy.publication_day.isoformat())
+                if candidate.attachment_release_url:
+                    items[-1]['attachment_release_url'] = candidate.attachment_release_url
             return SourceDocumentResult(operation="search", items=tuple(items), next_offset=None,
                 total_matches=len(items), source_snapshot_sha256=receipt.receipt_digest,
                 execution_receipt=_execution_receipt(request, receipt.receipt_digest,
@@ -135,18 +147,34 @@ class WebSourceReader:
                 pass
         if published is not None and published > run_scope.research_as_of.date():
             raise ValueError("web_source_publication_after_research_as_of")
-        capture_key = (*key, request.document_id)
+        version_key = (*key, request.document_id)
+        capture_key = (*version_key, request.pdf_page)
         result = self._captures.get(capture_key)
         if result is None:
-            result = await self.capture.capture(ExternalCaptureRequest(
-                discovery_receipt=discovery, candidate_id=candidate.candidate_id,
-                branch_id=branch_id, run_scope=run_scope, render_policy="auto",
-                max_characters=None, timeout_seconds=30))
+            try:
+                result = await self.capture.capture(ExternalCaptureRequest(
+                    discovery_receipt=discovery, candidate_id=candidate.candidate_id,
+                    branch_id=branch_id, run_scope=run_scope, render_policy="auto",
+                    max_characters=None, timeout_seconds=30, pdf_page=request.pdf_page,
+                    minimum_useful_characters=1 if request.pdf_page is not None else 200))
+            except ExternalSourceError as exc:
+                if not public_address_failure(exc.code):
+                    raise
+                attempt = CaptureAttempt(method='trafilatura_static', status='tool_failure',
+                                         extracted_characters=0, failure_code=exc.code)
+                return SourceDocumentResult(operation=request.operation, items=(), next_offset=None, total_matches=0,
+                    source_snapshot_sha256=discovery.receipt_digest,
+                    execution_receipt=_execution_receipt(request, discovery.receipt_digest, 'tool_failure', (attempt,)),
+                    notice='The selected source failed an address check before the page request. Keep its locator and other evidence.')
             if result.status != "captured":
                 return SourceDocumentResult(operation=request.operation, items=(), next_offset=None, total_matches=0,
                     source_snapshot_sha256=result.receipt_digest,
                     execution_receipt=_execution_receipt(request, result.receipt_digest, 'tool_failure', result.attempts),
                     notice="Source fetch failed, not public non-disclosure: " + str([a.model_dump() for a in result.attempts]))
+            if result.pdf_window:
+                identity = (result.final_url, result.pdf_window.original_sha256)
+                if self._pdf_versions.setdefault(version_key, identity) != identity:
+                    raise ValueError('public_pdf_version_changed_rediscover_source')
             self._captures[capture_key] = result
         dated = run_scope.data_snapshot_id == 'dated-public-sources-v2'
         if dated and not published:
@@ -179,7 +207,8 @@ class WebSourceReader:
             for item in matches.items:
                 start = int(item["node_id"])
                 read = await self(request=request.model_copy(update={"operation":"read", "query":"",
-                    "offset":start, "max_characters":item["content_characters"]}), branch_id=branch_id, run_scope=run_scope)
+                    "offset":start, "max_characters":item["content_characters"]}), branch_id=branch_id,
+                    run_scope=run_scope, focus_pdf=False)
                 passages.extend(read.items)
             # Each window has its own citation identity, but navigation belongs
             # to the captured document. Keep one directory per capture in this
@@ -195,8 +224,21 @@ class WebSourceReader:
             return matches.model_copy(update={"items":tuple(passages),
                 "execution_receipt":_execution_receipt(request, result.receipt_digest,
                     'ok' if passages else 'zero_results', result.attempts),
-                "notice":"Matched bounded passages read verbatim from the captured original, with exact character locators. These are not complete-document or financial-quality verification. Read adjacent offsets only if the passage ends before the needed context."})
-        end = min(len(result.text), request.offset + request.max_characters)
+                "notice":("Search only covered the captured introductory PDF pages. Read a specific PDF page for other sections."
+                    if result.pdf_window and result.pdf_window.last_page < result.pdf_window.page_count
+                    else "Matched bounded passages from the original. Read adjacent offsets only as needed.")})
+        evidence_page = None
+        page_end = len(result.text)
+        if focus_pdf and request.offset == 0 and request.pdf_page is None:
+            from .public_evidence_focus import budget_revenue_evidence, numbered_pdf_evidence
+            query = request.query or self._discovery_queries.get(version_key, '')
+            focus = numbered_pdf_evidence(result.text, result.pdf_window, query)
+            if focus is None and candidate.attachment_release_url:
+                focus = budget_revenue_evidence(result.text, result.pdf_window, query)
+            if focus is not None:
+                evidence_page, start, page_end = focus
+                request = request.model_copy(update={'offset': start})
+        end = min(page_end, request.offset + request.max_characters)
         passage = result.text[request.offset:end]
         if not passage:
             return SourceDocumentResult(operation="read", items=(), next_offset=None, total_matches=0,
@@ -218,6 +260,14 @@ class WebSourceReader:
         locator = {"source_url": url, "document_id": request.document_id,
                    "capture_receipt_digest": result.receipt_digest, "captured_at": result.captured_at,
                    "character_start": request.offset, "character_end": end, "content_sha256": digest}
+        if result.pdf_window:
+            locator["pdf_window"] = result.pdf_window.model_dump(mode="json", exclude={"page_starts"})
+        if evidence_page is not None:
+            locator["evidence_pdf_page"] = evidence_page
+        if candidate.attachment_release_url:
+            locator['attachment_release_url'] = candidate.attachment_release_url
+        if candidate.public_news_copy:
+            locator["public_news_copy"] = candidate.public_news_copy.model_dump(mode="json")
         item = {"result_state": "source_bound_passage", "document_id": request.document_id,
             "passage_id": f"PASSAGE::{request.document_id}::{request.offset}::{digest[:16]}",
             "passage": passage, "content_sha256": digest, "source_url": url, "source_locator": locator,
@@ -240,7 +290,37 @@ class WebSourceReader:
                 "Search dates are not independently verified; capture date is not publication date. Linked reports/PDFs are not implicitly read. "
                 + ("This is a commercial report sales/preview page, NOT the paid report or its numeric tables; no access bypass."
                    if commercial_preview else "News, posts and self-media may be used with explicit source limitations; do not present them as authoritative numbers.")}
-        return SourceDocumentResult(operation="read", items=(item,), next_offset=end if end < len(result.text) else None,
+        if candidate.publisher_first_day:
+            item.update(publication_date=candidate.publisher_first_day.isoformat(),
+                        version_date=candidate.published_at, original_snapshot_verified=False,
+                        authority_note="Published earlier, updated later. Text is the updated edition. "
+                                       "Do not attribute its contents to the first-day version. " + item["authority_note"])
+        if candidate.public_news_copy:
+            item.update(access_scope="public_news_copy_body",
+                        publication_date=candidate.public_news_copy.publication_day.isoformat(),
+                        authority_note="Cite the public reprint at source_url, with its displayed attribution. "
+                            "An optional publisher_url is an unread locator. Dates and text belong to the reprint; "
+                            "the publisher's version and availability remain unverified.")
+        elif item["access_scope"] == "requested_url_body_only" and not result.pdf_window:
+            item["syndication_status"] = "unverified"
+            item["authority_note"] = (
+                "Cite this page under its own publisher. Matching numbers, topic or dates "
+                "do not establish a reprint. For a wire story require explicit attribution "
+                "and matching story identity. Otherwise keep that source missing. "
+                + item["authority_note"]
+            )
+        if result.pdf_window:
+            window = result.pdf_window
+            item["access_scope"] = "pdf_original_page_window"
+            item["readback"] = {"tool":"read_public_source","arguments":{
+                "operation":"read","document_id":request.document_id,"offset":request.offset,
+                "max_characters":request.max_characters,
+                **({"pdf_page":request.pdf_page} if request.pdf_page is not None else {})}}
+            if window.last_page < window.page_count:
+                item["next_page_readback"] = {"tool":"read_public_source","arguments":{
+                    "operation":"read","document_id":request.document_id,"pdf_page":window.last_page+1}}
+        return SourceDocumentResult(operation="read", items=(item,), next_offset=end if end < page_end else None,
             total_matches=1, source_snapshot_sha256=result.receipt_digest,
             execution_receipt=_execution_receipt(request, result.receipt_digest, 'ok', result.attempts),
-            notice="Web read uses character offsets, not PDF pages. Exact quotes remain required; citation eligibility is not factual, temporal or completeness verification.")
+            notice=("Character offsets are relative to these PDF pages. Page numbers are physical, starting at 1."
+                    if result.pdf_window else "Web read uses character offsets. Citation eligibility does not establish completeness."))

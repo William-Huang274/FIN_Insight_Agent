@@ -44,8 +44,11 @@ class OrganizationSearchCache:
         return database, journal, version
 
     @staticmethod
-    def key(grant, request):
-        return digest({'grant': grant, 'request': request.model_dump(mode='json')})
+    def key(grant, request, *, task_question=None):
+        value = {'grant': grant, 'request': request.model_dump(mode='json')}
+        if task_question is not None:
+            value['task_question'] = task_question
+        return digest(value)
 
     def get(self, key, epoch):
         if self.entry is None:

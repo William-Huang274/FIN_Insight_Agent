@@ -145,7 +145,7 @@ def _model_execution_not_authorized(*_args: Any, **_kwargs: Any) -> Any:
 class ApprovedDataComposition:
     dependencies: ResearchGraphDependencies
     foundation_binding: CaseFoundationBinding
-    baseline_source_plan: HostOwnedBaselineSourcePlan
+    baseline_source_plan: HostOwnedBaselineSourcePlan | None
     source_route_catalog: dict[str, Any]
     decision_digest: str
     inventory_snapshot_digest: str
@@ -161,6 +161,78 @@ class ApprovedDataComposition:
     paid_calls_authorized: bool = False
     method_reader: Any = None
     restore_source_observations: Any = None
+    source_spaces: tuple[str, ...] | None = None
+    access_check: Any = None
+
+
+def compose_document_reader(env, fallback, *, source_read_enabled, live_web_read_enabled, vision_api_key=None, web_reader=None):
+    """Use the same scoped uploads, live web and published-library readers in both data compositions."""
+    source_reader = fallback
+    if live_web_read_enabled:
+        if not source_read_enabled:
+            raise ApprovedDataCompositionError("live_web_requires_source_read_capability")
+        if web_reader is None:
+            from sec_agent.research_foundation.external_sources import (
+                ExaHostedMCPProvider, ExaHostedMCPPageFetcher, ExternalSourceCapture,
+                PublicURLGuard, StaticHTTPPageFetcher,
+            )
+            from sec_agent.research_foundation.web_source_navigation import WebSourceReader
+            guard = PublicURLGuard()
+            live_capture = ExternalSourceCapture(guard=guard, static_fetcher=StaticHTTPPageFetcher(guard=guard),
+                hosted_fetcher=ExaHostedMCPPageFetcher(guard=guard, max_characters=200000))
+            if env.get("FINSIGHT_TASK_ATTACHMENTS_ROOT") and env.get("FINSIGHT_TASK_THREAD_ID"):
+                from sec_agent.research_foundation.source_capture_cache import ScopedSourceCaptureCache
+                live_capture = ScopedSourceCaptureCache(
+                    root=Path(env["FINSIGHT_TASK_ATTACHMENTS_ROOT"]) / "public-source-cache",
+                    thread_id=env["FINSIGHT_TASK_THREAD_ID"], capture=live_capture, guard=guard)
+            web_reader = WebSourceReader(
+                discovery=ExternalSourceDiscovery(primary=ExaHostedMCPProvider()),
+                capture=live_capture)
+
+        async def source_reader(*, request, branch_id, run_scope):
+            if request.source_space == "web":
+                return await web_reader(request=request, branch_id=branch_id, run_scope=run_scope)
+            import inspect
+            value = fallback(request=request, branch_id=branch_id, run_scope=run_scope)
+            return await value if inspect.isawaitable(value) else value
+
+    if source_read_enabled and env.get("FINSIGHT_TASK_THREAD_ID") and env.get("FINSIGHT_TASK_ATTACHMENTS_ROOT"):
+        from sec_agent.research_foundation.task_attachments import TaskAttachmentStore
+        from sec_agent.research_foundation.vision_reader import task_vision_reader
+        from .report_session import session_audit_sinks
+        from sec_agent.research_foundation.task_asset_updates import task_asset_view
+        attachment_store = task_asset_view(env)
+        original_source_reader = source_reader
+        vision = None
+        if env.get("FINSIGHT_TASK_VISION_ENABLED") == "1":
+            public_audit, _ = session_audit_sinks(Path(env["FINSIGHT_TASK_AUDIT_ROOT"]) / env["FINSIGHT_TASK_THREAD_ID"] / env["FINSIGHT_TASK_RUN_ID"])
+            vision = task_vision_reader(api_key=vision_api_key.get_secret_value() if vision_api_key is not None else env["DEEPSEEK_API_KEY"],
+                public_sink=public_audit)
+        async def source_reader(*, request, branch_id, run_scope):
+            if request.source_space == "uploads":
+                return await attachment_store.read(thread_id=env["FINSIGHT_TASK_THREAD_ID"], request=request, vision_reader=vision)
+            value = original_source_reader(request=request, branch_id=branch_id, run_scope=run_scope)
+            import inspect
+            return await value if inspect.isawaitable(value) else value
+
+    if source_read_enabled and env.get('FINSIGHT_RESEARCH_LIBRARY_PATH'):
+        from sec_agent.research_foundation.research_library import ResearchLibrary
+        library = ResearchLibrary(env['FINSIGHT_RESEARCH_LIBRARY_PATH'],retrieval_environment=env)
+        pre_library_reader = source_reader
+        async def source_reader(*, request, branch_id, run_scope):
+            if request.source_space == 'library':
+                if branch_id not in run_scope.selected_branch_ids:
+                    raise ValueError('library_branch_outside_run_scope')
+                from zoneinfo import ZoneInfo
+                # Library publication/period fields are calendar dates.
+                # Preserve the host's declared research calendar instead of
+                # moving an Asia/Shanghai research day back when UTC-normalized.
+                calendar=ZoneInfo(env.get('FINSIGHT_RESEARCH_DATE_TIMEZONE','UTC'))
+                return library.navigate(request, run_scope.research_as_of.astimezone(calendar).date().isoformat())
+            value = pre_library_reader(request=request, branch_id=branch_id, run_scope=run_scope)
+            import inspect
+            return await value if inspect.isawaitable(value) else value
+    return source_reader
 
 
 @contextmanager
@@ -349,67 +421,8 @@ def open_approved_data_composition(
             fallback=_NoLiveExternalCapture(),  # type: ignore[arg-type]
         )
         source_reader = local_reader.read_source_document if source_read_enabled else None
-        if live_web_read_enabled:
-            if not source_read_enabled:
-                raise ApprovedDataCompositionError("live_web_requires_source_read_capability")
-            from sec_agent.research_foundation.external_sources import (
-                ExaHostedMCPProvider, ExaHostedMCPPageFetcher, ExternalSourceCapture,
-                PublicURLGuard, StaticHTTPPageFetcher,
-            )
-            from sec_agent.research_foundation.web_source_navigation import WebSourceReader
-            guard = PublicURLGuard()
-            live_capture = ExternalSourceCapture(guard=guard, static_fetcher=StaticHTTPPageFetcher(guard=guard),
-                hosted_fetcher=ExaHostedMCPPageFetcher(guard=guard, max_characters=200000))
-            if env.get("FINSIGHT_TASK_ATTACHMENTS_ROOT") and env.get("FINSIGHT_TASK_THREAD_ID"):
-                from sec_agent.research_foundation.source_capture_cache import ScopedSourceCaptureCache
-                live_capture = ScopedSourceCaptureCache(
-                    root=Path(env["FINSIGHT_TASK_ATTACHMENTS_ROOT"]) / "public-source-cache",
-                    thread_id=env["FINSIGHT_TASK_THREAD_ID"], capture=live_capture, guard=guard)
-            web_reader = WebSourceReader(
-                discovery=ExternalSourceDiscovery(primary=ExaHostedMCPProvider()),
-                capture=live_capture)
-
-            async def source_reader(*, request, branch_id, run_scope):
-                if request.source_space == "web":
-                    return await web_reader(request=request, branch_id=branch_id, run_scope=run_scope)
-                return local_reader.read_source_document(request=request, branch_id=branch_id, run_scope=run_scope)
-
-        if source_read_enabled and env.get("FINSIGHT_TASK_THREAD_ID") and env.get("FINSIGHT_TASK_ATTACHMENTS_ROOT"):
-            from sec_agent.research_foundation.task_attachments import TaskAttachmentStore
-            from sec_agent.research_foundation.vision_reader import task_vision_reader
-            from .report_session import session_audit_sinks
-            from sec_agent.research_foundation.task_asset_updates import task_asset_view
-            attachment_store = task_asset_view(env)
-            original_source_reader = source_reader
-            vision = None
-            if env.get("FINSIGHT_TASK_VISION_ENABLED") == "1":
-                public_audit, _ = session_audit_sinks(Path(env["FINSIGHT_TASK_AUDIT_ROOT"]) / env["FINSIGHT_TASK_THREAD_ID"] / env["FINSIGHT_TASK_RUN_ID"])
-                vision = task_vision_reader(api_key=vision_api_key.get_secret_value() if vision_api_key is not None else env["DEEPSEEK_API_KEY"],
-                    public_sink=public_audit)
-            async def source_reader(*, request, branch_id, run_scope):
-                if request.source_space == "uploads":
-                    return await attachment_store.read(thread_id=env["FINSIGHT_TASK_THREAD_ID"], request=request, vision_reader=vision)
-                value = original_source_reader(request=request, branch_id=branch_id, run_scope=run_scope)
-                import inspect
-                return await value if inspect.isawaitable(value) else value
-
-        if source_read_enabled and env.get('FINSIGHT_RESEARCH_LIBRARY_PATH'):
-            from sec_agent.research_foundation.research_library import ResearchLibrary
-            library = ResearchLibrary(env['FINSIGHT_RESEARCH_LIBRARY_PATH'],retrieval_environment=env)
-            pre_library_reader = source_reader
-            async def source_reader(*, request, branch_id, run_scope):
-                if request.source_space == 'library':
-                    if branch_id not in run_scope.selected_branch_ids:
-                        raise ValueError('library_branch_outside_run_scope')
-                    from zoneinfo import ZoneInfo
-                    # Library publication/period fields are calendar dates.
-                    # Preserve the host's declared research calendar instead of
-                    # moving an Asia/Shanghai research day back when UTC-normalized.
-                    calendar=ZoneInfo(env.get('FINSIGHT_RESEARCH_DATE_TIMEZONE','UTC'))
-                    return library.navigate(request, run_scope.research_as_of.astimezone(calendar).date().isoformat())
-                value = pre_library_reader(request=request, branch_id=branch_id, run_scope=run_scope)
-                import inspect
-                return await value if inspect.isawaitable(value) else value
+        source_reader = compose_document_reader(env, source_reader, source_read_enabled=source_read_enabled,
+                                                live_web_read_enabled=live_web_read_enabled, vision_api_key=vision_api_key)
 
         from sec_agent.research_foundation.source_bound_calculator import ObservedSourceRegistry
         source_registry = ObservedSourceRegistry(restored_observations)

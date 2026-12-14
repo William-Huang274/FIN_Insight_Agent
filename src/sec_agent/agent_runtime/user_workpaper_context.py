@@ -25,7 +25,7 @@ def human_revision_prompt(config, actor, *, owner=None, workspace=None, exclude_
         return '\n用户底稿修订目录暂不可读取；不能声称已经核对最新修改。请保留未完成状态并报告存储问题。'
     if not catalog['items']:
         return ''
-    return ('\n用户曾直接修改以下工作底稿。目录仅用于定位，不是正文或已核验事实。'
+    return ('\n以下底稿已保留原稿或有人审阅、修改。保存不代表采用。需要局部调整时可用 WriteWorkingNote 的 edits 逐处提议，交由用户审阅。目录仅用于定位，不是正文或已核验事实。'
             '继续依赖相关判断前，用ReadWorkingNote按id回读当前version；如需理解用户修改，另读user_version。'
             '区分用户假设、原始来源和研究判断；若与原件矛盾，明确解释，不能改事实迎合用户。'
             '旧会话、旧摘要和旧底稿不能代替当前版本。WriteWorkingNote仍须提交当前base_version，冲突时重新读合并。'

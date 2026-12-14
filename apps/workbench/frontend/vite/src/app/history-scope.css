@@ -1,0 +1,10 @@
+.history-scope{max-width:100%;margin:10px 0 14px;font-size:13px;line-height:1.55;text-align:left;color:var(--ink,#182641)}
+.history-scope label{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:600}
+.history-scope label input[type=checkbox]{margin:0;width:17px;height:17px;min-height:0;accent-color:var(--accent,#4157c5)}
+.history-scope label:has(input:disabled){cursor:default;opacity:.7}
+.history-scope p{font-size:13px;color:var(--muted,#52617a);margin:3px 0 0;line-height:1.55}
+.history-scope:not(.fixed) p{padding-left:25px}
+.history-scope summary,.sp-panel .sp-unlink{cursor:pointer;color:var(--accent,#3958bc)}
+.history-scope summary svg{vertical-align:-3px}
+.fs-assistant-compose .history-scope.fixed{margin:4px 0;min-width:0;overflow-wrap:anywhere}
+.sp-panel .sp-unlink{font:inherit;text-decoration:underline;background:transparent;border:0;padding:3px 0}

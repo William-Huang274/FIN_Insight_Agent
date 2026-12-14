@@ -1,0 +1,23 @@
+/* FinSight navigation is shared by markets, projects and the resource library. */
+body:has(.pw-shell){margin:0}
+.fs-workspace.pw-shell{--fin-blue:#315ad2;--fin-tint:#edf2ff;--fin-paper:#fff;--fin-back:#f6f7fa;--fin-up:#c43943;--fin-down:#00826e}
+.fs-workspace.pw-shell[data-theme=dark]{--fin-blue:#95b2ff;--fin-tint:#202f50;--fin-paper:#161e2d;--fin-back:#111825;--fin-up:#ff8790;--fin-down:#56d6b5}
+@media(prefers-color-scheme:dark){.fs-workspace.pw-shell[data-theme=system]{--fin-blue:#95b2ff;--fin-tint:#202f50;--fin-paper:#161e2d;--fin-back:#111825;--fin-up:#ff8790;--fin-down:#56d6b5}}
+.fs-workspace.pw-shell .pw-sidebar{background:#132038;color:#f1f5ff;border:0;--ink:#f1f5ff;--muted:#b7c4da;--accent:#c6d6ff;--line:#314059;--soft:#263959;--surface:#1c2a43;--canvas:#132038}
+.fs-workspace.pw-shell .pw-sidebar a{color:#c2cee1;font-size:14px;border-radius:6px;line-height:1.5}
+.fs-workspace.pw-shell .pw-sidebar a:hover{background:#203250;color:white}
+.fs-workspace.pw-shell .pw-sidebar a[aria-current]{background:#294475;color:#fff;box-shadow:inset 3px 0 #89aaff}
+.fs-workspace.pw-shell .pw-sidebar .fs-brand{color:white;gap:11px;padding:2px 8px;background:none}
+.fs-workspace.pw-shell .pw-sidebar .fs-brand strong{font-size:21px;letter-spacing:-.55px;color:white}
+.fs-workspace.pw-shell .pw-sidebar .fs-brand small{display:block;color:#a7b9d7;letter-spacing:1.5px;font:600 9px/1.6 Arial;letter-spacing:1.5px}
+.fs-workspace.pw-shell .pw-sidebar .fs-logo{display:grid;place-items:center;background:#4168db;color:white;width:36px;height:36px;border-radius:10px 10px 10px 2px}
+.fs-workspace.pw-shell .pw-sidebar :is(p,small,label){color:#acbcd5}
+.fs-workspace.pw-shell .pw-sidebar :is(select,.pw-mobile-menu){background:#223552;color:#fff;border-color:#435675}
+.fs-workspace.pw-shell .pw-sidebar footer a{font-size:13px}
+.fs-workspace.pw-shell .pw-sidebar .pw-context a{font-size:13px}
+.fs-workspace .fin-eyebrow{display:block;font:650 11px/1.4 Arial,sans-serif;letter-spacing:1.6px;color:var(--fin-blue)}
+.fs-workspace.pw-shell a.fin-primary{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;background:#315ad2;color:#fff;border:1px solid #315ad2;border-radius:6px;padding:8px 14px;font-size:13px;text-decoration:none;font-weight:600}
+.fs-workspace.pw-shell a.fin-primary:hover{background:#2449b5}
+.fs-workspace.pw-shell :is(.mk-main,.kb-desk) :focus-visible{outline:2px solid var(--fin-blue);outline-offset:2px}
+@media(max-width:760px){.fs-workspace.pw-shell .pw-sidebar[data-expanded=false] .pw-context{display:none}}
+@media(min-width:761px){.fs-workspace.pw-shell .pw-sidebar{padding:25px 15px 18px;gap:27px}.fs-workspace.pw-shell .pw-sidebar nav>a{padding:11px 13px;gap:12px}}

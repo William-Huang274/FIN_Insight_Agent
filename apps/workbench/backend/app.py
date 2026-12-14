@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 import shutil
 from typing import Any, Literal, Mapping
@@ -40,6 +41,18 @@ CODE_ROOT = Path(
 ).resolve()
 
 
+class BuildAssets(StaticFiles):
+    """Only versioned public bundles can be reused without contacting the server."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if (response.status_code in (200, 304)
+                and re.fullmatch(r"[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(?:js|css)", path)
+                and not any(key.lower() == b"range" for key, _ in scope["headers"])):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 def create_app(
     store_path: str | Path | None = None,
     current_research_evidence_pack_service: ResearchEvidencePackService | None = None,
@@ -50,7 +63,7 @@ def create_app(
     frontend_dist_root: str | Path | None = None,
     **retired_product_services: object,
 ) -> FastAPI:
-    """Compose the only active FIN 0.1.3 product and operator surfaces.
+    """Compose the only active FIN 0.1.4 product and operator surfaces.
 
     Retired Point02/03, FIN 0.1.2 and r53-r60 services are deliberately not
     imported.  A stale caller may still reach this signature, but a non-null
@@ -127,7 +140,7 @@ def create_app(
 
     app = FastAPI(
         title="FinSight Research Workbench API",
-        version="0.1.3",
+        version="0.1.4",
         description=(
             "Identity-bound reviewed research workspace and isolated operator API."
         ),
@@ -188,7 +201,7 @@ def create_app(
     if (resolved_frontend_dist_root / "assets").exists():
         app.mount(
             "/assets",
-            StaticFiles(directory=resolved_frontend_dist_root / "assets"),
+            BuildAssets(directory=resolved_frontend_dist_root / "assets"),
             name="assets",
         )
 
@@ -199,7 +212,7 @@ def create_app(
         return {
             "status": "ok",
             "service": "finsight-workbench",
-            "version": "0.1.3",
+            "version": "0.1.4",
             "primary_product_route": "/workspace",
             "operator_route": "/operations",
         }
@@ -300,16 +313,16 @@ def create_app(
 
 def create_unconfigured_app(frontend_dist_root=None):
     """Start the public shell without loading a developer's saved case history."""
-    app = FastAPI(title="FinSight Research Workbench", version="0.1.3")
+    app = FastAPI(title="FinSight Research Workbench", version="0.1.4")
     from .oidc_login import install_identity_status
     install_identity_status(app)
     dist = Path(frontend_dist_root or FRONTEND_DIST_ROOT)
     if (dist / "assets").is_dir():
-        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+        app.mount("/assets", BuildAssets(directory=dist / "assets"), name="assets")
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "service": "finsight-workbench", "version": "0.1.3",
+        return {"status": "ok", "service": "finsight-workbench", "version": "0.1.4",
                 "mode": "unconfigured", "primary_product_route": "/workspace"}
 
     @app.get("/api/readiness")
@@ -398,7 +411,7 @@ def _system_status(
     return {
         "status": "ok" if critical_ok else "degraded",
         "service": "finsight-workbench",
-        "version": "0.1.3",
+        "version": "0.1.4",
         "checks": checks,
         "store": store_health,
         "paths": paths,
@@ -456,7 +469,7 @@ def _retired_api_response(*, family: str, replacement: str) -> JSONResponse:
             "reason": "retired_product_api",
             "family": family,
             "replacement": replacement,
-            "product_version": "FIN 0.1.3",
+            "product_version": "FIN 0.1.4",
         },
     )
 
@@ -491,11 +504,27 @@ def create_report_session_app(frontend_dist_root=None):
     # Organization preparation freezes inputs/configuration without granting
     # personal research or native execution. Admission retains its own flags.
     service.organization_research_profile = research_profile
+    import httpx
+    from .application.market_data import MarketFeed
+    from .api.v1.markets import build_market_router
+    market_client = httpx.AsyncClient(timeout=8, headers={"User-Agent": "Mozilla/5.0 FinSight/1.0"})
+
+    from .api.v1.research_cycles import ResearchCycles
+    import asyncio
+    service.research_cycles = ResearchCycles(attachment_store.root.parent / 'project-library')
+    service.research_cycles.sdk = service.sdk
+
     @asynccontextmanager
     async def lifespan(app):
-        yield
-        await service.http.aclose()
-    app = FastAPI(title="FinSight Research Session", version="0.1.3", lifespan=lifespan)
+        worker = asyncio.create_task(service.research_cycles.serve())
+        try:
+            yield
+        finally:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+            await market_client.aclose()
+            await service.http.aclose()
+    app = FastAPI(title="FinSight Research Session", version="0.1.4", lifespan=lifespan)
     service.intake_enabled = bool(os.environ.get('FINSIGHT_BUSINESS_API_URL'))
     service.intake_library_path = settings.get('research_library') or os.environ.get('FINSIGHT_RESEARCH_LIBRARY_PATH')
     service.intake_receipts_root = (Path(settings_path).parent if settings_path else state_root) / 'submission-receipts'
@@ -508,6 +537,10 @@ def create_report_session_app(frontend_dist_root=None):
     from .business_transport import InternalResearchIdentity, build_business_gateway
     if service.intake_enabled:
         app.add_middleware(InternalResearchIdentity, service=service)
+        from .private_funding import ProjectReadBridge
+        app.add_middleware(ProjectReadBridge, service=service)
+    from .private_funding import funding_router
+    app.include_router(funding_router(), prefix='/api/v1')
     app.include_router(build_business_gateway(), prefix='/api/v1')
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
     app.include_router(build_report_sessions_router(service), prefix="/api/v1")
@@ -515,6 +548,7 @@ def create_report_session_app(frontend_dist_root=None):
     app.include_router(build_research_feedback_router(service), prefix='/api/v1')
     from .api.v1.conversations import build_conversations_router
     app.include_router(build_conversations_router(service), prefix="/api/v1")
+    app.include_router(build_market_router(MarketFeed(market_client)), prefix="/api/v1")
     from .api.v1.data_library import build_data_library_router
     app.include_router(build_data_library_router(attachment_store.root, settings.get('conversation_fact_mart'),
         settings.get('research_library') or os.environ.get('FINSIGHT_RESEARCH_LIBRARY_PATH')), prefix='/api/v1')
@@ -533,13 +567,14 @@ def create_report_session_app(frontend_dist_root=None):
             content={"detail": "运行服务暂不可用或请求结果未确定；请刷新会话确认。不会自动重发付费请求。"})
     dist = Path(frontend_dist_root or FRONTEND_DIST_ROOT)
     if (dist / "assets").is_dir():
-        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="session-assets")
+        app.mount("/assets", BuildAssets(directory=dist / "assets"), name="session-assets")
     @app.get("/api/health")
     def health():
         return {"service": "finsight-workbench", "mode": "research_session", "status": "ok", "legacy_report_loaded": artifacts is not None}
     @app.get("/", include_in_schema=False)
     def root():
-        return RedirectResponse("/workspace/session")
+        return RedirectResponse("/workspace/markets")
+    @app.get("/workspace/markets", response_class=HTMLResponse, include_in_schema=False)
     @app.get("/workspace", response_class=HTMLResponse, include_in_schema=False)
     @app.get("/workspace/session", response_class=HTMLResponse, include_in_schema=False)
     @app.get("/workspace/assistant", response_class=HTMLResponse, include_in_schema=False)

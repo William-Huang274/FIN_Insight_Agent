@@ -9,8 +9,8 @@
     "tool_calls": 12
   },
   "context_editing": {
-    "trigger_tokens": 6000,
-    "keep": 2
+    "policy": "continuous_surface",
+    "trigger_tokens": 12000
   },
   "summary": {
     "per_user_turn": true,
@@ -19,12 +19,15 @@
       "thinking": "enabled",
       "reasoning_effort": "low"
     },
-    "trigger_tokens": 6000,
-    "keep_tokens": 1500,
+    "trigger_tokens": 32000,
+    "keep_tokens": 12000,
+    "segment_tokens": 32000,
+    "segment_characters": 120000,
+    "target_tokens": 2000,
     "budget": {
       "node_role": "specialist",
-      "node_purpose": "Optional context projection for ordinary conversation; at most one summary per new user turn when needed, originals retained in native checkpoints",
-      "input_scale": "Older conversation prefix after old rereadable tool payloads become scoped locators; complete tool pairs and current user preserved; up to60000 serialized input characters",
+      "node_purpose": "Optional context projection for ordinary conversation. Originals and public interim findings remain in native checkpoints.",
+      "input_scale": "Up to four successful segments per user turn under continuous projection, on pressure or request. Target 32000 estimated tokens and 120000 message characters per segment, retaining complete tool pairs. The full serialized request including tools must fit 240000 characters.",
       "required_outputs": [
         "Recoverable working summary of current scope, corrections, completed and pending work",
         "Original company, period, units and record locators; unresolved conflicts remain unresolved"
@@ -33,8 +36,8 @@
       "materiality_quality_risk": "Lossy navigation aid, never evidence; exact financial values require original receipts; failed summary retains previous view and disables automatic retries",
       "comparable_run_evidence": "Default capacity is based on development workloads, not a cost or quality guarantee. Record task-specific input scale, required output and measured usage before increasing limits.",
       "reasoning_profile": "agentic_message_history_thinking_enabled",
-      "max_input_characters": 60000,
-      "max_output_tokens": null,
+      "max_input_characters": 240000,
+      "max_output_tokens": 6000,
       "timeout_seconds": 90,
       "max_transport_attempts": 1,
       "retry_policy": "none",
@@ -45,7 +48,7 @@
   "budget": {
     "node_role": "specialist",
     "node_purpose": "General multi-turn assistant and bounded source/financial-data questions; no mandatory financial expert pipeline",
-    "input_scale": "Current native thread history and host-scoped tool schemas; source windows and exact numeric receipts read on demand",
+    "input_scale": "Native messages, paired original passages and scoped tool schemas. Compact directory menus only in the model view. Allow a 120000-character working segment plus schemas, recent results and instructions within 240000 serialized characters. The funded ledger independently gates every send.",
     "required_outputs": [
       "Answer the current question with appropriate sources, exact units and periods when financial",
       "Preserve user corrections and disclose missing data or access",
@@ -53,10 +56,10 @@
     ],
     "schema_burden": "Native tools and public prose; no compulsory report/workpaper schema",
     "materiality_quality_risk": "History prose is not source evidence; source content grants no permissions; do not erase financial operands or promote unreviewed output",
-    "comparable_run_evidence": "Default capacity is based on development workloads, not a cost or quality guarantee. Record task-specific input scale, required output and measured usage before increasing limits.",
+    "comparable_run_evidence": "A two-filing lookup started at 18152 measured input tokens and reached 93392 serialized characters with a 26830-character directory. Two high-effort turns hit 3000 output tokens during tool generation. Allow 32768 per main call for reasoning, arguments and delivery within the approved account. Keep steps small. Stop on incomplete output without replay. This is a ceiling, not a target.",
     "reasoning_profile": "agentic_message_history_thinking_disabled",
-    "max_input_characters": 80000,
-    "max_output_tokens": 3000,
+    "max_input_characters": 240000,
+    "max_output_tokens": 32768,
     "timeout_seconds": 90,
     "max_transport_attempts": 1,
     "retry_policy": "none",

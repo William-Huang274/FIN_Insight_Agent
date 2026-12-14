@@ -10,8 +10,12 @@ export type Asset={asset_id:string;kind:AssetRef['kind'];versions:AssetVersion[]
 export type AssetProfile={version:number;body:string};
 export type AssetContext={schema_version:'asset_context.v1';context_id:string;question:string;refs:AssetRef[];titles:string[];memory:AssetProfile;created_at:string;source_status?:{ref:AssetRef;status:string}[]};
 export async function assetRequest<T>(path:string,method='GET',body?:unknown):Promise<T>{
-  const response=await submissionFetch(`/api/v1/${path}`,{method,headers:{'Content-Type':'application/json','X-Workbench-Request':'1'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  // A disclosure search is a read with a large filter body. Concurrent identical
+  // searches must each recheck access, even after an interrupted page load.
+  const browse=method==='POST' && /^projects\/[^/]+\/work\/desk\/fields\/library\/search$/.test(path);
+  const send=browse?fetch:submissionFetch;
+  const response=await send(`/api/v1/${path}`,{method,headers:{'Content-Type':'application/json','X-Workbench-Request':'1'},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const result=await response.json();
-  if(!response.ok)throw new Error(typeof result.detail==='string'?result.detail:`操作未完成 (${response.status})，请检查输入与版本`);
+  if(!response.ok)throw Object.assign(new Error(typeof result.detail==='string'?result.detail:`操作未完成 (${response.status})，请检查输入与版本`),{status:response.status});
   return result;
 }

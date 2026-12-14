@@ -1,7 +1,7 @@
 """Describe the actual query scope, not an inferred disclosure absence verdict."""
 
 
-def search_scope(result, request, *, public_web=False):
+def search_scope(result, request, *, public_web=False, followup_tools=('read_source_document',)):
     if request.operation not in {'catalog', 'outline', 'search'}:
         return result
     body = dict(result)
@@ -17,6 +17,6 @@ def search_scope(result, request, *, public_web=False):
             and body.get('next_offset') is None,
         'issuer_non_disclosure_established': False,
         'meaning': 'Describes this query only. No match is not proof of library absence or issuer non-disclosure.',
-        'available_followup_tools': ['read_source_document'] + (['read_public_source'] if public_web else []),
+        'available_followup_tools': list(followup_tools) + (['read_public_source'] if public_web else []),
     }
     return body

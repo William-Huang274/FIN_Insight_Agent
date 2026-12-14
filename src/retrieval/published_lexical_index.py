@@ -141,13 +141,16 @@ def scores(path, rows, query):
                                         for row in rows), query)
 
 
-def scores_from_identities(path, identities, query, *, population_cache=None, vocabulary_only=False, metadata_index=None):
+def scores_from_identities(path, identities, query, *, population_cache=None, vocabulary_only=False,
+                           metadata_index=None, term_weights=None):
     """Score already verified (node ID, body SHA, lexical input SHA) identities.
 
     This lower-level entry does not prove originals or permissions. Published
     artifact integrity and the supplied scope must be verified by its caller.
     """
     query = tuple(query)
+    if term_weights and any(type(w) not in (int,float) or not 0 < w <= 2 for w in term_weights.values()):
+        raise ValueError('published_lexical_invalid_term_weight')
     identities = list(identities)
     if population_cache is not None:
         population_cache.hit = False
@@ -215,7 +218,7 @@ def scores_from_identities(path, identities, query, *, population_cache=None, vo
                     if key != _population_key(path, identities):
                         raise ValueError('published_lexical_changed_during_query')
                     population_cache.put(key, index)
-                return _scores(index, query)
+                return _scores(index, query, term_weights)
         else:
             statistics = _unpack(db.execute("SELECT value FROM metadata WHERE key='statistics'").fetchone()[0])
         # For a warmed subset use the same global term postings, selecting only
@@ -231,7 +234,7 @@ def scores_from_identities(path, identities, query, *, population_cache=None, vo
                         matched.setdefault(position, {})[term] = count
         lengths = {entry[0]:entry[4] for entry in entries}
         corpus = (TokenCounts(lengths[position], matched.get(position, {})) for position in selected)
-        result = _scores(_QueryBM25(corpus, query, statistics), query)
+        result = _scores(_QueryBM25(corpus, query, statistics), query, term_weights)
         if population_cache is not None and key != _population_key(path, identities):
             raise ValueError('published_lexical_changed_during_query')
         return result

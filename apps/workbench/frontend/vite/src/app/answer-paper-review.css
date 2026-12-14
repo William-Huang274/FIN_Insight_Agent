@@ -1,0 +1,25 @@
+.ans-change{min-height:1px}
+.ans-change section{margin:1.25rem 0;padding:.75rem 1rem;border-left:3px solid var(--accent,#4b55bc);background:var(--soft,#f6f7fb);overflow-wrap:anywhere}
+.ans-change section>strong,.ans-panel header small{font-size:.85rem;color:var(--muted,#606575)}
+.ans-change section>p{margin:.4rem 0;line-height:1.6}
+.ans-change .ans-review-link{background:transparent;border:0;padding:.4rem 0;display:flex;align-items:center;gap:.5rem;color:var(--accent,#4853ab);font:inherit;text-align:left;cursor:pointer;flex-wrap:wrap}
+.ans-review-link b{font-weight:600}
+.ans-panel{min-height:0;overflow:hidden}
+.ans-panel header{justify-content:space-between;align-items:flex-start}
+.ans-panel h2{font-size:1.02rem;line-height:1.4;margin:.2rem 0 0;overflow-wrap:anywhere}
+.ans-panel .ans-version,.ans-panel footer{padding:.8rem 1rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;border-block-end:1px solid var(--line,#ddd)}
+.ans-version span,.ans-edits small{color:var(--muted,#626779)}
+.ans-edits{overflow:auto;min-height:0;flex:1;padding:0 1rem;overscroll-behavior:contain}
+.ans-edits>section{padding:1rem 0;border-bottom:1px solid var(--line,#ddd);overflow-wrap:anywhere}
+.ans-rowhead,.ans-options{display:flex;align-items:center;gap:.5rem}
+.ans-diff{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:.45rem;margin:.5rem 0}
+.ans-diff>div{padding:.65rem;background:var(--soft,#f4f5f8);border-radius:.35rem;min-width:0;line-height:1.6}
+.ans-diff>div:last-child{border-inline-start:2px solid var(--accent,#4b55bc)}
+.ans-edits details{margin:.55rem 0}.ans-edits summary{cursor:pointer}
+.ans-options button,.ans-panel footer button,.ans-panel>p button{padding:.35rem .7rem;font:inherit;border:1px solid var(--line,#ccd0da);border-radius:.4rem;cursor:pointer;color:inherit;background:transparent}
+.ans-options button[aria-pressed=true]{border-color:var(--accent,#4b55bc);color:var(--accent,#4b55bc);font-weight:650}
+.ans-panel footer{border-block-start:1px solid var(--line,#ddd);border-block-end:0}.ans-panel footer button{margin-left:auto;background:var(--accent,#4b55bc);color:white}
+.ans-panel button:disabled{opacity:.55;cursor:default}.ans-panel>p{margin:1rem}
+@media(max-width:1050px){.ss-slot.ans-slot .ans-panel{height:100dvh;max-height:100dvh;top:0;bottom:0}}
+
+.ans-support{margin-top:.75rem}.ans-support>summary{font-size:.88rem;color:var(--muted,#626779);cursor:pointer}

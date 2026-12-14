@@ -1,0 +1,286 @@
+.studio-page:has(.statements) {
+  container-type:inline-size;
+}
+body .fin-frame .studio-page:has(.statements) {padding-bottom:0}
+.statements {
+  --rule:#e1e7ef;
+  --action:#3658b3;
+  --subtle:#5f6f87;
+  --frozen:clamp(245px,23cqw,365px);
+  color:#1d2b41;
+}
+.entity-toolbar, .statement-tools, .statement-filters, .statement-status, .statement-search {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.entity-toolbar {
+  padding:12px 0 8px;
+  border-top:1px solid var(--rule);
+}
+.statements :is(select,button,input) {
+  min-height:34px;
+  border-radius:6px;
+  border-color:#d6deea;
+  padding:5px 9px;
+  line-height:1.35;
+}
+.statements .entity-toolbar>select:first-child {background:#f6f8fc;color:#465674}
+body .fin-frame .statements .entity-name {
+  max-width:min(410px,45cqw);
+  width:fit-content;
+  field-sizing:content;
+  font-weight:700;
+  font-size:20px;
+  letter-spacing:-.02em;
+  padding:3px 8px;
+  border:1px solid transparent;
+  color:#16263e;
+  text-overflow:ellipsis;
+}
+.statements .entity-name:hover {background:#f4f7fc}
+.statements .peer-picker {min-width:0;max-width:100%}
+.statements .peer-picker fieldset {
+  width:min(360px,85cqw);
+  max-width:100cqw;
+  margin:5px 0;
+  padding:14px;
+}
+.statements .peer-picker fieldset label {line-height:1.45;display:flex;gap:8px;padding-block:6px}
+.statements .peer-picker fieldset legend {margin-bottom:8px}
+.statements .peer-picker input[type=search] {width:100%;margin-bottom:6px}
+.statements .peer-picker input[type=checkbox] {flex:none}
+.statements .peer-chip {display:block;max-width:180px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.statements .chart-host button {background:var(--action);border-color:var(--action);padding-inline:13px}
+.statement-tools {justify-content:space-between;padding-bottom:10px;gap:8px}
+.statements .ed-tabs {margin:0;gap:16px;border:0}
+.statements .ed-tabs button {border-radius:0;padding:7px 1px;min-height:32px}
+.statements .ed-tabs button[aria-pressed=true] {color:var(--action);border-color:var(--action)}
+.statement-filters {gap:12px}
+.statement-filters label {gap:6px;color:var(--subtle)}
+.statement-filters :is(input,button,select) {min-height:32px;padding:4px 6px}
+.statement-search {position:relative;gap:4px;flex-wrap:nowrap}
+.statement-search svg {position:absolute;left:9px;color:#708098;pointer-events:none}
+.statement-search input {padding-left:30px;width:clamp(155px,14cqw,230px)}
+.statements>.ed-form {padding:10px 0 12px;border-top:1px solid var(--rule)}
+.statements>.ed-form select {max-width:32cqw;text-overflow:ellipsis}
+.statements .financial-grid {
+  border:1px solid #dce3ee;
+  border-radius:8px;
+  scrollbar-width:thin;
+  scrollbar-color:#b7c4d6 transparent;
+  scrollbar-gutter:auto;
+  background:white;
+}
+.statements .financial-grid table {
+  width:100%;
+  min-width:0;
+  font-size:14px;
+  color:#23354d;
+}
+.statements .financial-grid :is(td,th) {
+  padding:6px 14px;
+  height:35px;
+  border-bottom:1px solid #e9edf3;
+  vertical-align:middle;
+}
+.statements .financial-grid thead th {
+  background:#f5f7fb;
+  font-weight:650;
+  color:#35455e;
+  line-height:1.45;
+  border-bottom:1px solid #dce3ed;
+  height:42px;
+}
+.statements .financial-grid thead th:not(:first-child) {min-width:128px}
+.statements .financial-grid thead th small {
+  color:#61728b;
+  font-size:12px;
+  max-width:180px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  margin-left:auto;
+}
+.statements .financial-grid tr:not(.ed-group)>th:first-child,
+.statements .financial-grid .ed-group th {
+  position:sticky;
+  left:0;
+  min-width:var(--frozen);
+  width:var(--frozen);
+  max-width:var(--frozen);
+  box-shadow:1px 0 #e0e6ef;
+}
+.statements .financial-grid thead tr>th:first-child {background:#f5f7fb}
+.statements .financial-grid .unit-caption {font-weight:500;color:var(--subtle);margin-left:12px}
+.statements .financial-grid .ed-group :is(th,td) {
+  background:#edf2fa;
+  color:#3e567a;
+  height:29px;
+  font-size:13px;
+  padding-block:4px;
+  border-bottom:1px solid #e0e8f2;
+}
+.statements .financial-grid .ed-group th {box-shadow:inset 3px 0 #829bd0}
+.subject-line {display:flex;align-items:center;gap:10px;justify-content:space-between}
+.subject-line span {
+  overflow:hidden;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
+.subject-line small {flex:none;white-space:nowrap}
+.statements .financial-grid tbody tr:not(.ed-group):hover :is(th,td) {background:#f1f6ff}
+.statements .financial-grid tr.statement-total>:is(th,td) {font-weight:700;color:#162b49;background:#fafbfd}
+body .fin-frame .ed-table :is(td,td a,td summary,td span,thead th:not(:first-child)) {
+  font-family:"Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-variant-numeric:tabular-nums lining-nums;
+  letter-spacing:0;
+}
+body .fin-frame .financial-grid td a {color:inherit;text-decoration:none}
+body .fin-frame .financial-grid td a:is(:hover,:focus-visible) {color:var(--action);text-decoration:underline;text-underline-offset:3px}
+.statements .financial-grid .no-value {color:#9ba9ba}
+.disclosures summary {cursor:pointer;list-style:none;text-decoration:underline dotted #9baac1;text-underline-offset:4px}
+.disclosures[open] summary {color:#415da1}
+.disclosures[open]>div {padding-top:8px}
+.statement-status {flex:none;justify-content:space-between;gap:8px;font-size:13px;color:#61718a;padding:7px 0 0}
+.statement-status span:first-child {margin-right:auto}
+.statement-status button {min-height:26px;padding:2px 8px}
+.statements .financial-grid .position-table thead tr:nth-child(2) th {
+  position:static;
+  min-width:157px;
+  width:auto;
+  max-width:none;
+  box-shadow:none;
+  text-align:right;
+  height:32px;
+  color:var(--subtle);
+}
+.statements .position-table .subject-line small {
+  max-width:40%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.statements .financial-grid .position-table .manager {
+  text-align:center;
+  height:36px;
+  background:#edf2fa;
+  border-left:1px solid #d8e0ec;
+}
+.position-table .manager span {margin-right:14px}
+.statements .position-table td:nth-child(even) {border-left:1px solid #e5ebf3}
+body .fin-frame .position-table td small.position-unit {
+  display:inline-block;
+  font-size:12px;
+  margin-left:7px;
+  color:#65768b;
+}
+.statements .position-table .disclosures {display:inline-block}
+.statements .position-table .disclosures[open] {display:block}
+.statements .fact-dialog {
+  color:#20314c;
+  width:min(455px,92vw);
+  border:1px solid #d9e1ee;
+  border-radius:13px;
+  padding:0;
+  box-shadow:0 18px 70px #14294b26;
+}
+.fact-dialog::backdrop {background:#15284438}
+.fact-dialog>div {padding:20px 24px 24px}
+.fact-dialog header,.fact-dialog a {display:flex;align-items:center;gap:8px}
+.fact-dialog header {justify-content:space-between;color:#5d7090;margin-bottom:14px}
+.fact-dialog header button {border:0;min-height:30px;padding:6px}
+.fact-dialog p {color:#65768b;line-height:1.5;overflow-wrap:anywhere}
+.fact-dialog .fact-value {font:600 26px/1.4 "Segoe UI",sans-serif;margin-top:12px;overflow-wrap:anywhere}
+.fact-dialog dl {
+  display:grid;
+  grid-template-columns:auto 1fr;
+  gap:10px 20px;
+  padding:16px 0;
+  border-block:1px solid #e1e8f2;
+}
+.fact-dialog dt {color:#63718a}
+.fact-dialog dd {text-align:right;margin:0}
+.fact-dialog a {color:#3557ae;text-decoration:none;width:fit-content}
+.statements .statement-empty {text-align:center;padding:40px;color:var(--subtle)}
+@container (max-width:1100px) {
+  .statements .ed-tabs {gap:13px}
+  .statement-filters {gap:8px}
+  .statements .financial-grid :is(th,td) {padding-inline:10px}
+  .statements .financial-grid thead th:not(:first-child) {min-width:115px}
+}
+@container (max-width:720px) {
+  .statements {--frozen:clamp(134px,37cqw,216px)}
+  .statements .entity-toolbar {position:relative;gap:6px}
+  .statements .peer-picker {position:static}
+  .statements .peer-picker fieldset {left:0;right:auto}
+  body .fin-frame .statements .entity-name {max-width:62cqw;font-size:17px}
+  .statements>.ed-form select {max-width:70cqw}
+  .statement-filters label {font-size:12px}
+  .statements .financial-grid table {font-size:13px}
+  .statements .financial-grid .unit-caption {display:block;margin:0}
+  .subject-line {display:block}
+}
+
+/* Keep selection separate from the data grid so it can be applied in one read. */
+.statements .analysis-dialog {
+  margin:auto;padding:0;background:#fff;color:#1c2942;border:1px solid var(--rule);
+  border-radius:14px;box-shadow:0 22px 90px #142c572e;
+  width:min(540px,94vw);max-height:92dvh;overflow:auto;font:inherit
+}
+.analysis-dialog::backdrop {background:#16284452}
+.analysis-dialog>section {padding:18px 22px;display:grid;gap:14px;min-width:0}
+.analysis-dialog :is(header,footer),.chart-panel header,.plot-controls,.plot-readout,.peer-tray,.chart-tabs {
+  display:flex;align-items:center;gap:8px
+}
+.analysis-dialog header {justify-content:space-between;font-size:18px}
+.analysis-dialog p {margin:0;font-size:14px;color:#64738d}
+.analysis-dialog footer {border-top:1px solid var(--rule);padding-top:14px}
+.analysis-dialog footer span {flex:1;color:var(--subtle);font-size:13px}
+.analysis-dialog input:not([type=checkbox]) {width:100%;box-sizing:border-box;padding:9px 12px;min-width:0}
+.statements .analysis-dialog header button,.statements .chart-panel header button,.statements .row-chart {
+  border:0;background:transparent;color:#506582;min-height:28px;padding:6px
+}
+.statements .analysis-dialog .primary-action:not(:disabled) {background:var(--action);color:#fff;border-color:var(--action);padding-inline:16px}
+.peer-results {max-height:min(35vh,330px);overflow:auto;border-block:1px solid var(--rule);padding:4px 0}
+.statements .peer-results label {display:flex;align-items:center;gap:12px;padding:9px;border-radius:6px;cursor:pointer;white-space:normal}
+.peer-results label:hover {background:#f4f7fa}
+.peer-results label:has(input:disabled) {opacity:.55}
+.peer-tray {flex-wrap:wrap;color:var(--subtle);min-height:34px;font-size:13px}
+.statements .peer-tray button,.peer-results label[data-active=true],.statements .analysis-dialog button[aria-pressed=true],
+.statements .chart-panel button[aria-pressed=true],.statements .peer-chip {color:#294eaf;background:#edf3ff;border-color:#c6d6ff}
+.statements .chart-dialog {width:min(1030px,94vw)}
+.chart-builder {display:grid;grid-template-columns:minmax(220px,30%) minmax(0,1fr);gap:22px;height:clamp(350px,56vh,530px)}
+.chart-subjects,.chart-preview,.plot-body,.chart-panel {display:flex;flex-direction:column;min-height:0;min-width:0;gap:12px}
+.chart-subjects {padding-right:14px;border-right:1px solid var(--rule)}
+.chart-subjects>div {overflow:auto;overscroll-behavior:contain}
+.chart-subjects>div>small {display:block;color:#738198;margin:12px 8px 5px}
+.statements .chart-subjects button {width:100%;justify-content:space-between;border:0;text-align:left;padding:9px;white-space:normal}
+.chart-subjects button small {color:var(--subtle);white-space:nowrap}
+.plot-controls,.plot-readout {flex-wrap:wrap}
+.plot-controls label {margin-left:auto;display:flex;align-items:center;gap:6px}
+.chart-preview>strong {margin-top:6px}
+.chart-panel {box-sizing:border-box;height:100%;min-height:215px;padding:8px 12px 6px;background:white;gap:6px}
+.chart-tabs {overflow:auto;flex:1;min-width:0}
+.chart-tabs button {white-space:nowrap}
+.chart-panel header>small {color:var(--subtle)}
+.plot-body {flex:1;gap:2px}
+.plot-readout {gap:6px 20px;color:#62728b;font-size:13px;font-variant-numeric:tabular-nums}
+.plot-readout span {display:inline-flex;align-items:center;gap:6px}
+.plot-readout b {color:#203450;font-weight:600}
+.plot-readout i {width:9px;height:9px;border-radius:50%}
+.plot-frame {flex:1;min-height:115px;position:relative}
+.plot-frame svg {position:absolute;inset:0;cursor:crosshair;touch-action:pan-y}
+.plot-frame text {fill:#63748e;font:12px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.expanded-plot {position:fixed;inset:0;z-index:1050;background:#17294865;padding:5vh 4vw}
+.expanded-plot .chart-panel {border-radius:12px;padding:20px}
+.statements .row-chart {flex:none;padding:3px;min-height:22px;color:#748bad}
+.statements .row-chart:hover {color:var(--action);background:#e5eeff}
+@media(max-width:760px){
+ .chart-builder {display:flex;flex-direction:column;height:auto}
+ .chart-subjects {max-height:180px;padding:0;border:0}
+ .chart-preview {min-height:330px}
+ .analysis-dialog>section {padding:12px}
+}

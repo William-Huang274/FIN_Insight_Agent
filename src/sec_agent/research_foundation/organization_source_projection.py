@@ -75,6 +75,18 @@ def source_nodes(bundle, document_id, item, url):
     if indexed:
         from retrieval.library_node_recovery import validate_bundle
         originals=validate_bundle(bundle)
+    period_headers = {}
+    if not indexed and 'table_period_context' in bundle and any('parsed_table_window' in c for c in bundle['chunks']):
+        from retrieval.scoped_evidence import table_period_headers
+        from retrieval.source_table_periods import validate_overlay
+        for table in validate_overlay(bundle):
+            if table.get('status') != 'original_geometry_verified':
+                continue
+            physical_rows = {}
+            for cell in table['cells']:
+                physical_rows.setdefault(cell['row'], {'cells': []})['cells'].append(cell)
+            key = (table['source_char_start'], table['source_char_end'])
+            period_headers[key] = table_period_headers(physical_rows.values())
     nodes = []
     for chunk in bundle['chunks']:
         identifier = chunk_node_id(document_id, chunk['id'])
@@ -89,6 +101,21 @@ def source_nodes(bundle, document_id, item, url):
         origin = {key: chunk[key] for key in keys}
         origin.update(source_id=source['id'], source_digest=source['digest'],
                       library_sha256=bundle['library_sha256'], source_url=source['url'])
+        if (table := chunk.get('original_table')) is not None:
+            source_raw = (bundle.get('archive_recovery') or {}).get('raw_sha256', item['ref']['digest'])
+            expected_table = source_raw + ':' + table['original_xpath']
+            if (indexed or table['raw_sha256'] != source_raw or table['original_table_id'] != expected_table
+                    or table['id'] != sha256((expected_table + '\0' + text).encode()).hexdigest()):
+                raise ValueError('organization_table_original_identity_mismatch')
+            origin['original_table'] = {**table, 'numeric_fact_authority': False}
+        if (window := chunk.get('parsed_table_window')) is not None:
+            if not chunk['source_char_start'] < window['table_end'] <= window['notes_end'] == chunk['source_char_end']:
+                raise ValueError('organization_parsed_table_window_mismatch')
+            origin['parsed_table_window'] = {**window, 'numeric_fact_authority':False}
+            origin['parsed_table_window'].pop('original_period_headers', None)
+            headers = period_headers.get((chunk['source_char_start'], window['table_end']))
+            if headers:
+                origin['parsed_table_window']['original_period_headers'] = headers
         if 'archive_recovery' in bundle:
             origin.update(original_page=chunk['original_page'],
                           parsed_text_sha256=bundle['archive_recovery']['parsed_text_sha256'],

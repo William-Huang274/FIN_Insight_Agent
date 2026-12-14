@@ -23,6 +23,7 @@ from bs4 import BeautifulSoup
 import requests
 import trafilatura
 from pypdf import PdfReader
+from retrieval.sec_document_registration import register as register_sec_document
 
 from sec_agent.research_foundation.industry_data import SCHEMA
 
@@ -98,7 +99,7 @@ class Collector:
             db.executemany('INSERT INTO passage_search VALUES(?,?,?)',[(r[0],r[1],r[3]) for r in rows])
         return sid
 
-    def document(self,e,url,category,*,title=None,published=None,metadata=None):
+    def document(self,e,url,category,*,title=None,published=None,metadata=None,filing=None,parent_raw=None):
         raw,ct=self.get(url)
         if raw.startswith(b'%PDF'):
             reader=PdfReader(BytesIO(raw)); pages=[p.extract_text() or '' for p in reader.pages]
@@ -151,6 +152,12 @@ class Collector:
                 if inline_count:
                     meta['runtime_compatibility_parse']['full_visible_report']=True
                     meta['document_coverage']={'complete_document':False,'scope':'all parsed report text and ordered table cells; inline XBRL values retained','unread_scope':'images, CSS visual layout and merged-cell geometry; consult original for these'}
+        if filing is None and category == 'filing':
+            candidates = self.sql('SELECT * FROM filing_catalog WHERE entity_id=? AND url=?',(e,url))
+            if len(candidates) == 1:
+                filing = dict(candidates[0])
+        if filing and (registration := register_sec_document(url, filing, parent_html=parent_raw, original=raw)):
+            meta['sec_document_registration'] = registration
         return self.source(e,url,title or url,category,text,published=published,metadata={**meta,**(metadata or {})})
 
     def company(self,c):
@@ -263,7 +270,7 @@ class Collector:
             if f['form'] in {'10-K','10-K/A','20-F','20-F/A'}:continue
             if f['form'] not in {'10-K','10-K/A','10-Q','10-Q/A','20-F','20-F/A','S-1','424B4'} and f['filed_at']<self.since:continue
             try:
-                sid=self.document(e,f['url'],'filing',title=c['name']+' '+f['form']+' '+f['filed_at'],published=f['filed_at'],metadata={'form':f['form'],'period_end':f['period_end'],'accession':f['accession']})
+                sid=self.document(e,f['url'],'filing',title=c['name']+' '+f['form']+' '+f['filed_at'],published=f['filed_at'],filing=dict(f),metadata={'form':f['form'],'period_end':f['period_end'],'accession':f['accession']})
                 self.sql('UPDATE filing_catalog SET source_id=? WHERE entity_id=? AND accession=?',(sid,e,f['accession'])); success+=1
                 if f['form'].startswith('13F'):self.positions(c,f,sid)
             except Exception:failed+=1
@@ -308,7 +315,7 @@ class Collector:
             try:
                 # Most primary filings already contain direct exhibit links.
                 # Reuse that captured HTML, avoiding an unnecessary archive call.
-                raw,_=self.get(f['url']);soup=BeautifulSoup(raw,'html.parser')
+                parent_raw,_=self.get(f['url']);soup=BeautifulSoup(parent_raw,'html.parser')
                 names={urljoin(f['url'],a['href']).removeprefix(base) for a in soup.select('a[href]') if urljoin(f['url'],a['href']).startswith(base)}
                 items=[{'name':n} for n in names if re.search(r'(ex(?:hibit)?[-_]?99|ex[-_]?[0-9]*99|earnings|release|presentation)',n.lower())]
                 if not items:
@@ -318,7 +325,7 @@ class Collector:
                     if not lower.endswith(('.htm','.html','.pdf')) or not re.search(r'(ex(?:hibit)?[-_]?99|ex[-_]?[0-9]*99|earnings|release|presentation)',lower):continue
                     candidates+=1
                     try:
-                        self.document(c['entity_id'],base+name,'filing_exhibit',title=c['name']+' '+f['filed_at']+' '+name,published=f['filed_at'],metadata={'parent_accession':f['accession'],'parent_form':f['form'],'exhibit_content_role':'read original: may include financial results, management remarks, transactions or presentations'})
+                        self.document(c['entity_id'],base+name,'filing_exhibit',title=c['name']+' '+f['filed_at']+' '+name,published=f['filed_at'],filing=dict(f),parent_raw=parent_raw,metadata={'parent_accession':f['accession'],'parent_form':f['form'],'exhibit_content_role':'read original: may include financial results, management remarks, transactions or presentations'})
                         saved+=1
                     except Exception as exc:failures.append({'url':base+name,'error':type(exc).__name__})
             except Exception as exc:failures.append({'url':base+'index.json','error':type(exc).__name__})

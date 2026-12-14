@@ -73,6 +73,10 @@ supply-artifacts/
 !/docs/public/quickstart.zh-CN.md
 !/docs/public/images/
 /docs/public/images/*
+!/docs/public/images/amazon-start.png
+!/docs/public/images/amazon-sheet.png
+!/docs/public/images/amazon-decision.png
+!/docs/public/images/amazon-steering.png
 !/docs/public/images/report-preview.png
 !/docs/public/images/source-preview.png
 !/docs/public/images/knowledge-search.png

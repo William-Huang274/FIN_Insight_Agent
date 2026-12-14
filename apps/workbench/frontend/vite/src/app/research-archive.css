@@ -1,0 +1,14 @@
+.ra-tabs,.ra-filters,.ra-changes{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 16px}
+.ra-tabs button,.ra button,.ra select,.ra input{font:inherit;color:inherit;background:transparent;border:1px solid #8894a84d;border-radius:8px;padding:8px 12px;cursor:pointer}
+.ra input{cursor:text;min-width:0;flex:1;max-width:480px}.ra select option{color:CanvasText;background:Canvas}
+.ra-tabs button[aria-pressed=true],.ra button[aria-pressed=true],.ra button:hover{background:#6573ef16;border-color:#7581ef}
+.ra svg,.ra-tabs svg,.ra-changes svg{vertical-align:middle;margin-right:5px}
+.ra-grid{display:grid;grid-template-columns:minmax(240px,32%) minmax(0,1fr);border:1px solid #8996aa44;border-radius:12px;overflow:hidden}
+.ra-list,.ra-detail{max-height:72vh;overflow:auto;padding:16px;overflow-wrap:anywhere}.ra-list{border-right:1px solid #8996aa44}
+.ra button.ra-row{display:block;width:100%;text-align:left;border-radius:6px;margin:0 0 6px;line-height:1.55;overflow-wrap:anywhere}
+.ra-row b,.ra-detail a{display:block;margin:6px 0}.ra small,.ra-changes{font-size:.88em;opacity:.84}
+.ra-detail{padding:24px;line-height:1.65}.ra-detail h2{margin:8px 0}.ra-number{font-size:1.6em;font-variant-numeric:tabular-nums}
+.ra-detail section,.ra-detail h3{border-top:1px solid #8996aa44;padding-top:14px;margin:18px 0 8px}.ra-detail section button{display:block;margin-top:10px}
+.ra-text,.ra-detail code{display:block;background:#8294ad10;padding:15px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
+.ra-mini .ra-grid{display:block;border:0}.ra-mini .ra-list{border:0;padding:0}.ra-mini summary{cursor:pointer;padding:8px}
+@media(max-width:760px){.ra-grid{display:block}.ra-list{max-height:32vh;border:0;border-bottom:1px solid #8996aa44}.ra-detail{padding:14px}}

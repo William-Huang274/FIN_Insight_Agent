@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
  * Full events and FIN receipts remain immutable. No provider request rewriting.
  */
 
-const sourceTools = ['read_public_source','read_source_document','read_research_source','read_company_library','read_legislation']
+const sourceTools = ['read_public_source','read_source_document','read_research_source','read_company_library','read_legislation','search_source_content']
 const journalTools = new Set(['read_saved_result','assess_research_result','publish_research_workpaper', ...sourceTools])
 const fingerprint = receipt => receipt.result?.result_digest || receipt.result?.source_snapshot_sha256 || receipt.receipt_id
 
@@ -18,7 +18,7 @@ function receiptOf(event, tool) {
   } catch { return null }
 }
 
-const isRetired = receipt => ['inspected_research_window','resolved_research_feedback','accepted_result_summary', 'superseded_authoring_view', 'duplicate_material_window', 'deduplicated_search_navigation', 'saved_chapter_material', 'unused_authoring_material', 'chapter_argument_view'].includes(receipt.result?.context_state)
+const isRetired = receipt => ['inspected_research_window','resolved_research_feedback','accepted_result_summary', 'superseded_authoring_view', 'duplicate_material_window', 'deduplicated_search_navigation', 'saved_chapter_material', 'unused_authoring_material', 'chapter_argument_view', 'consumed_source_search'].includes(receipt.result?.context_state)
 
 export function installAcceptedResults(ctx, post) {
   const states = new WeakMap()
@@ -70,6 +70,7 @@ export function installAcceptedResults(ctx, post) {
     {
       const response = await post('/context/accepted-results', {candidates: candidates.map(({receipt,event}) => ({
         receipt_id: receipt.receipt_id, retired: isRetired(receipt), context_state: receipt.result?.context_state,
+        source_search: state.calls.get(event.data.message.toolCallId) === 'mcp__financial__search_source_content',
         inspected: (event.sourceEventSeqs?.[0] ?? event.seq) < state.previousBatch,
       }))}, signal, 120_000)
       control = response.control_state

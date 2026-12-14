@@ -1,0 +1,61 @@
+[
+  {
+    "capability": "external.paging",
+    "invariant": "按相同条件续查可见记录，保持原始版本与单位。独立目录有更多记录时不得声称取全。",
+    "sources": [
+      "src/sec_agent/agent_runtime/public_data.py",
+      "src/sec_agent/research_foundation/public_provider_cache.py",
+      "src/sec_agent/agent_runtime/bond_yields.py",
+      "src/sec_agent/agent_runtime/official_research.py",
+      "src/sec_agent/research_foundation/twse_annual_reports.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/public_data.py::query_public_data",
+      "src/sec_agent/agent_runtime/bond_yields.py::read_bond_yield",
+      "src/sec_agent/agent_runtime/official_research.py::query_official_research_data"
+    ],
+    "checks": [
+      "tests/test_official_research_tool.py::test_bls_snapshot_is_grant_and_period_bound",
+      "tests/test_official_research_tool.py::test_mops_paging_does_not_open_unselected_versions",
+      "tests/test_official_research_tool.py::test_treasury_extended_tenors_and_china_scope",
+      "tests/test_official_research_tool.py::test_catalog_offset_reaches_every_archive",
+      "tests/test_official_research_tool.py::test_search_cursor_consumes_filtered_rows_and_checks_native_page",
+      "tests/test_official_research_tool.py::test_public_bls_decade_and_monthly_trade_reporting_scope",
+      "tests/test_official_research_tool.py::test_aktools_menu_can_continue_and_distinguishes_upstream_cap",
+      "tests/test_official_source_routes.py::test_bond_and_meeting_tools_hold_scope_and_source_labels"
+    ]
+  },
+  {
+    "capability": "SEC.delivery",
+    "invariant": "模型可见的分页、金额、口径、来源和修订版本完整。越界与上游失败不能冒充无结果。",
+    "sources": [
+      "src/sec_agent/agent_runtime/official_research.py",
+      "src/sec_agent/research_foundation/sec_financial_records.py",
+      "src/sec_agent/agent_runtime/model_context.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/official_research.py::query_official_research_data"
+    ],
+    "checks": [
+      "tests/test_tool_delivery.py"
+    ]
+  },
+  {
+    "capability": "external.catalog",
+    "invariant": "历史时点、市场、版本、目录和可引用原件分开验证。",
+    "sources": [
+      "src/sec_agent/agent_runtime/technical_sources.py",
+      "src/sec_agent/agent_runtime/material_catalog.py",
+      "src/sec_agent/agent_runtime/conversation_web.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/conversation_web.py::read_public_source"
+    ],
+    "checks": [
+      "tests/test_material_catalog.py",
+      "tests/test_technical_sources.py::test_scope_language_and_no_cross_session",
+      "tests/test_technical_sources.py::test_dedicated_technical_profile",
+      "tests/test_technical_sources.py::test_no_live_lookup_before_cutoff"
+    ]
+  }
+]

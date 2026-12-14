@@ -70,6 +70,8 @@ ENV WORKBENCH_RUNTIME_PROFILE=research-session
 ENV WORKBENCH_DATA_UPDATE_MODE=external_data_build_jobs
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-editable --extra agent-runtime --extra retrieval-api --extra external-search --extra workbench-auth --extra workbench-delivery
 COPY --from=workbench-frontend /app/apps/workbench/frontend/dist ./apps/workbench/frontend/dist
+COPY examples/amazon-cash/quarters.csv examples/amazon-cash/replay.py ./examples/amazon-cash/
+RUN python examples/amazon-cash/replay.py --example apps/workbench/frontend/dist/assets/amazon-cash-v1.json
 RUN rm -f /bin/uv /bin/uvx
 LABEL org.opencontainers.image.source=${OCI_SOURCE} \
       org.opencontainers.image.revision=${OCI_REVISION} \

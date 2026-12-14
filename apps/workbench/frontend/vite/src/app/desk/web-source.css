@@ -1,0 +1,7 @@
+.adk .adk-webref{display:grid;gap:9px;min-width:0}
+.adk .adk-webref>div{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.adk .adk-webref .adk-input{min-width:0;width:100%}
+.adk .adk-webref>div>.adk-input{flex:1 0 min(160px,100%)}
+.adk .adk-webref>div>.adk-input:first-child{flex-grow:2}
+.adk .adk-webref small{flex:1 0 min(180px,100%)}
+.adk .adk-webref-note{color:var(--desk-muted);line-height:1.55;overflow-wrap:anywhere;padding:0 12px 6px 34px}

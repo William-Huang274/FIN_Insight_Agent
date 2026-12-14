@@ -1,0 +1,77 @@
+.reading-copy,
+.reading-identity,
+.reading-link {
+  overflow-wrap: anywhere;
+}
+button.answer-receipt-code,
+.fs-workspace button.answer-receipt-code {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  min-height: 24px;
+  padding: 1px 6px;
+  margin-inline: 0.2em;
+  border: 1px solid var(--line, #d9e0ed);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+}
+button.answer-receipt-code:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: currentColor;
+}
+button.answer-receipt-code + code.reading-identity {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.reading-copy,
+.gen-preview > div.reading-copy {
+  white-space: normal;
+  line-height: 1.8;
+}
+.reading-copy pre {
+  white-space: pre-wrap;
+}
+.reading-copy table {
+  border-collapse: collapse;
+}
+.reading-copy :is(th, td) {
+  border: 1px solid var(--line, #ccc);
+  padding: 0.4em 0.65em;
+}
+.reading-copy .fs-report-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+a.reading-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+button.reading-id,
+.fs-workspace button.reading-id {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0 3px;
+  min-height: 24px;
+  min-width: 24px;
+  cursor: pointer;
+}
+.reading-identity {
+  user-select: text;
+  font-size: 0.85em;
+}
+button.reading-switch {
+  font-size: 0.85em;
+  margin-block: 6px;
+}

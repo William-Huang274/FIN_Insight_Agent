@@ -1,6 +1,9 @@
 """Read-only organization research delivery with current all-input authorization."""
 from copy import deepcopy
+from functools import partial
 import json
+import logging
+from time import perf_counter
 from pathlib import Path
 import re
 from typing import Literal
@@ -17,6 +20,7 @@ from .authentication import service_owner
 from .business_transport import space_business_request
 from sec_agent.agent_runtime.organization_native_contract import validate_thread
 from sec_agent.agent_runtime.organization_native_contract import on_demand
+from sec_agent.agent_runtime.studio_configuration import MethodValidationLimits
 
 
 def enabled_answer_reviewer(execution_id):
@@ -154,17 +158,62 @@ def saved_run_activity(audit_root, execution_id, run_id):
     return saved[-80:]
 
 
-def install_organization_read_routes(router, service):
+def install_organization_read_routes(router, service, browser_write=None):
     from .api.v1.report_sessions import public_state, public_event
+    from .application import question_directory
     prefix = '/organization-projects/{project_id}/research/{execution_id}'
+
+    async def load_page(project_id, offset, directory, measures=None):
+        if not 0 <= offset <= 100000:
+            raise HTTPException(422, '分页位置不合法')
+        from .application.research_history import organization_page
+        reader = directory.owner
+        times = []
+        async def page():
+            since = perf_counter()
+            result = await space_business_request(reader, 'GET',
+                f'projects/{project_id}/research-executions?include_read_bindings=true&offset={offset}')
+            times.append((perf_counter()-since)*1000)
+            return result
+        validate = partial(validate_thread, method_limits=MethodValidationLimits())
+        value = await organization_page(service.sdk, project_id, page, read_authority, validate,
+                                        reader=reader, timings=measures, directory=directory)
+        if measures is not None:
+            measures.update(zip(('visibility','recheck'), times))
+        return value
+
+    async def load_selected(project, ids, directory):
+        from .application.research_history import organization_page
+
+        async def page():
+            # Recheck only the named openings, using the same full read grants
+            # as the detail view. No scan of other questions on a preference edit.
+            bindings = {eid: await read_authority(project, eid) for eid in ids}
+            items = [{k: grant[k] for k in ('execution_id', 'draft_id', 'title', 'run_id')}
+                     for grant in bindings.values()]
+            return dict(items=items, read_bindings=bindings, next_offset=None)
+
+        validate = partial(validate_thread, method_limits=MethodValidationLimits())
+        await organization_page(service.sdk, project, page, read_authority, validate,
+                                reader=directory.owner, directory=directory)
+
+    question_directory.install_organization(router, service, service_owner, load_page, load_selected, browser_write)
 
     @router.get('/organization-projects/{project_id}/research')
     async def listing(project_id: UUID, offset: int = 0):
-        if not 0 <= offset <= 100000:
-            raise HTTPException(422, '分页位置不合法')
-        value = await space_business_request(service_owner(), 'GET',
-            f'projects/{project_id}/research-executions?offset={offset}')
-        return JSONResponse(value, headers={'Cache-Control': 'no-store'})
+        started = perf_counter()
+        measures = {}
+        directory = await run_in_threadpool(question_directory.Directory, service, service_owner())
+        value = await load_page(project_id, offset, directory, measures)
+        response = JSONResponse(value, headers={'Cache-Control': 'no-store'})
+        total = (perf_counter()-started)*1000
+        # The remainder includes binding verification and serialization.
+        # Older services also do per-item reads here.
+        measures.update(projection=total-sum(measures.values()), total=total)
+        timing = ', '.join(f'{key};dur={elapsed:.1f}' for key,elapsed in measures.items())
+        response.headers['Server-Timing'] = timing
+        logging.getLogger('uvicorn.error').info('Organization history rows=%d %s',len(value['items']),timing)
+        return response
 
     async def opened(project, execution):
         return await OrganizationReadScope(service, project, execution).open()
@@ -177,9 +226,12 @@ def install_organization_read_routes(router, service):
         # Product mutations still need distinct organization commands.
         projected.update({key: False for key in projected if key.startswith('can_')})
         projected.update(thread_id=str(execution_id), project_id=str(project_id),
+                         draft_id=scope.grant['draft_id'], manifest_digest=scope.grant['manifest_digest'],
                          title=scope.grant['title'], run_id=scope.grant['run_id'],
                          status=scope.thread.get('status'), read_only=True,
                          checkpoint_id=(state.get('checkpoint') or {}).get('checkpoint_id'))
+        directory = await run_in_threadpool(question_directory.Directory, service, service_owner())
+        projected.update(question_directory.detail_fields(directory, scope.thread, state, grant=scope.grant))
         if state.get('values', {}).get('research_orientation'):
             from sec_agent.agent_runtime.research_orientation import orientation_public_handoff
             projected['research_orientation'] = orientation_public_handoff(state['values']['research_orientation'])
@@ -294,13 +346,19 @@ def install_organization_read_routes(router, service):
                        for s in citation['sources'] if s['source_id'] == source_id)
         if not records:
             raise HTTPException(404, '引用未与所选研究成果绑定')
-        from .citation_snapshot_read import resolve_citation_snapshot
+        from .citation_snapshot_read import resolve_citation_snapshot, with_saved_passage
         try:
-            result = resolve_citation_snapshot(records)
+            result = resolve_citation_snapshot(with_saved_passage(records, values.get('messages')))
         except ValueError:
             raise HTTPException(409, '同一来源标识存在不同快照，请明确报告版本')
         text = result.get('text', '')
+        start = result.get('offset') or 0
+        captured = result.get('captured_characters')
+        partial = (bool(start) or result.get('next_offset') is not None
+                   or (type(captured) is int and captured > len(text)))
         result.update(text=text[offset:offset + 16000],
+                      available_characters=len(text), partial=partial,
+                      offset=start + offset,
                       next_offset=offset + 16000 if offset + 16000 < len(text) else None,
                       content_scope='saved_citation_snapshot')
         return await scope.response(result)

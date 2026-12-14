@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown from './ResearchMarkdown';
 import remarkGfm from "remark-gfm";
 import { sessionsApi, type Source } from "../api/reportSessions";
 import { sourceTitle } from "./researchLabels";
@@ -47,7 +47,7 @@ export function SourceReader({ id, checkpoint, source, context, quote, onClose }
     <div className="rg-reader-search"><label>在已载入原文中查找<input value={search} onChange={e => { setSearch(e.target.value); setMatch(0); }} /></label><button disabled={!search.trim()} onClick={jump}>定位下一处</button></div>
     <div className={`rg-reader-body ${mode}`}>
       {mode === "context" && <aside><h3>正在核对的研究主张</h3><p>{context}</p>{quote && <><h3>保存的引用摘录</h3><blockquote>{quote}</blockquote></>}<p>对照上下文核对适用期间、限定条件与原文含义。</p></aside>}
-      <article><ReactMarkdown skipHtml remarkPlugins={[remarkGfm, highlight]} components={{ img: ({ alt }) => <span>[原文图片：{alt || "请在外部文献中查看"}]</span>, a: ({ href, children }) => safeUrl(href) ? <a href={safeUrl(href)} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span> }}>{text || "该来源记录未保存正文；请使用外部文献入口核对。"}</ReactMarkdown>
+      <article><ReactMarkdown skipHtml remarkPlugins={[remarkGfm, highlight]} components={{ img: ({ alt }) => <span>[原文图片：{alt || "请在外部文献中查看"}]</span> }}>{text || "该来源记录未保存正文；请使用外部文献入口核对。"}</ReactMarkdown>
         {error && <p role="alert">{error}</p>}{last.next_offset != null && <button disabled={loading} onClick={() => void more()}>{loading ? "正在读取…" : "继续读取后续原文"}</button>}
         <p className="rg-hint">{last.next_offset == null ? "此来源对象的已存档内容已全部载入。存档对象可能只是文献片段，不等同于外部文献全文。" : "当前仅载入部分存档内容，可继续向后读取。"}</p>
       </article>

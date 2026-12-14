@@ -33,18 +33,23 @@ def adjacent_nodes(locations):
     return neighbors
 
 
-def expand_candidates(ordered, dense, neighbors, documents):
-    """Keep first 36 original IDs and reserve <=12 slots for <=6 seed windows.
+def expand_candidates(ordered, dense, neighbors, documents, *, protected=()):
+    """Keep first 36 original IDs and any protected lexical candidates.
+
+    Use remaining room for at most 12 neighbors across the first six dense
+    seeds. Protected candidates must already belong to the fused population.
 
     documents maps only current eligible node IDs to immutable document IDs.
     An unavailable neighbor is skipped, never loaded to decide its relevance.
     """
     if (len(ordered) > 48 or len(set(ordered)) != len(ordered)
             or len(set(dense)) != len(dense)
-            or not set(ordered) <= documents.keys() or not set(dense) <= set(ordered)):
+            or not set(ordered) <= documents.keys()
+            or not set(dense) <= set(ordered) or not set(protected) <= set(ordered)):
         raise ValueError('source_window_unverified_population')
     extra, links = [], []
-    keep = ordered[:36]
+    keep_ids = set(ordered[:36]) | set(protected)
+    keep = [node for node in ordered if node in keep_ids]
     for seed in dense[:6]:
         adjacent = neighbors.get(seed, [])
         if len(adjacent) > 2 or len(set(adjacent)) != len(adjacent):
@@ -58,6 +63,9 @@ def expand_candidates(ordered, dense, neighbors, documents):
             if node not in keep and node not in extra:
                 extra.append(node)
     selected = list(dict.fromkeys([*keep, *extra, *ordered[36:]]))[:48]
+    if protected:
+        selected_ids = set(selected)
+        links = [link for link in links if {link['seed'], link['neighbor']} <= selected_ids]
     return selected, {'policy':POLICY, 'seed_limit':6, 'neighbor_limit':12,
                       'candidate_limit':48, 'seed_node_ids':dense[:6],
                       'links':links, 'added_node_ids':[n for n in selected if n not in ordered],

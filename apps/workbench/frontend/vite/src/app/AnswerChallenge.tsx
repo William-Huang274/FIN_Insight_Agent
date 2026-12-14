@@ -7,7 +7,7 @@ import type {Citation} from '../api/reportSessions';
 export type SelectionTarget={version:string;offset:number;quote:string};
 export type ReviewResult={citations?:Record<string,Citation>;reviewer:string;version:string;quote:string;question:string;opinion:string;reason?:string;edits?:{before:string;after:string}[];artifact?:string;reviewed_report_version?:number;revised_report_version?:number;author_response?:string};
 
-export function SelectAnswerPassage({text,version,onChoose}:{text:string;version:string;onChoose:(s:SelectionTarget)=>void}){
+export function SelectAnswerPassage({text,version,onChoose,forResearch=false}:{text:string;version:string;onChoose:(s:SelectionTarget)=>void;forResearch?:boolean}){
   const [open,setOpen]=useState(false),[error,setError]=useState('');
   const field=useRef<HTMLTextAreaElement>(null);
   function choose(start:number,end:number){
@@ -15,15 +15,15 @@ export function SelectAnswerPassage({text,version,onChoose}:{text:string;version
     if(!quote.trim()||Array.from(quote).length>4000){setError('请选中 1 至 4000 字的原文。');return;}
     onChoose({version,offset:Array.from(text.slice(0,start)).length,quote});setOpen(false);setError('');
   }
-  return <section><button onMouseDown={e=>e.preventDefault()} onClick={e=>{
+  return <section><button type="button" onMouseDown={e=>e.preventDefault()} onClick={e=>{
     const sel=window.getSelection(),quote=sel?.toString()||'';
     if(quote&&e.currentTarget.closest('.org-finding')?.contains(sel?.anchorNode||null)&&text.indexOf(quote)>=0&&text.indexOf(quote)===text.lastIndexOf(quote))
       choose(text.indexOf(quote),text.indexOf(quote)+quote.length);
     else setOpen(!open);
-  }}>核查这份回答中的选段</button>{open&&<div>
+  }}>{forResearch?'选取要带入新研究的原文':'核查这份回答中的选段'}</button>{open&&<div>
     <label>在当前版本中选中原句<textarea aria-label="选择待核查原文" ref={field} readOnly value={text} rows={8}/></label>
-    <button onClick={()=>{const t=field.current;if(t)choose(t.selectionStart,t.selectionEnd);}}>使用选中原文</button>
-    <button onClick={()=>{onChoose({version,quote:'',offset:0});setOpen(false);setError('');}}>直接就这版回答提出核查问题</button>
+    <button type="button" onClick={()=>{const t=field.current;if(t)choose(t.selectionStart,t.selectionEnd);}}>使用选中原文</button>
+    {!forResearch&&<button type="button" onClick={()=>{onChoose({version,quote:'',offset:0});setOpen(false);setError('');}}>直接就这版回答提出核查问题</button>}
     {error&&<p role="alert">{error}</p>}</div>}</section>;
 }
 

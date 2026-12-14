@@ -26,7 +26,7 @@ def context(grant):
                                        'manifest_digest', 'prepare_operation_id', 'prepare_request_digest')}
 
 
-def validate_thread(thread, grant):
+def validate_thread(thread, grant, *, method_limits=None):
     try:
         meta = thread['metadata']
         config = meta['organization_run_configuration']
@@ -44,7 +44,7 @@ def validate_thread(thread, grant):
                 or meta['configuration_digest'] != digest(config)
                 or any(key in meta for key in ('asset_context', 'business_intake', 'studio_assistant_id', 'project_materials_status'))):
             raise ValueError('native_binding')
-        StudioConfiguration.model_validate(values['finsight_studio'])
+        StudioConfiguration.model_validate(values['finsight_studio'], context=method_limits)
         ExecutionOptions.model_validate(values['finsight_execution'])
         return {**context(grant), 'status': 'draft', 'configuration_digest': meta['configuration_digest'],
                 'native_execution_enabled': False}

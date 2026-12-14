@@ -9,6 +9,7 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import sqlite3
 import zlib
 
@@ -16,6 +17,22 @@ from .organization_execution_access import (OrganizationExecutionUnavailable,
     OrganizationAuthorizationUnavailable, OrganizationSourceStorageUnavailable, OrganizationSourceSelectionError)
 
 FORMAT = 'organization-candidate-navigation.v1'
+_MARKER = re.compile(
+    r'(?:table of contents|(?:see|refer to) (?:the )?accompanying notes[.]?|'
+    r'\((?:dollars )?in (?:thousands|millions|billions)'
+    r'(?:,?\s+except (?:percentages and per share amounts|per share amounts(?: and percentages)?))?\))', re.I)
+_EXHIBIT_LABEL = re.compile(
+    r'EX-(?P<number>\d{1,3}(?:\.\d{1,3})?)\s+\d+\s+[\w.-]+\.html?\s+'
+    r'EX-(?P=number)\s+Document\s+Exhibit\s+(?P=number)', re.I)
+_DECORATION = re.compile(r'[\W_]+', re.UNICODE)
+
+
+def standalone_marker(text):
+    line = ' '.join(text.split())
+    # Do not discard a standalone value, date, table fragment or footnote.
+    return (not line or _MARKER.fullmatch(line) is not None or _EXHIBIT_LABEL.fullmatch(line) is not None
+            or (_DECORATION.fullmatch(line) is not None
+                and all(ch in ' .-–—‐‑·•*_|~' for ch in line)))
 
 
 def payload(row):
@@ -107,8 +124,8 @@ class VerifiedCandidateIndex:
         structures, window_neighbors, locations = {}, {}, {}
         self.original_reads = 0
         self.verification_hits = 0
-        from .source_verification_cache import SourceVerificationCache, versions
-        proofs = SourceVerificationCache(self.hybrid.root)
+        from .source_verification_cache import CANDIDATE_PROOF_CONTRACT, SourceVerificationCache, versions
+        proofs = SourceVerificationCache(self.hybrid.root, contract=CANDIDATE_PROOF_CONTRACT)
         revision = versions(self.observer)
         from collections import defaultdict
         by_space = defaultdict(set)
@@ -123,6 +140,8 @@ class VerifiedCandidateIndex:
         from .prepared_source_metadata import prepare as prepare_metadata, restore as restore_metadata
         proof_rows = resources.enter_context(closing(proofs.iter_get(
             proofs.key(revision, item, manifest) for item in allowed.values())))
+        from .organization_sec_catalog import enrich, registration_for
+        sec_registry = registration_for(manifest)
         for (document, item), (proof_key, saved) in zip(allowed.items(), proof_rows):
             self._check_cancelled()
             if saved is not None:
@@ -149,7 +168,7 @@ class VerifiedCandidateIndex:
                 saved = {'version': result['version'], 'metadata': source_metadata(result['source_bundle']),
                     'original_metadata': original_source_metadata(result['source_bundle']),
                     'capture': {k:deepcopy(v) for k,v in (result.get('capture') or {}).items() if k != 'rows'},
-                    'nodes': [], 'locations': [], 'structures':structure}
+                    'nodes': [], 'standalone_markers': [], 'locations': [], 'structures':structure}
                 for row in projected:
                     if row['node_kind'] != 'text':
                         continue
@@ -160,6 +179,8 @@ class VerifiedCandidateIndex:
                             or record['embedding_input_sha256'] != row['embedding_input_sha256']):
                         raise ValueError('organization_candidate_original_mismatch')
                     saved['nodes'].append(row['node_id'])
+                    if standalone_marker(row['content']):
+                        saved['standalone_markers'].append(row['node_id'])
                     origin = row['original_source']
                     start = origin.get('source_char_start', origin.get('char_start'))
                     end = origin.get('source_char_end', origin.get('char_end'))
@@ -170,13 +191,18 @@ class VerifiedCandidateIndex:
                 pending.append((proof_key, saved))
             else:
                 self.verification_hits += 1
-            metadata[document], original_metadata[document] = saved['metadata'], saved['original_metadata']
+            url = saved['metadata'].get('original_filing_key')
+            metadata[document] = enrich(saved['metadata'], item, sec_registry, original_url=url)
+            original_metadata[document] = enrich(saved['original_metadata'], item, sec_registry, original_url=url)
             # Restore verified compressed blocks directly, not a full decode /
             # recompress of the whole corpus on every process/session start.
             structures[document], locations[document], links, windows = restore_metadata(saved)
             neighbors.update(links)
             if self.hybrid.candidate_policy in {'needs_window.v2', 'needs_window.v3', 'needs_window.v4'}:
                 window_neighbors.update(windows)
+            markers = set(saved['standalone_markers'])
+            if not markers.issubset(saved['nodes']):
+                raise ValueError('organization_candidate_marker_scope_mismatch')
             for node_id in saved['nodes']:
                 record = records.get(node_id)
                 if record is None or node_id in rows or record['document_id'] != document:
@@ -186,6 +212,8 @@ class VerifiedCandidateIndex:
                     'embedding_input_sha256':record['embedding_input_sha256'],
                     'lexical_input_sha256':record['lexical_input_sha256'],
                     'navigation_sha256':record['navigation_sha256']}
+                if node_id in markers:
+                    rows[node_id]['standalone_marker'] = True
             origin = {'resource_id':item['resource_id'], 'ref':deepcopy(item['ref']),
                 'execution_id':self.reader.authority.execution_id,
                 'manifest_digest':self.reader.authority.manifest_digest,

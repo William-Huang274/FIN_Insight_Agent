@@ -1,0 +1,91 @@
+/* Both the project tabs and the chat shelf open the same authorized readers. */
+.fin-frame .fin-body > .pw-shell.studio-shell {
+  --pane-ratio: 50%;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-rows: auto auto minmax(0,1fr);
+  height: 100dvh;
+  min-height: 0;
+  background: var(--surface,#fff);
+  color: var(--ink,#172333);
+  overflow: hidden;
+}
+.studio-main { display: contents }
+.studio-head,.studio-tabs,.studio-sections,.studio-head > div,.studio-head a,.studio-menu summary {
+  display: flex; align-items: center;
+}
+.studio-head {
+  grid-column: 1; grid-row: 1; min-width: 0; min-height: 52px; padding: 0 16px;
+  gap: 12px; border-bottom: 1px solid var(--line,#ddd);
+}
+.studio-head > div { gap: 10px; margin-right: auto; min-width: 0; }
+.studio-head h1 { margin: 0; font-size: 16px; white-space: nowrap; }
+.studio-head a,.studio-menu summary { gap: 5px; font-size: 13px; text-decoration: none; cursor: pointer }
+.studio-head > div > a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block }
+.studio-menu { position: relative }
+.studio-menu div {
+  position: absolute; top: 100%; right: 0; min-width: 142px; z-index: 10;
+  padding: 6px; border: 1px solid var(--line,#dae1e9); border-radius: 8px;
+  background: var(--surface,#fff); box-shadow: 0 4px 16px #162d461a;
+}
+.studio-menu div a { padding: 8px 10px; color: inherit }
+.studio-menu div a:hover,.studio-tabs a:hover,.studio-sections a:hover { background: var(--soft,#f2f4f7) }
+.studio-tabs {
+  grid-column: 1/-1; grid-row: 2; gap: 2px; overflow-x: auto; scrollbar-width: thin;
+  padding: 0 14px; border-bottom: 1px solid var(--line,#ddd); background: var(--soft,#f5f7fa);
+}
+.studio-tabs a,.studio-sections a { display: inline-flex; align-items: center; gap: 6px; padding: 9px 13px; text-decoration: none; color: inherit; white-space: nowrap }
+.studio-tabs a { border-bottom: 2px solid transparent }
+.studio-tabs a[aria-current] { background: var(--surface,#fff); color: var(--accent,#4054aa); border-color: currentColor; font-weight: 650 }
+.studio-page { grid-column: 1/-1; grid-row: 3; overflow: auto; min-width: 0; padding: 14px clamp(12px,2vw,32px) 30px; scrollbar-gutter: stable; }
+.studio-page[hidden],.studio-page [hidden] { display: none!important }
+.studio-sections { flex-wrap: wrap; gap: 4px; margin-bottom: 10px }
+.studio-sections a { font-size: 13px; padding: 5px 9px; border-radius: 5px }
+.studio-sections a[aria-current] { font-weight: 650; background: var(--soft,#edf1f6) }
+.studio-page > .pw-shell { display: block; height: auto; min-height: 0; background: transparent }
+.studio-page .pw-content { max-width: none; width: 100%; padding: 0 }
+.studio-page .pw-main { height: auto; overflow: visible }
+.studio-shell > .ss-tools {
+  position: static; grid-row: 1; grid-column: 2; padding: 0 12px; border-bottom: 1px solid var(--line,#ddd); z-index: auto;
+}
+.studio-shell .ss-split { min-height: 0; height: 100%; grid-row: 3; grid-column: 2; }
+.studio-shell:has(>.ss-split:not([hidden])) > .studio-main > .studio-page { grid-column: 1 }
+.fin-frame .fin-body > .studio-shell:has(>.ss-split:not([hidden])) {grid-template-columns:minmax(0,var(--pane-ratio)) minmax(0,1fr)}
+.studio-shell:has(>.ss-split:not([hidden])) > .ss-tools { justify-content: flex-end }
+.fin-frame .fin-body > .studio-shell:has(>.ss-split[data-stacked=true]:not([hidden])) {grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,var(--pane-ratio)) minmax(0,1fr)}
+.studio-shell:has(>.ss-split[data-stacked=true]:not([hidden])) > .studio-main > .studio-page { grid-column: 1/-1 }
+.studio-shell > .ss-split[data-stacked=true] { grid-column: 1/-1; grid-row: 4; border-top: 1px solid var(--line,#ddd) }
+.studio-ratio { display: inline-flex; gap: 3px; align-items: center; font-size: 12px }
+.studio-ratio input { width: 55px }
+.studio-market { width: 100%; height: calc(100% - 40px); border: 0 }
+.pc-workspace .pc-flow { min-height: 420px }
+.studio-page .fin-eyebrow {display:none}
+.ss-embedded .studio-shell .studio-page { grid-column:1/-1;grid-row:1/-1 }
+@media(max-width:1050px){
+ .studio-shell > .ss-split:not(.ss-full) { position:static; inset:auto; z-index:auto }
+ .fin-frame .fin-body > .studio-shell:has(>.ss-split:not([hidden])) {grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr) minmax(0,1fr)}
+ .studio-shell:has(>.ss-split:not([hidden])) > .studio-main > .studio-page,.studio-shell > .ss-split {grid-column:1/-1}
+ .studio-shell > .ss-split {grid-row:4}
+}
+@media(max-width:700px){
+ .fin-frame .fin-body > .pw-shell.studio-shell {height:calc(100dvh - 48px)}
+ .studio-head {padding:0 6px;gap:4px;min-height:40px}
+ .studio-head > div > a,.studio-head > div > span {display:none}
+ .studio-head > div {gap:2px}
+ .studio-head h1 {font-size:14px}
+ .studio-head > a {font-size:0}
+ .studio-tabs {padding:0 4px}
+ .studio-tabs a {padding:8px;font-size:13px;gap:3px}
+ .studio-tabs svg {width:14px}
+ .studio-shell>.ss-tools {padding:0 3px;gap:1px}
+ .studio-shell>.ss-tools :is(button,a){font-size:12px;padding:4px}
+ .studio-page {padding:8px}
+ .ss-embedded .fin-frame .fin-body > .pw-shell.studio-shell {height:100dvh}
+}
+
+.aw-project-papers > details {border-bottom:1px solid var(--line,#ddd);padding:12px 0}
+.aw-project-papers > details > summary {cursor:pointer;font-weight:600}
+
+.scenario-method > summary,.rd-params details > summary {cursor:pointer;color:var(--accent);padding:7px 0}
+.rd-stats > div {padding:12px;background:var(--soft,#f5f7fa);border-radius:6px}
+.rd-stats b {font-variant-numeric:tabular-nums}

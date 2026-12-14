@@ -19,6 +19,7 @@ from typing import Any, Literal, Protocol, TypeVar, cast, get_args
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_deepseek import ChatDeepSeek
+from . import model_choices, openai_research
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -257,7 +258,7 @@ ModelPurpose = Literal["planner", "specialist", "counter", "verifier", "lead", "
 
 
 class DeepSeekModelProfile(_StrictSemanticModel):
-    model: Literal["deepseek-v4-pro", "deepseek-v4-flash", "deepseek-flash", "qwen3.8-max"]
+    model: Literal["deepseek-v4-pro", "deepseek-v4-flash", "deepseek-flash", "qwen3.8-max"] | model_choices.GPT
     reasoning_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
     thinking: Literal["disabled", "enabled"] | None = None
 
@@ -1280,6 +1281,11 @@ def _usage_audit_fields(raw: Any) -> dict[str, Any]:
         details[name] = value if type(value) is int and 0 <= value <= ceiling else None
     hit = details["cache_hit_tokens"]
     details["cache_miss_tokens"] = input_tokens - hit if hit is not None else None
+    if response_metadata.get('fin_openai_usage'):
+        written = (response_metadata['fin_openai_usage'].get('input_tokens_details') or {}).get('cache_write_tokens')
+        valid = type(written) is int and hit is not None and 0 <= written <= input_tokens - hit
+        details['cache_write_tokens'] = written if valid else None
+        details['cache_miss_tokens'] = input_tokens - hit - written if valid else None
     return {
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
@@ -1389,6 +1395,9 @@ class ReasoningPreservingChatDeepSeek(ChatDeepSeek):
 class DeepSeekStructuredAgentAdapter:
     """One generic adapter with four role schemas and no agent framework of its own."""
 
+    offer_question_history = False
+    exclude_history = False
+
     def __init__(
         self,
         *,
@@ -1440,6 +1449,11 @@ class DeepSeekStructuredAgentAdapter:
             role = "specialist" if purpose in {"verifier", "repair"} else purpose
             basis = config.token_budget_basis[role]
             profile = config.profile_for(purpose)
+            if profile.model in model_choices.RATES:
+                if not config.agentic_message_history or not dispatch_guards:
+                    raise ValueError('responses_requires_metered_history')
+                models[purpose] = openai_research.create(profile, basis, api_key, context_editing)
+                continue
             model_class = ReasoningPreservingChatDeepSeek if config.agentic_message_history else ChatDeepSeek
             models[purpose] = model_class(
                 model=profile.model,
@@ -1537,7 +1551,8 @@ class DeepSeekStructuredAgentAdapter:
                                            source_read_enabled=request_value.get("source_read_enabled", False),
                                            assistance=request_value.get("lead_assistance", False),
                                            orientation_only=request_value.get("orientation_only", False),
-                                           orientation_source_space=(request_value.get('orientation_context') or {}).get('source_space', 'library'))
+                                           orientation_source_space=(request_value.get('orientation_context') or {}).get('source_space', 'library'),
+                                           include_history=bool((request_value.get('orientation_context') or {}).get('include_history')))
             if semantic_input.get("allowed_planning_tools") is not None:
                 native_tools = {name: model for name, model in native_tools.items()
                                 if name in semantic_input["allowed_planning_tools"]}
@@ -1547,6 +1562,10 @@ class DeepSeekStructuredAgentAdapter:
             native_tools = {**native_tools, **WORKING_MEMORY_MODELS}
         if specialist_mode == 'agentic_turn':
             native_tools = ordered_specialist_tools(native_tools)
+        if (self.offer_question_history or self.exclude_history) and native_tools.get('RequestSourceAction') is RequestSourceAction:
+            from .question_history import scoped_schema
+            native_tools = {**native_tools, 'RequestSourceAction': scoped_schema(
+                RequestSourceAction, 'selection', excluded=self.exclude_history)}
         messages = [SystemMessage(content=_AGENTIC_SPECIALIST_SYSTEM_PROMPT if specialist_mode == "agentic_turn" else _SYSTEM_PROMPTS[role]),
                     HumanMessage(content=semantic_json)]
         if persistent_history:
@@ -1560,7 +1579,9 @@ class DeepSeekStructuredAgentAdapter:
                 prompt = LEAD_RESEARCH_SYSTEM_PROMPT
                 if request_value.get('orientation_only'):
                     from .research_orientation import orientation_system_prompt
-                    prompt = orientation_system_prompt((request_value.get('orientation_context') or {}).get('source_space', 'library'))
+                    orientation = request_value.get('orientation_context') or {}
+                    prompt = orientation_system_prompt(orientation.get('source_space', 'library'),
+                                                       include_history=bool(orientation.get('include_history')))
                 if request_value.get("lead_assistance"):
                     prompt = ("You are the Research Lead helping an existing expert that has stopped making observable progress. "
                         "Read the original assignment, current working state and actual source navigation; use scoped source tools when needed. "
@@ -1729,7 +1750,7 @@ class DeepSeekStructuredAgentAdapter:
         if persistent_history:
             messages = [m for m in messages if not m.additional_kwargs.get("fin_context_checkpoint_instruction")]
             current_model = self._chat_models[model_purpose]
-            if isinstance(current_model, ReasoningPreservingChatDeepSeek):
+            if isinstance(current_model, (ReasoningPreservingChatDeepSeek, openai_research.ResearchResponses)):
                 from .model_context import research_checkpoint_request
                 budget_role = "specialist" if model_purpose in {"verifier", "repair"} else model_purpose
                 messages, native_tools, checkpoint_notice = research_checkpoint_request(messages,
@@ -1741,7 +1762,7 @@ class DeepSeekStructuredAgentAdapter:
         input_utf8_bytes = len(semantic_json.encode("utf-8"))
         unprojected_characters = input_characters
         input_character_basis = "unprojected_semantic_input_or_history_not_provider_tokens"
-        if persistent_history and isinstance(self._chat_models[model_purpose], ReasoningPreservingChatDeepSeek):
+        if persistent_history and isinstance(self._chat_models[model_purpose], (ReasoningPreservingChatDeepSeek, openai_research.ResearchResponses)):
             # Measure the same SDK payload projection used for transport, with
             # tool schemas and provider-required reasoning included. Full saved
             # history is storage, not the current request's input budget.
@@ -1824,7 +1845,7 @@ class DeepSeekStructuredAgentAdapter:
                 "recorded_at": datetime.now(timezone.utc).isoformat(),
                 "request_digest": request_digest,
                 "semantic_input_digest": semantic_input_digest,
-                "provider": self._config.provider,
+                "provider": "openai" if model_profile.model in model_choices.RATES else self._config.provider,
                 "model": model_profile.model,
                 "model_purpose": model_purpose,
                 "reasoning_effort": model_profile.reasoning_effort if model_profile.thinking == "enabled" else None,

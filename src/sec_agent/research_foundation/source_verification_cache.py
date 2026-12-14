@@ -21,6 +21,17 @@ def _file_identity(path):
     return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
 
 
+def _select_receipts(db, keys):
+    # Preserve requested order, repeats and missing rows. Keep each SQLite sort
+    # bounded and retain the same indexed key lookups and digest verification.
+    for start in range(0, len(keys), 64):
+        batch = json.dumps(keys[start:start + 64], separators=(',', ':'))
+        for payload, digest in db.execute(
+                'SELECT r.payload, r.digest FROM json_each(?) AS k '
+                'LEFT JOIN receipts AS r ON r.key=k.value ORDER BY k.key', (batch,)):
+            yield (payload, digest) if digest is not None else None
+
+
 @lru_cache(maxsize=1)
 def _receipt_rows(path, signature, keys):
     """One bounded generation of immutable compressed bytes, never grants.
@@ -32,8 +43,7 @@ def _receipt_rows(path, signature, keys):
     rows, size = [], 0
     with preparation_span('proof_cache_read') as timing, closing(sqlite3.connect(
             Path(path).resolve().as_uri()+'?mode=ro', uri=True, timeout=10)) as db:
-        for key in keys:
-            row = db.execute('SELECT payload,digest FROM receipts WHERE key=?', (key,)).fetchone() if key else None
+        for row in _select_receipts(db, keys):
             size += len(row[0]) if row else 0
             if size > 128 * 1024 * 1024:
                 timing['streaming_fallback'] = True
@@ -51,6 +61,7 @@ FORMAT = 'organization-source-verification.v1'
 # explicitly migrate that contract before serving it. Runtime feedback, logging,
 # ranking and permissions do not redefine a previously verified projection.
 PROOF_CONTRACT = 'organization-source-projection-proof.v1'
+CANDIDATE_PROOF_CONTRACT = PROOF_CONTRACT + ':candidate-markers.v1'
 TABLES = {'attachments': 'id', 'attachment_origins': 'object_id',
           'attachment_captures': 'object_id'}
 
@@ -104,9 +115,9 @@ def versions(observer):
 
 
 class SourceVerificationCache:
-    def __init__(self, root):
+    def __init__(self, root, *, contract=PROOF_CONTRACT):
         self.path = Path(root)/'source-verification.sqlite'
-        self.contract = PROOF_CONTRACT
+        self.contract = contract
         with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS receipts(key TEXT PRIMARY KEY,payload TEXT NOT NULL,digest TEXT NOT NULL)')
 
@@ -143,9 +154,8 @@ class SourceVerificationCache:
             for key, row in zip(keys, rows):
                 yield key, self._decode(row)
             return
-        with closing(sqlite3.connect(self.path, timeout=10)) as db:
-            for key in keys:
-                row = db.execute('SELECT payload,digest FROM receipts WHERE key=?', (key,)).fetchone() if key else None
+        with closing(sqlite3.connect(self.path.resolve().as_uri()+'?mode=ro', uri=True, timeout=10)) as db:
+            for key, row in zip(keys, _select_receipts(db, keys), strict=True):
                 yield key, self._decode(row)
 
     def put(self, key, value):

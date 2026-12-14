@@ -1,5 +1,13 @@
 # Generated from the repository langgraph.json with langgraph-cli==0.4.31.
 # Keep this image aligned with that file; the Compose boundary is local-only.
+FROM node:24-bookworm-slim AS workbook
+WORKDIR /work
+COPY apps/workbench/frontend/package*.json ./
+RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund
+COPY apps/workbench/frontend/workbook-runner.mjs ./
+COPY apps/workbench/frontend/vite/src/app/desk/sheets/*.ts vite/src/app/desk/sheets/
+RUN npm run build:workbook
+
 FROM langchain/langgraph-api:0.13.3-py3.13@sha256:ec26d6f6eb7ce3428ca476700f572205e6aff65fe62151b8e32541b0d93f2a1d
 
 # -- Adding the minimum local package sources --
@@ -22,7 +30,14 @@ RUN cd /deps/FIN_Insight_Agent \
 
 # The public-source reader uses bounded headless rendering for JS shells.
 # Install the browser matching the locked Python binding and its shared libs.
-RUN python -m playwright install --with-deps --only-shell chromium \
+# This optional build downloads a large set of Debian libraries. Keep the
+# retry policy local to this layer and preserve package signature checks.
+RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+        sed -i 's|http://deb.debian.org/|https://deb.debian.org/|g' /etc/apt/sources.list.d/debian.sources; \
+    fi \
+    && printf '%s\n' 'Acquire::Retries "4";' 'Acquire::http::Timeout "40";' 'Acquire::https::Timeout "40";' > /tmp/finsight-apt.conf \
+    && APT_CONFIG=/tmp/finsight-apt.conf python -m playwright install --with-deps --only-shell chromium \
+    && rm -f /tmp/finsight-apt.conf \
     && rm -rf /var/lib/apt/lists/*
 
 ENV LANGGRAPH_HTTP='{"disable_a2a": true, "disable_mcp": true, "disable_ui": true, "disable_webhooks": true}'
@@ -35,6 +50,8 @@ RUN PYTHONDONTWRITEBYTECODE=1 uv pip install --system --no-cache-dir --no-deps -
 # -- End of ensuring user deps did not inadvertently overwrite langgraph-api --
 
 COPY src /deps/FIN_Insight_Agent/src
+COPY --from=workbook /work/dist/workbook-runner.cjs /deps/FIN_Insight_Agent/src/sec_agent/agent_runtime/
+COPY --from=workbook /usr/local/bin/node /usr/local/bin/node
 COPY integrations/deepseek-harness/*.mjs /deps/FIN_Insight_Agent/integrations/deepseek-harness/
 COPY README.md /deps/FIN_Insight_Agent/
 RUN cd /deps/FIN_Insight_Agent \

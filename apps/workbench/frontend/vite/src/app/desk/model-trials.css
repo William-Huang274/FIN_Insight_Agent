@@ -1,0 +1,50 @@
+.mt-page{--edge:#dfe5ef;--muted:#5b6b82;--ink:#192a42;--accent:#394faf;color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
+.mt-page .mt-line,.mt-head,.mt-head span,.mt-line a{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.mt-page .mt-line{margin:0 0 12px}
+.mt-body{display:grid;grid-template-columns:clamp(235px,22cqw,340px) minmax(0,1fr);gap:24px;margin-top:20px}
+.mt-list{border-right:1px solid var(--edge);padding-right:16px}
+.mt-list strong{display:block;line-height:1.6;margin:0 0 10px;overflow-wrap:anywhere}
+.mt-page .mt-list button{background:white;display:grid;grid-template-columns:1fr auto;text-align:left;width:100%;color:inherit;line-height:1.6;padding:12px;gap:6px;border-radius:8px;border:1px solid var(--edge);margin-bottom:10px;cursor:pointer;font-size:13px}
+.mt-page .mt-list button[aria-pressed=true]{border-color:#8596df;background:#f1f4ff;box-shadow:inset 3px 0 #5365c1}
+.mt-page .mt-list .mt-idea{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:inherit;margin-bottom:5px}
+.mt-list b{overflow-wrap:anywhere}
+.mt-list span{color:var(--accent)}
+.mt-list small{grid-column:1/-1;overflow-wrap:anywhere}
+.mt-page small,.mt-page p,.mt-page [role=status]{color:var(--muted);font-size:13px;line-height:1.65}
+.mt-report{min-width:0;padding-bottom:36px}
+.mt-head{justify-content:space-between}
+.mt-head span{gap:5px;font-size:13px;color:#15785b}
+.mt-line svg,.mt-head svg{width:16px;height:16px}
+.mt-line a{gap:4px;color:var(--accent);text-decoration:none;font-size:13px}
+.mt-line a:hover{text-decoration:underline}
+.mt-page h1,.mt-page h2,.mt-page h3{margin:0;color:var(--ink)}
+.mt-page h1{font-size:21px}.mt-page h2{font-size:20px;margin-top:4px}.mt-page h3{font-size:16px}
+.mt-page p{margin:8px 0 12px;overflow-wrap:anywhere}
+.mt-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--edge);margin:16px 0 22px;background:#f7f9fc}
+.mt-metrics>div{padding:13px 15px;overflow-wrap:anywhere}
+.mt-metrics b{display:block;font-size:clamp(16px,1.65cqw,24px);margin:4px 0}
+.mt-page [data-trend="1"]{color:#b34a22}.mt-page [data-trend="-1"]{color:#13795d}
+.mt-scroll{overflow:auto;max-height:430px;border:1px solid var(--edge);border-radius:8px}
+.mt-page table{width:100%;white-space:nowrap;border-collapse:separate;border-spacing:0;font-size:13px;line-height:1.5}
+.mt-page th,.mt-page td{text-align:right;padding:8px 12px;border-bottom:1px solid #e9edf4}
+.mt-page th{position:sticky;top:0;color:#52627c;background:#f5f7fb;z-index:1}
+.mt-page tbody tr{cursor:pointer}
+.mt-page tbody tr:hover,.mt-page tr[data-picked=true]{background:#eff4ff}
+.mt-page td:first-child,.mt-page th:first-child{text-align:left}
+.mt-page td button{border:none;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:0}
+.mt-bars{display:inline-grid;vertical-align:middle;gap:3px;width:clamp(70px,10cqw,180px);margin-right:10px}
+.mt-bars i{height:5px;border-radius:2px;background:#9aacc6}.mt-bars i+i{background:currentColor}
+.mt-fx{margin:12px 0 6px;padding:12px 16px;background:#f7f9fc;border-radius:8px;font-size:13px;line-height:1.9}
+.mt-fx div{display:grid;grid-template-columns:45px 1fr;color:var(--muted)}
+.mt-fx code{color:#253a68;overflow-wrap:anywhere;white-space:pre-wrap}
+.mt-decision{border-top:1px solid var(--edge);padding-top:20px;margin-top:20px}
+.mt-decision fieldset{display:grid;grid-template-columns:minmax(135px,20%) 1fr;gap:14px;border:0;padding:0;margin:14px 0}
+.mt-decision label{display:grid;gap:5px;font-size:13px;color:var(--muted);align-content:start}
+.mt-decision :is(input:not([type=checkbox]),select,textarea){border:1px solid #cfd7e7;border-radius:7px;padding:9px 10px;font:inherit;background:white;color:var(--ink);width:100%;box-sizing:border-box;min-width:0}
+.mt-decision .mt-wide{grid-column:1/-1}.mt-decision .mt-confirm{display:flex;align-items:center}
+@container(max-width:980px){.mt-body{grid-template-columns:1fr;gap:12px}.mt-list{border:none;display:flex;overflow:auto;max-height:230px;gap:12px}.mt-list>div{min-width: min(100%,470px)}.mt-metrics{grid-template-columns:repeat(2,1fr)}}
+@container(max-width:530px){.mt-decision fieldset{grid-template-columns:1fr}.mt-metrics>div{padding:10px}}
+.mt-parts{margin-top:18px}
+.mt-parts tbody tr,.mt-parts tbody tr:hover{cursor:default;background:white}
+.mt-parts small{display:block;margin-top:6px;overflow-wrap:anywhere}
+.mt-page [role=note]{background:#f2f6fc;padding:10px 12px;border-left:3px solid #6a81d2}

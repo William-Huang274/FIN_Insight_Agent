@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
-import {useSearchParams} from 'react-router';
+import {useSearchParams,useNavigate} from 'react-router';
 import {businessRequest} from '../api/businessResearch';
 import {ProjectNavigation,projectUrl} from './ProjectNavigation';
 import {intentId,finishIntent} from './ResourceWorkspace';
 import {OrganizationProjectResources} from './OrganizationProjectResources';
+import {PrivateResearchLinks} from './Sponsorship';
 import {OrganizationResearchInputs} from './OrganizationResearchInputs';
 import {OrganizationResearchResults} from './OrganizationResearchResults';
 
@@ -15,6 +16,7 @@ const path=(id='')=>'workspaces/projects'+(id?'/'+id:'');
 const url=(id:string,view='overview')=>projectUrl(id,view,'organization');
 
 export function OrganizationProjectHub(){
+  const go=useNavigate();
   const [enabled,setEnabled]=useState(false),[organizations,setOrganizations]=useState<Organization[]>([]),[rows,setRows]=useState<Project[]>([]);
   const [org,setOrg]=useState(''),[query,setQuery]=useState(''),[search,setSearch]=useState(''),[archived,setArchived]=useState(false),[offset,setOffset]=useState(0),[next,setNext]=useState<number|null>(null);
   const [error,setError]=useState(''),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[revision,refresh]=useState(0);
@@ -25,7 +27,7 @@ export function OrganizationProjectHub(){
     businessRequest<{items:Project[];next_offset:number|null}>(path()+'?'+q).then(v=>{if(alive){setRows(v.items);setNext(v.next_offset);}}).catch(e=>alive&&setError(e.message)).finally(()=>alive&&setLoading(false));return()=>{alive=false;};
   },[enabled,org,query,archived,offset,revision]);
   const admins=organizations.filter(o=>o.role==='admin');
-  async function create(){setBusy(true);setCreateError('');try{const body={organization_id:target,name:name.trim(),description:description.trim()};const id=intentId('create-organization-project',body);const p=await businessRequest<Project>(path(),'POST',{...body,id});finishIntent('create-organization-project');window.location.assign(url(p.id));}catch(e){setCreateError((e as Error).message+' 可保留相同内容重试，或关闭后刷新列表核对。');}finally{setBusy(false);}}
+  async function create(){setBusy(true);setCreateError('');try{const body={organization_id:target,name:name.trim(),description:description.trim()};const id=intentId('create-organization-project',body);const p=await businessRequest<Project>(path(),'POST',{...body,id});finishIntent('create-organization-project');go(url(p.id));}catch(e){setCreateError((e as Error).message+' 可保留相同内容重试，或关闭后刷新列表核对。');}finally{setBusy(false);}}
   if(!enabled&&!error)return null;
   return <section aria-label="组织项目"><header className="pw-title"><div><h2>组织项目</h2><p>按组织归属管理项目和成员。</p></div>{admins.length>0&&<button onClick={()=>{setName('');setDescription('');setCreateError('');setTarget(admins.find(o=>o.id===org)?.id||admins[0].id);dialog.current?.showModal();}}>新建组织项目</button>}</header>
     {error&&<p role="alert">{error} <button onClick={()=>refresh(n=>n+1)}>重新读取组织项目</button></p>}
@@ -54,6 +56,7 @@ export function OrganizationProjectPage(){
   return <div className="fs-workspace pw-shell" data-theme={localStorage.getItem('finsight.theme')||'system'}><ProjectNavigation project={project||undefined} projects={project?[project]:[]} view={view} scope="organization"/><main className="pw-main"><header className="pw-top"><a href="/workspace/projects">所有项目</a>{project&&<><span>/</span><span>{project.organization_name}</span><span>/</span><a href={url(id)}>{project.name}</a></>}</header><div className="pw-content">
     {loading&&<p role="status">正在读取组织项目…</p>}{error&&<p role="alert">{error} <button disabled={busy} onClick={()=>refresh(n=>n+1)}>重新读取项目</button></p>}{message&&<p role="status">{message}</p>}
     {project&&<><header className="pw-title"><div><h1>{view==='settings'?'项目管理':project.name}</h1><p>{project.organization_name} · {roles[project.role]}{project.archived?' · 已归档':''}</p></div><button disabled={busy} onClick={()=>refresh(n=>n+1)}>刷新项目</button></header>
+{!project.archived&&['manager','researcher'].includes(project.role)&&!params.get('execution')&&['overview','research','results'].includes(view)&&<PrivateResearchLinks project={project.id}/>}
 {(view==='results'||(view==='research'&&params.get('execution')))?<OrganizationResearchResults key={project.id} project={project}/>:view==='research'?<OrganizationResearchInputs key={project.id} project={project}/>:view==='files'?<OrganizationProjectResources key={project.id} project={project} onChanged={()=>refresh(n=>n+1)}/>:pending?<section className="pw-card"><h2>{{results:'项目成果'}[view]||'后续项目功能'}</h2><p>此组织项目尚未开放这项功能。研究使用权限与成果范围将在后续阶段接入。</p><a href={url(id)}>返回项目概览</a></section>:view==='overview'?<div className="pw-grid"><section className="pw-card"><h2>项目目标</h2><p>{project.description||'尚未填写项目说明'}</p><a href={url(id,'settings')}>查看项目与成员 →</a></section><section className="pw-card"><h2>协作范围</h2><p>当前可查看项目的成员：{members.length} 人。</p><p>项目成员资格不自动授予团队空间或个人资料权限。</p><a href={url(id,'files')}>查看项目资料 →</a><p>可在项目成果中查看当前有权读取的研究记录。</p></section></div>:<>
         <section className="pw-card"><h2>项目信息</h2>{project.can_manage?<form className="pw-settings" onSubmit={e=>{e.preventDefault();void mutate('',{revision:project.revision,name:name.trim(),description:description.trim(),archived:project.archived});}}><label>项目名称<input required maxLength={60} value={name} onChange={e=>setName(e.target.value)}/></label><label>项目说明<textarea maxLength={500} value={description} onChange={e=>setDescription(e.target.value)}/></label><div className="pw-toolbar"><button disabled={busy||!name.trim()} className="pw-primary">保存修改</button><button type="button" disabled={busy} onClick={()=>{if(window.confirm(project.archived?'恢复这个项目？':'归档这个项目？成员权限和项目记录会保留。'))void mutate('',{revision:project.revision,name:project.name,description:project.description,archived:!project.archived});}}>{project.archived?'恢复项目':'归档项目'}</button></div></form>:<><p>{project.name}</p><p>{project.description||'尚未填写项目说明'}</p><p>项目信息和成员由项目管理员维护。</p></>}</section>
         <section className="pw-panel op-members"><header><h2>项目成员</h2></header>{members.map(m=><div className="pw-row" key={m.subject}><span><strong>{m.display_name}</strong><small>{roles[m.role]}{m.organization_admin?' · 组织管理员':''}</small></span>{project.can_manage&&!m.organization_admin&&<button disabled={busy} onClick={()=>{if(window.confirm(`将 ${m.display_name} 移出项目？其项目访问权限将失效。`))void mutate('/members',{revision:project.revision,subject:m.subject,role:'remove'});}}>移出项目</button>}</div>)}</section>

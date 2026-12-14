@@ -3,8 +3,11 @@ import json
 from collections import Counter
 from langchain_core.messages import AIMessage, ToolMessage
 
+from sec_agent.research_foundation.organization_source_request import (
+    ORGANIZATION_SOURCE_ACTIONS, SEARCH_SOURCE_CONTENT,
+)
 
-SOURCE_TOOLS={'read_public_source','read_source_document','read_research_source','read_company_library','read_legislation'}
+SOURCE_TOOLS={'read_public_source','read_source_document','read_research_source','read_company_library','read_legislation'} | ORGANIZATION_SOURCE_ACTIONS
 
 
 def acquisition_snapshot(messages):
@@ -36,6 +39,8 @@ def acquisition_history(messages):
         args=calls.get(msg.tool_call_id,{}).get('args',{})
         execution=value.get('execution_receipt') or {}
         operation=value.get('operation') or args.get('operation')
+        if operation is None and msg.name == SEARCH_SOURCE_CONTENT:
+            operation = 'search'
         if operation == 'search':
             from .research_graph_contracts import canonical_sha256
             # Only exact requests share a history, including cutoff/backend/language.

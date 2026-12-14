@@ -1,6 +1,67 @@
 """Operator-configured retrieval transport; never model-supplied proxies."""
+from collections import OrderedDict
+import json
 import os
+from threading import Lock
+from time import monotonic
 from urllib.parse import urlsplit, unquote
+
+
+_dns_cache = OrderedDict()
+_dns_lock = Lock()
+
+
+def public_dns_proxy():
+    """Enable a public resolver only on the operator's existing HTTPS egress."""
+    mode = os.environ.get('FIN_PUBLIC_DNS_MODE', 'system')
+    if mode == 'system':
+        return None
+    if mode != 'google_doh' or not (proxy := proxy_url()):
+        raise ValueError('public_dns_mode_requires_configured_proxy')
+    return proxy
+
+
+def resolve_public_dns(host, proxy):
+    import httpx
+
+    key = (host, proxy)
+    with _dns_lock:
+        cached = _dns_cache.get(key)
+        if cached and cached[0] > monotonic():
+            _dns_cache.move_to_end(key)
+            return cached[1]
+    addresses, ttl = [], 300
+    with httpx.Client(proxy=proxy, trust_env=False, follow_redirects=False, timeout=4) as client:
+        for kind in (1, 28):  # A and AAAA
+            with client.stream('GET', 'https://dns.google/resolve', params={'name':host,'type':kind},
+                               headers={'Accept':'application/dns-json'}) as response:
+                response.raise_for_status()
+                payload = bytearray()
+                for chunk in response.iter_bytes():
+                    payload.extend(chunk)
+                    if len(payload) > 64 * 1024:
+                        raise ValueError('public_dns_response_too_large')
+            result = json.loads(payload)
+            [question] = result['Question']
+            if question['name'].rstrip('.').casefold() != host.casefold() or question['type'] != kind or result.get('TC'):
+                raise ValueError('public_dns_question_mismatch')
+            if result['Status'] == 3:
+                return ()
+            if result['Status'] != 0:
+                raise ValueError('public_dns_resolution_unsuccessful')
+            for answer in result.get('Answer', ()):
+                if answer['type'] in (5, kind):
+                    ttl = min(ttl, int(answer['TTL']))
+                if answer['type'] == kind:
+                    addresses.append(answer['data'])
+    addresses = tuple(dict.fromkeys(addresses))
+    if addresses and ttl > 0:
+        with _dns_lock:
+            _dns_cache[key] = (monotonic() + ttl, addresses)
+            _dns_cache.move_to_end(key)
+            while len(_dns_cache) > 256:
+                _dns_cache.popitem(last=False)
+    return addresses
 
 
 def proxy_url():

@@ -1,0 +1,55 @@
+.pr-scroll{flex:1;min-height:0;overflow:auto;background:var(--canvas);color:var(--ink)}
+.pr-start{width:min(870px,calc(100% - 64px));margin:clamp(48px,11vh,136px) auto 60px;line-height:1.6}
+.pr-label{color:var(--accent);font:650 11px/1.5 Arial,sans-serif;letter-spacing:1.8px}
+.pr-start h1{margin:10px 0 26px;font-size:clamp(27px,2.5vw,38px);font-weight:650;letter-spacing:-.04em;line-height:1.3}
+.pr-compose{border:1px solid color-mix(in srgb,var(--line),var(--accent) 18%);border-radius:17px;background:var(--surface);padding:17px 16px 14px;box-shadow:0 7px 28px #1529530b,0 2px 4px #15295305}
+.pr-compose:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 11%,transparent)}
+.fin-frame .pr-compose textarea{display:block;width:100%;min-height:116px;max-height:36vh;font:inherit;font-size:17px;border:0;outline:none;box-shadow:none;resize:vertical;background:none;padding:3px 6px;line-height:1.8;color:inherit}
+.pr-compose textarea::placeholder{color:var(--muted);opacity:.94}
+.pr-tools,.pr-files,.pr-examples,.pr-recent footer,.pr-recent header{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.pr-files:not(:empty){margin:10px 0}
+.pr-tools{margin-top:13px}
+.pr-fill{flex:1}
+.pr-start :is(button,a){font:inherit;font-size:13px;display:inline-flex;align-items:center;gap:7px;color:inherit;text-decoration:none}
+.pr-start button{padding:8px 10px;border-radius:8px;border:0;background:transparent;cursor:pointer}
+.pr-start button:disabled{opacity:.55;cursor:default}
+.pr-start button:hover:not(:disabled),.pr-start button[aria-expanded=true],.pr-files button{background:var(--soft)}
+.pr-files button{overflow-wrap:anywhere;text-align:left;max-width:100%}
+.pr-start .pr-tools .pr-send{background:#315ad2;color:white;padding:9px 17px;font-weight:600}
+.pr-start .pr-tools .pr-send:hover:not(:disabled){background:#234bb9}
+.pr-note,.pr-recent p{font-size:12px;color:var(--muted);margin:12px 3px;line-height:1.8}
+.pr-note button,.pr-start .pr-recent header a,.pr-start .pr-options a{color:var(--accent)}
+.pr-note button{padding:0 4px}
+.pr-examples{margin:21px 0 0;gap:9px}
+.pr-examples button{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:7px 15px}
+.pr-options{padding:18px 22px;margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:14px}
+.pr-options[hidden],.pr-tools input[hidden]{display:none}
+.pr-options a{display:flex;margin-top:12px}
+.pr-options p{color:var(--muted);font-size:13px}
+.pr-options fieldset{min-width:0;margin:16px 0 0}
+.pr-options :is(select,input){max-width:100%}
+.pr-recent{margin-top:clamp(36px,7vh,76px)}
+.pr-recent header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:13px}
+.pr-recent h2{font-size:17px;margin:0}
+.pr-recent a.pr-row{display:flex;padding:14px 5px;gap:16px;color:var(--muted);border-bottom:1px solid var(--line)}
+.pr-row>span{flex:1;min-width:0}
+.pr-row strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-size:14px;font-weight:550}
+.pr-row small{font-size:12px}
+.pr-recent footer{margin-top:22px;gap:22px;color:var(--muted)}
+.pr-start .pr-recent a:hover,.pr-start .pr-row:hover strong{color:var(--accent)}
+@media(max-width:760px){
+ .pr-start{width:calc(100% - 32px);margin:36px auto 40px}
+ .pr-compose{padding:12px}
+ .fin-frame .pr-compose textarea{font-size:16px;min-height:128px}
+ .pr-tools{gap:3px}
+ .pr-tools button{padding:7px}
+ .pr-tools button[aria-controls]{order:2;flex:1 0 100%}
+ .pr-tools .pr-send{order:4}
+ .pr-tools button:nth-last-child(2){order:3}
+ .pr-examples{gap:6px}
+ .pr-examples button{padding:6px 10px}
+ .pr-recent a.pr-row{gap:9px}
+ .pr-options{padding:12px}
+}
+.pr-start .pr-sources{color:var(--muted);font-size:14px;line-height:1.7;margin:6px 0 16px}
+.pr-start>header:has(+.pr-sources){margin-bottom:0}

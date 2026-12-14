@@ -1,0 +1,33 @@
+.gen-preview,.gen-failure,.gen-research,.gen-progress{min-width:0;overflow-wrap:anywhere;color:inherit}
+.chat-trace>*+*{margin-top:12px}
+.gen-preview{padding:17px 20px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.gen-preview header,.gen-progress strong,.gen-failure strong{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gen-preview header{color:var(--accent);font-size:14px;font-weight:650}
+.gen-preview header small,.gen-progress small,.gen-research small,.gen-failure small{color:var(--muted);font-weight:400;font-size:13px}
+.gen-preview>div{white-space:pre-wrap;line-height:1.8;margin-top:12px;user-select:text}
+.gen-preview>div:after{content:'';display:inline-block;width:6px;height:1em;background:var(--accent);vertical-align:text-bottom;margin-left:3px}
+.gen-progress,.gen-research{padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface));font-size:14px;line-height:1.6}
+.gen-progress>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.gen-progress p,.gen-failure p{margin:6px 0}
+.gen-failure{background:color-mix(in srgb,#cf722a 7%,var(--surface));border:1px solid color-mix(in srgb,#cf722a 48%,var(--line));padding:16px 18px;border-radius:12px;line-height:1.6}
+.gen-failure small{display:block}
+.gen-research{margin-bottom:8px}
+.gen-research .gen-preview{margin-top:10px}
+.gen-research .gen-preview>div{max-height:35vh;overflow:auto}
+.gen-money{font-size:13px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+.gen-money summary{cursor:pointer;color:var(--accent)}
+.chat-trace .gen-money li{border:0;padding:0}.chat-trace .gen-money li:before{display:none}
+.gen-money ul{padding-inline-start:1.4em}
+.gen-money li{margin:4px 0}
+
+.chat-trace .gen-money ul{margin:4px 0;list-style:none;padding:0}
+
+.fs-assistant-compose[data-generating=true] .gen-attach,
+.fs-assistant-compose[data-generating=true] .fs-permission-selector,
+.fs-assistant-compose[data-generating=true]>small:last-child,
+.fs-assistant-compose .sp-record~.fs-assistant-controls .sp-model{display:none}
+.fs-assistant-compose[data-generating=true] #assistant-message:not(:focus):placeholder-shown{min-height:40px;height:44px}
+.fs-assistant-compose[data-generating=true] .fs-assistant-controls{justify-content:flex-end}
+.gen-failure details{font-size:13px;margin:4px 0}
+.gen-failure summary{cursor:pointer}
+.gen-progress>div>span{min-width:0}

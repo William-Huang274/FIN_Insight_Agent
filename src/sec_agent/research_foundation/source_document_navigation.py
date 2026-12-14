@@ -14,6 +14,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
+from pydantic.json_schema import SkipJsonSchema
 from retrieval.query_bm25 import lexical_scores, lexical_document
 from retrieval.text import tokenize
 from .research_methods import REPORT_PROCESSING_TOOL_GUIDANCE
@@ -34,6 +35,10 @@ LIBRARY_SOURCE_ROUTING_GUIDANCE = (
 
 class SourceDocumentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+    # Only the private research runtime advertises this choice. Omission keeps
+    # older calls byte-compatible and cannot initiate a second read.
+    prior_work: SkipJsonSchema[Literal['compare', 'skip'] | None] = Field(
+        default=None, exclude_if=lambda value: value is None)
     organization_retrieval_mode: Literal['bm25', 'hybrid'] | None = Field(default=None,
         description='Organization search only. bm25 ranks keyword matches locally. hybrid uses a published '
         'embedding release and can call providers enabled by the operator.')
@@ -50,7 +55,15 @@ class SourceDocumentRequest(BaseModel):
         'period_end is the reporting period end, never filing/publication date or inferred fiscal year. '
         'Unknown original metadata is excluded and counted. entity_id separately seeds graph relations. '
         'Natural-language query constraints are not automatically parsed.'))
-    source_space: Literal["local", "web", "uploads", "library", "organization"] = Field(default="local", description=(
+    organization_lexical_query: str | None = Field(default=None, min_length=1, max_length=600,
+        description='Optional translated keywords for the lexical lane of scoped organization search. Keep the original question in '
+        'query and the verified issuer, date and form in their structured fields. This text cannot change scope.')
+    history_kind: Literal['reports', 'bookmarks', 'memory', 'project', 'related'] = Field(default='reports',
+        description='For a new analytical question use history, search, related with the topic to find relevant personal and authorized project research. Open a chosen version with its exact readback. Also supports direct reports, project, bookmarks and memory navigation.')
+    memory_region: Literal['report', 'papers', 'numbers', 'requirements'] = 'report'
+    source_space: Literal["local", "web", "uploads", "library", "organization", "history"] = Field(default="local", description=(
+        'When enabled, history searches your earlier research. Use its returned document_id to read. '
+        'Historical conclusions are leads. Verify financial claims against dated originals. '
         'library is the shared company/industry knowledge database, when authorized. local is only the '
         'frozen document tree attached to this case, not the whole database. company/data/related require '
         'library. organization contains only the execution-bound team publications, when enabled. '
@@ -70,13 +83,16 @@ class SourceDocumentRequest(BaseModel):
     fiscal_period: str = Field(default='',pattern='^(|FY|Q1|Q2|Q3|Q4|H1|M9|instant|other|unknown)$')
     derived_view: Literal['latest','history'] = Field(default='latest',description='For data_kind=derived: latest gives each metric snapshot; history gives comparable period/date observations with input citations. Filter metric via query, financial period via fiscal_year/fiscal_period, and observation dates via date_start/date_end.')
     date_start: date | None = None
-    date_end: date | None = None
+    date_end: date | None = Field(default=None, description=(
+        'For derived/metric data this limits observation dates. For reports/project/related history it limits '
+        'the original study and its version update. Omit for a named report available today. '
+        'Apply any financial disclosure cutoff separately to original sources.'))
     entity_id: str | None = Field(default=None, max_length=200)
     graph_depth: int = Field(default=1, ge=1, le=2)
     graph_predicates: tuple[str,...] = Field(default_factory=tuple,max_length=16,description='Exact predicate IDs from related records; filters graph edges before their budget. Text/dense retrieval remains independent. Empty keeps all relation types.')
     graph_direction: Literal['both','outgoing','incoming'] = Field(default='both',description='Edge direction at each expansion hop relative to that frontier entity; never infer buyer/supplier from the arrow alone.')
     graph_review: Literal['all','reviewed'] = Field(default='all',description='reviewed excludes needs_semantic_review/co-mention candidates; reported holdings remain distinct predicates. Not a completeness certification.')
-    document_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_:.-]{1,200}$",
+    document_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_:.-]{1,320}$",
         description="Exact server document_id from catalog/search. Uploaded documents keep the UPLOAD:: prefix; a node's embedded hash is not a document ID.")
     node_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_:.-]{1,200}$",
         description="Only local/library/uploads/organization node navigation. Omit for web: use document_id and offset in characters. A PASSAGE citation ID is never a node_id. Copy exact returned node navigation; never infer an ID.")
@@ -84,6 +100,7 @@ class SourceDocumentRequest(BaseModel):
         description="For catalog use a company name/ticker or leave empty (also '*' lists the menu), not a research sentence. Search accepts research keywords. For data this is a literal field filter: financial=concept e.g. Revenue, positions=issuer name, filings=form e.g.10-Q; prices=ticker, normally leave empty. Dates/period instructions are NOT parsed from query.")
     page_start: int | None = Field(default=None, ge=1)
     page_end: int | None = Field(default=None, ge=1)
+    pdf_page: int | None = Field(default=None, ge=1, le=2000)
     offset: int = Field(default=0, ge=0, description="For web read, character offset in the captured document; omit node_id, character_offset and page fields. Other spaces use their returned pagination arguments. Saved cross-author sources use their handoff readback.")
     character_offset: int | None = Field(default=None, ge=0,
         description="Explicit character window for a local/upload node read. Copy readback/next_readback; offset still paginates nodes. A window is not the complete section/table.")
@@ -95,6 +112,8 @@ class SourceDocumentRequest(BaseModel):
     search_language: str | None = Field(default=None, pattern=r'^(all|[a-z]{2,3}(-[A-Za-z]{2,4})?)$')
     start_published_date: date | None = None
     end_published_date: date | None = None
+    issuer: str | None = Field(default=None, min_length=2, max_length=160,
+        description='Exact SEC issuer name, ticker or CIK for global disclosure lookup.')
 
     @field_validator('include_domains')
     @classmethod
@@ -105,14 +124,21 @@ class SourceDocumentRequest(BaseModel):
     @model_serializer(mode="wrap")
     def preserve_legacy_local_request(self, handler):
         body = handler(self)
+        if self.pdf_page is None:
+            body.pop('pdf_page', None)
         if self.organization_retrieval_mode is None:
             body.pop('organization_retrieval_mode', None)
+        for key in ('history_kind', 'memory_region'):
+            if key not in self.model_fields_set:
+                body.pop(key, None)
         if 'organization_query_planning' not in self.model_fields_set:
             body.pop('organization_query_planning', None)
         if 'organization_filter' not in self.model_fields_set:
             body.pop('organization_filter', None)
         if 'organization_metadata_policy' not in self.model_fields_set:
             body.pop('organization_metadata_policy', None)
+        if self.organization_lexical_query is None:
+            body.pop('organization_lexical_query', None)
         if "character_offset" not in self.model_fields_set:
             body.pop("character_offset", None)
         # Immutable local-source actions predate source_space. Preserve their
@@ -122,13 +148,43 @@ class SourceDocumentRequest(BaseModel):
         # store when the receiving endpoint parses the base request type.
         if "source_space" not in self.model_fields_set and self.source_space == 'local':
             body.pop("source_space", None)
-        for key in ('search_backend','search_language','include_domains','start_published_date','end_published_date', 'entity_id', 'graph_depth', 'graph_predicates','graph_direction','graph_review','data_kind','data_group','account_path','fiscal_year','fiscal_period','company_section','derived_view','date_start','date_end','metric_section','metric_record_id','compare_entity_ids','metric_period_kind','metric_frequency','metric_alignment'):
+        for key in ('issuer','search_backend','search_language','include_domains','start_published_date','end_published_date', 'entity_id', 'graph_depth', 'graph_predicates','graph_direction','graph_review','data_kind','data_group','account_path','fiscal_year','fiscal_period','company_section','derived_view','date_start','date_end','metric_section','metric_record_id','compare_entity_ids','metric_period_kind','metric_frequency','metric_alignment'):
             if key not in self.model_fields_set:
                 body.pop(key,None)
         return body
 
     @model_validator(mode="after")
     def validate_selection(self) -> "SourceDocumentRequest":
+        if self.source_space != 'history' and (self.history_kind != 'reports' or self.memory_region != 'report'):
+            raise ValueError('history_options_require_personal_history')
+        if self.source_space == 'history':
+            related = self.history_kind == 'related'
+            if related and (self.operation != 'search' or not self.query.strip() or self.offset):
+                raise ValueError('related_history_requires_topic_search_then_exact_readback')
+            if (self.memory_region != 'report' and (self.history_kind != 'memory' or self.operation != 'read')):
+                raise ValueError('region_requires_memory_read')
+            if self.history_kind == 'bookmarks' and (self.query or self.operation == 'search' or
+                                                     (self.operation == 'read' and self.offset)):
+                raise ValueError('bookmarks_use_catalog_or_exact_read')
+            if (self.operation == 'read' and self.query):
+                raise ValueError('history_read_uses_returned_id_without_query')
+            if (self.operation not in {'catalog', 'search', 'read'} or (not related and len(self.query) > 200)
+                    or (self.operation == 'read') != bool(self.document_id)
+                    or self.node_id or self.entity_id or self.page_start or self.character_offset is not None):
+                raise ValueError('history_use_catalog_search_or_read_with_returned_document_id_and_offset')
+        elif self.document_id and len(self.document_id) > 200:
+            raise ValueError('source_document_id_too_long')
+        if self.issuer is not None and (self.source_space != 'web' or
+                self.operation != 'search' or self.document_id):
+            raise ValueError('issuer_requires_global_public_search')
+        if self.pdf_page is not None and (self.source_space != 'web' or
+                not self.document_id or self.operation != 'read'):
+            raise ValueError('pdf_page_requires_exact_public_document_read')
+        if self.organization_lexical_query is not None and (
+                self.source_space != 'organization' or self.operation != 'search'
+                or not (self.organization_filter or self.document_id)
+                or not self.organization_lexical_query.strip() or self.organization_query_planning):
+            raise ValueError('organization_lexical_query_requires_scoped_bm25')
         if self.organization_retrieval_mode and (self.source_space != 'organization' or self.operation != 'search'):
             raise ValueError('organization_retrieval_mode_requires_organization_search')
         if self.organization_query_planning is not None and (self.source_space != 'organization'
@@ -140,7 +196,11 @@ class SourceDocumentRequest(BaseModel):
         if self.organization_filter is not None and (self.source_space != 'organization'
                 or self.operation not in {'catalog', 'search'}):
             raise ValueError('organization_filter_requires_organization_catalog_or_search')
-        if self.character_offset is not None and (self.source_space not in {'local', 'uploads', 'organization'}
+        # A library node starts at zero. A copied zero is a no-op, but never
+        # silently pretend to have read a later character window.
+        at_library_start = (self.source_space == 'library' and self.operation == 'read'
+                            and self.node_id and not self.offset and self.character_offset == 0)
+        if self.character_offset is not None and not at_library_start and (self.source_space not in {'local', 'uploads', 'organization'}
                 or self.operation != 'read' or not self.node_id or self.offset):
             raise ValueError('character_window_requires_local_or_upload_node_read_without_row_offset')
         if {'graph_predicates','graph_direction','graph_review'} & self.model_fields_set:
@@ -159,7 +219,8 @@ class SourceDocumentRequest(BaseModel):
             if self.metric_section=='card' and not self.metric_record_id:raise ValueError('metric_card_requires_record_id')
         if (self.fiscal_year is not None or self.fiscal_period) and (self.operation!='data' or self.source_space!='library' or self.data_kind not in {'financial','derived','metrics'}):
             raise ValueError('period_requires_library_financial_data')
-        if (self.derived_view!='latest' or self.date_start or self.date_end) and (self.operation!='data' or self.source_space!='library' or self.data_kind not in {'derived','metrics'}):
+        dated_history = self.source_space == 'history' and self.history_kind in {'reports', 'project', 'related'}
+        if (self.derived_view!='latest' or self.date_start or (self.date_end and not dated_history)) and (self.operation!='data' or self.source_space!='library' or self.data_kind not in {'derived','metrics'}):
             raise ValueError('derived_filters_require_library_derived_data')
         if self.date_start and self.date_end and self.date_start>self.date_end:raise ValueError('invalid_derived_date_range')
         if self.account_path and (self.operation!='data' or self.source_space!='library' or self.data_kind!='financial'):
@@ -235,6 +296,11 @@ class SourceDocumentResult(BaseModel):
     execution_receipt: SourceExecutionReceipt | None = None
     organization_filter_receipt: OrganizationSourceFilterReceipt | None = None
     organization_query_plan: dict[str, Any] | None = None
+    organization_report_scope: dict[str, Any] | None = None
+
+    readback_statuses: tuple[dict[str, Any], ...] | None = None
+    table_context: tuple[dict[str, Any], ...] | None = None
+    company_coverage: dict[str, Any] | None = None
 
     @model_serializer(mode="wrap")
     def preserve_archived_result_shape(self, handler):
@@ -245,6 +311,11 @@ class SourceDocumentResult(BaseModel):
             body.pop("organization_filter_receipt", None)
         if "organization_query_plan" not in self.model_fields_set:
             body.pop("organization_query_plan", None)
+        if "organization_report_scope" not in self.model_fields_set:
+            body.pop("organization_report_scope", None)
+        for name in ("readback_statuses", "table_context", "company_coverage"):
+            if name not in self.model_fields_set:
+                body.pop(name, None)
         return body
 
 

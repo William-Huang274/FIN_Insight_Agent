@@ -3,6 +3,38 @@ from copy import deepcopy
 import json
 
 
+def with_saved_passage(records, messages):
+    """Only enrich an already authorized citation from this checkpoint's tool results."""
+    first = records[0]
+    if first.get('source_role') != 'external_public_source_unverified':
+        return records
+    locator = first.get('source_locator')
+    if not isinstance(locator, dict) or not first.get('content_sha256'):
+        return records
+    from sec_agent.agent_runtime.public_source_restore import validated_public_source
+    matches = []
+    for message in messages or ():
+        if (not isinstance(message, dict) or message.get('type', message.get('role')) != 'tool'
+                or message.get('status', 'success') != 'success'):
+            continue
+        artifact = message.get('artifact')
+        if not isinstance(artifact, dict):
+            continue
+        for item in artifact.get('items') or ():
+            if not isinstance(item, dict) or any(item.get(k) != first.get(k)
+                    for k in ('document_id', 'source_locator', 'content_sha256', 'source_url')):
+                continue
+            try:
+                original = validated_public_source(item)
+            except (ValueError, TypeError, KeyError, AttributeError):
+                continue
+            if original.get('source_id') not in (None, first['source_id']):
+                continue
+            original['source_id'] = first['source_id']
+            matches.append(original)
+    return [*records, *matches]
+
+
 def resolve_citation_snapshot(records):
     first = records[0]
     source_id = first['source_id']

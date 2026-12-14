@@ -9,6 +9,7 @@ import re
 
 
 METHODS = {
+    "cross_period": ("跨期检验与财务对账", "单季、累计、滚动窗口和多年对照。逐项回读、对账、复核异议。"),
     "event_policy": ("新闻、政治事件与市场反应", "制度变化、实施概率与市场定价；政治权限和条件路径、替代方案、经营对象对比；媒体解释求证与行情时序。"),
     "report_processing": ("新报告定位、提取与更新", "先查已有结构化记录，按原页表头与附注调整提取方案，校验口径并交接更新；区分读取与入库权限。"),
     "research_orientation": ("总题初步研究与首批专题", "按实际资料形成初步判断和证据触发的派工依据，在专题执行前停止。"),
@@ -44,7 +45,7 @@ REPORT_PROCESSING_TOOL_GUIDANCE = (
     "Read tools do not ingest, execute parsing scripts or publish database updates."
 )
 
-FIRST_METHODS = ("research_loop", "counter", "scenario_sensitivity", "writer",
+FIRST_METHODS = ("research_loop", "cross_period", "counter", "scenario_sensitivity", "writer",
                  "finance", "cloud_infrastructure", "macro_valuation", "event_policy")
 
 
@@ -53,7 +54,12 @@ def _resource(method_id):
 
 
 # One maintained instruction body, shared by conversation, authors and reviewers.
-BASIC_RESEARCH_GUIDANCE = "\n" + _resource("agent_guidance").strip() + "\n"
+CROSS_PERIOD_GUIDANCE = (
+    "\n" + _resource("cross_period").split("## ", 2)[1].strip()
+    + "\n按当前阶段权限使用以上方法。调查中先完成能改变判断的原表核对与逐项计算，再扩展搜索。"
+      "早期就为补证、计算和成文保留空间。写作或复核阶段若不能补查，列明缺口对结论的影响。"
+      "不同科目分别核实，无法分配的金额保留未知。不要重复扣减已含在合计内的影响。\n")
+BASIC_RESEARCH_GUIDANCE = "\n" + _resource("agent_guidance").strip() + CROSS_PERIOD_GUIDANCE
 METHOD_TOOL_GUIDANCE = (
     "\n可选研究方法（不是必经步骤或额外权限）：\n"
     + "\n".join(f"{key}：{METHODS[key][0]}；{METHODS[key][1]}" for key in FIRST_METHODS)

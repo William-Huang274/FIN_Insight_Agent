@@ -1,0 +1,14 @@
+.fin-intake{border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:10px;margin:10px 0;min-width:0;flex:none;font-size:13px;line-height:1.55}
+.fin-intake button{display:inline-flex;align-items:center;gap:8px;color:inherit;font:inherit;background:none;cursor:pointer;padding:6px 10px;border:none;border-radius:7px}
+.fin-intake>button{width:100%;padding:11px 13px;flex-wrap:wrap;font-weight:600}
+.fin-intake>button[aria-expanded=false] svg{transform:rotate(-90deg)}
+.fin-intake button:hover{background:color-mix(in srgb,currentColor 5%,transparent)}
+.fin-intake-body{padding:0 14px 10px;overflow:auto;max-height:min(52vh,460px)}
+.fin-intake-info{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fin-intake small,.fin-intake-body>p{font-size:12px;opacity:.76;font-weight:400}
+.fin-intake-body ul{display:block;margin:4px 0;padding:0;list-style:none}
+.fin-intake-body .fin-intake-row{border-top:1px solid color-mix(in srgb,currentColor 12%,transparent);display:grid;grid-template-columns:1.3fr 1fr 1fr;padding:10px 2px;gap:12px}
+.fin-intake-row div{display:grid;align-content:start;min-width:0;gap:2px}
+.fin-intake-row strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fin-intake [role=status]{color:inherit;font-weight:600}
+@media(max-width:740px){.fin-intake-body .fin-intake-row{grid-template-columns:1fr 1fr}.fin-intake-row div:first-child{grid-column:1/-1}}

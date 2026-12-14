@@ -1,0 +1,10 @@
+.fin-draft{max-width:760px;margin:36px auto;padding:24px;color:var(--ink);line-height:1.7}
+.fin-draft small{color:var(--accent);font-weight:600;letter-spacing:1.4px}
+.fin-draft h1{margin:6px 0;font-size:27px}
+.fin-draft p{font-size:14px;color:var(--muted)}
+.fin-draft label{display:block;margin:20px 0 7px;font-size:14px;font-weight:600}
+.fin-draft textarea,.fin-draft select{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:7px;width:100%;padding:12px;font:inherit;box-sizing:border-box}
+.fin-draft div{display:flex;align-items:center;gap:15px;flex-wrap:wrap;margin:22px 0}
+.fin-draft button{background:#315ad2;color:white;border:0;padding:10px 17px;border-radius:6px;cursor:pointer}
+.fin-draft button:disabled{opacity:.5;cursor:default}
+.fin-draft a{color:var(--accent);font-size:14px}

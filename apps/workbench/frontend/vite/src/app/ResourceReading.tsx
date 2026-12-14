@@ -1,4 +1,4 @@
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown from './ResearchMarkdown';
 import remarkGfm from 'remark-gfm';
 import type {AssetVersion,SourceCapture} from '../api/assetWorkspace';
 import {CapturedFinancialTable} from './SourceCapturePanel';

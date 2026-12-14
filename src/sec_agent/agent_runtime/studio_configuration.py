@@ -1,11 +1,12 @@
 """FIN method bindings over native Assistant configurations; no workflow store."""
 from copy import deepcopy
+from functools import cached_property
 from hashlib import sha256
 import json
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 from sec_agent.research_foundation.research_methods import METHODS, get_research_method
 
 ROLE_METHODS = {
@@ -18,7 +19,7 @@ ROLE_TITLES = dict(zip(ROLE_METHODS, ["研究负责人", "研究专家", "反证
 
 # Existing native Assistant snapshots predate these optional resource additions.
 # Resolve packaged defaults at read time, preserving saved payloads and digests.
-ADDITIVE_METHODS = {"report_processing"}
+ADDITIVE_METHODS = {"report_processing", "cross_period"}
 
 
 def default_directions():
@@ -42,6 +43,24 @@ class ResearchDirection(BaseModel):
         return self
 
 
+class MethodValidationLimits:
+    """One read of the packaged limits for a batch of independent validations.
+
+    The caller owns the lifetime. Never retain user methods, grants or results.
+    """
+    def __init__(self):
+        self.lengths = {}
+
+    @cached_property
+    def directions(self):
+        return frozenset(default_directions())
+
+    def maximum_length(self, key):
+        if key not in self.lengths:
+            self.lengths[key] = len(get_research_method(key)["content"]) + 2000
+        return self.lengths[key]
+
+
 class StudioConfiguration(BaseModel):
     model_config = ConfigDict(extra="forbid")
     schema_version: Literal[1] = 1
@@ -53,8 +72,9 @@ class StudioConfiguration(BaseModel):
     review_order: Literal["parallel", "counter_first", "verifier_first"] = "parallel"
 
     @model_validator(mode="after")
-    def qualified_scope(self):
-        if self.directions and set(self.directions) != set(default_directions()):
+    def qualified_scope(self, info: ValidationInfo):
+        limits = info.context if isinstance(info.context, MethodValidationLimits) else MethodValidationLimits()
+        if self.directions and set(self.directions) != limits.directions:
             raise ValueError('请保留全部研究方向；激活范围在任务模式中选择')
         if (not (set(METHODS) - ADDITIVE_METHODS) <= set(self.methods)
                 or not set(self.methods) <= set(METHODS)
@@ -65,7 +85,7 @@ class StudioConfiguration(BaseModel):
         for key, content in self.methods.items():
             # Keep the existing qualified input budget; editing does not silently
             # grant more calls, output tokens, tools or context summarization.
-            if not content.strip() or len(content) > len(get_research_method(key)["content"]) + 2000:
+            if not content.strip() or len(content) > limits.maximum_length(key):
                 raise ValueError("Skill 不能为空，新增内容不能超过原方法 2000 字符")
         return self
 

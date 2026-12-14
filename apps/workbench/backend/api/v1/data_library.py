@@ -1,11 +1,12 @@
 """Public document coverage and parameterized, read-only financial data browsing."""
-from contextlib import closing
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 import sqlite3
 import json
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from ...authentication import current_owner
+from ...application.public_browsing import PublicBrowser
 from sec_agent.research_foundation.public_library import library_nodes, document_catalog
 
 from sec_agent.research_foundation.financial_library import FinancialQuery, financial_page
@@ -31,15 +32,28 @@ class MetricWorkspaceQuery(BaseModel):
 
 
 def build_data_library_router(attachments_root, fact_mart=None, research_library=None):
-    router = APIRouter(prefix='/data-library')
+    browser = PublicBrowser(research_library or Path(attachments_root)/'public-library'/'research-library.sqlite')
+
+    @asynccontextmanager
+    async def lifespan(app):
+        browser.start()
+        yield
+
+    router = APIRouter(prefix='/data-library', lifespan=lifespan)
+
+    @router.get('/status')
+    def library_status(request: Request):
+        from fastapi.responses import JSONResponse
+        current_owner(request)
+        return JSONResponse(browser.status(), headers={'Cache-Control':'no-store'})
 
     @router.post('/metrics/query')
     def metric_workspace(request:Request,query:MetricWorkspaceQuery):
         current_owner(request)
         from sec_agent.research_foundation.metric_workspace import query_metrics
         try:
-            path = foundation()
             if query.section == 'card' and len(query.entity_ids) == 1:
+                path = foundation()
                 from sec_agent.research_foundation.project_source_captures import metric_capture_snapshot
                 from sec_agent.research_foundation.financial_library import content_digest
                 snapshot, result = metric_capture_snapshot(path, entity_id=query.entity_ids[0],
@@ -47,37 +61,60 @@ def build_data_library_router(attachments_root, fact_mart=None, research_library
                 result['capture_selection'] = {'kind':'metric','entity_id':query.entity_ids[0],
                     'record_id':query.record_id,'as_of':query.as_of,'snapshot':content_digest(snapshot)}
                 return result
-            return query_metrics(path,**query.model_dump())
+            return browser.read(('metrics',query.model_dump_json()),
+                lambda current:query_metrics(current,**query.model_dump()))
         except ValueError as exc:raise HTTPException(422,str(exc)) from None
 
     def foundation():
-        path=research_library or Path(attachments_root)/'public-library'/'research-library.sqlite'
-        if not Path(path).is_file(): raise HTTPException(503,'公司数据基座尚未接入')
-        from sec_agent.research_foundation.industry_data import installed
-        from sec_agent.research_foundation.research_library import open_library
-        open_library(path)  # Refuse a corrupt or unpublished release on every route.
-        if not installed(path): raise HTTPException(503,'当前资料版本尚无公司资料卡')
-        return path
+        return browser.verified()[0]
 
     @router.get('/companies')
-    def company_catalog(request:Request,query:str=Query('',max_length=200),sector:str=Query('',max_length=100),offset:int=Query(0,ge=0),limit:int=Query(100,ge=1,le=200)):
+    def company_catalog(request: Request, query: str = Query('', max_length=200),
+                        sector: str = Query('', max_length=100), offset: int = Query(0, ge=0),
+                        limit: int = Query(100, ge=1, le=200), view: Literal['full','picker'] = 'full'):
         current_owner(request)
-        from sec_agent.research_foundation.industry_data import companies
-        return companies(foundation(),query=query,sector=sector,offset=offset,limit=limit)
+        if view == 'picker':
+            return Response(browser.choices(query, sector, offset, limit), media_type='application/json',
+                            headers={'Cache-Control': 'private, no-store'})
+        return browser.companies(query,sector,offset,limit)
 
     @router.get('/companies/{entity_id}')
     def company_card(request:Request,entity_id:str):
         current_owner(request)
-        from sec_agent.research_foundation.industry_data import company_detail
-        try:return company_detail(foundation(),entity_id)
+        try:return browser.card(entity_id)
         except KeyError:raise HTTPException(404,'未找到这家公司') from None
 
     @router.get('/companies/{entity_id}/data')
-    def company_data(request:Request,entity_id:str,kind:str=Query('financial',pattern='^(financial|prices|positions|holders|filings|derived|disclosures|relationships)$'),query:str=Query('',max_length=200),offset:int=Query(0,ge=0),limit:int=Query(30,ge=1,le=100),group:str=Query('',pattern='^(|operating|offering|compensation|macro|other)$'),account:str=Query('',max_length=100),fiscal_year:int|None=Query(None,ge=1900,le=2200),fiscal_period:str=Query('',pattern='^(|FY|Q1|Q2|Q3|Q4|H1|M9|instant|other|unknown)$'),derived_view:str=Query('latest',pattern='^(latest|history)$'),date_start:str=Query('',max_length=10),date_end:str=Query('',max_length=10),as_of:str=Query('9999-12-31',pattern=r'^\d{4}-\d{2}-\d{2}$')):
+    def company_data(request:Request,entity_id:str,kind:str=Query('financial',pattern='^(financial|prices|positions|holders|filings|derived|disclosures|relationships)$'),query:str=Query('',max_length=200),offset:int=Query(0,ge=0),limit:int=Query(30,ge=1,le=900),group:str=Query('',pattern='^(|operating|offering|compensation|macro|other)$'),account:str=Query('',max_length=100),fiscal_year:int|None=Query(None,ge=1900,le=2200),fiscal_period:str=Query('',pattern='^(|FY|Q1|Q2|Q3|Q4|H1|M9|instant|other|unknown)$'),derived_view:str=Query('latest',pattern='^(latest|history)$'),date_start:str=Query('',max_length=10),date_end:str=Query('',max_length=10),as_of:str=Query('9999-12-31',pattern=r'^\d{4}-\d{2}-\d{2}$'),view:Literal['detail','statement']='detail'):
         current_owner(request)
         from sec_agent.research_foundation.industry_data import data_page
+        if view == 'statement':
+            if (kind != 'financial' or account not in {'cashflow', 'income', 'balance'} or
+                    query or group or fiscal_year is not None or fiscal_period or
+                    derived_view != 'latest' or date_start or date_end):
+                raise HTTPException(422, '表格视图只支持单张财报，其他筛选请使用明细视图')
+            from ...application.statement_grid import grid_response
+            return grid_response(browser, entity_id, account, offset, limit, as_of)
         try:return data_page(foundation(),entity_id,kind=kind,query=query,offset=offset,limit=limit,group=group,account=account,fiscal_year=fiscal_year,fiscal_period=fiscal_period,derived_view=derived_view,date_start=date_start,date_end=date_end,as_of=as_of)
         except ValueError as exc:raise HTTPException(422,str(exc)) from None
+
+    @router.get('/entity-coverage')
+    def entity_coverage(request: Request):
+        from ...application.statement_rows import coverage
+        current_owner(request)
+        return browser.read(('entity-coverage',), coverage)
+
+    @router.get('/companies/{entity_id}/cash-flows')
+    def statement_rows(request: Request, entity_id: str, offset: int = Query(0, ge=0)):
+        from ...application.statement_rows import cash_flows
+        current_owner(request)
+        try:
+            from fastapi import Response
+            content = browser.read(('cash-flows', entity_id, offset),
+                                   lambda path: cash_flows(path, entity_id, offset), encoded=True)
+            return Response(content, media_type='application/json', headers={'Cache-Control': 'private, no-store'})
+        except ValueError as exc:
+            raise HTTPException(422, '原表未通过校验') from exc
 
     @router.get('/companies/{entity_id}/network')
     def company_network(request:Request,entity_id:str,depth:int=Query(1,ge=1,le=2)):
@@ -122,6 +159,53 @@ def build_data_library_router(attachments_root, fact_mart=None, research_library
             result['source']['metadata']=json.loads(result['source']['metadata'])
         result['total']=library._query('SELECT count(*) AS n FROM passages WHERE source_id=?',(document_id,))[0]['n']
         return result
+
+    @router.get('/research-sources/{document_id}/original')
+    def original_document(request: Request, document_id: str):
+        import hashlib, zlib, sqlite3
+        from contextlib import closing
+        from fastapi.responses import Response
+        from sec_agent.research_foundation.research_library import open_library
+        current_owner(request)
+        path=Path(foundation())
+        source=open_library(path).read(document_id,'9999-12-31',start=0,limit=1)
+        if source.get('status')!='readable':
+            raise HTTPException(404,'原件不可读')
+        with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='raw_captures'").fetchone():
+                raise HTTPException(404,'当前版本只保存了摘录')
+            row=db.execute("SELECT content_type,digest,body_zlib FROM raw_captures WHERE url=? AND status=200",(source['source']['url'],)).fetchone()
+        if not row:
+            raise HTTPException(404,'当前版本只保存了摘录')
+        mime=row[0].split(';')[0].lower()
+        raw=zlib.decompress(row[2])
+        if hashlib.sha256(raw).hexdigest()!=row[1]:
+            raise HTTPException(409,'原件校验未通过')
+        if raw.startswith(b'%PDF-'): mime='application/pdf'
+        if mime not in ('text/html','application/xhtml+xml','application/pdf'):
+            raise HTTPException(415,'此原件使用结构化阅读')
+        return Response(raw,media_type=mime,headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"})
+
+    @router.get('/research-sources/{document_id}/matches')
+    def source_matches(request: Request, document_id: str, query: str = Query(min_length=1, max_length=100),
+                       offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=50)):
+        current_owner(request)
+        from sec_agent.research_foundation.research_library import open_library
+        library = open_library(foundation())
+        if library.read(document_id, '9999-12-31', start=0, limit=1)['status'] != 'readable':
+            raise HTTPException(404, '当前资料没有可检索的公开原文')
+        # Number rows before filtering, in exactly the order used by library.read.
+        # Return anchors only. The existing reader still controls access to text.
+        ordered = (
+            'SELECT c.id,c.body,row_number() OVER (ORDER BY p.rowid,c.ordinal)-1 AS pos '
+            'FROM retrieval_chunks c JOIN passages p ON p.id=c.parent_id WHERE c.source_id=?'
+            if library.has_retrieval_chunks else
+            'SELECT id,body,row_number() OVER (ORDER BY rowid)-1 AS pos FROM passages WHERE source_id=?'
+        )
+        rows = library._query(
+            'SELECT id,pos FROM (' + ordered + ') WHERE instr(lower(body),lower(?))>0 ORDER BY pos LIMIT ? OFFSET ?',
+            (document_id,query,limit+1,offset))
+        return {'items':rows[:limit], 'next_offset':offset+limit if len(rows)>limit else None}
 
     @router.get('/research-sources/{document_id}/presentation')
     def research_source_presentation(request:Request,document_id:str,offset:int=Query(0,ge=0),limit:int=Query(20,ge=1,le=100)):

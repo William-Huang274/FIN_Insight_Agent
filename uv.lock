@@ -1067,7 +1067,7 @@ wheels = [
 
 [[package]]
 name = "finsight-agent"
-version = "0.1.3"
+version = "0.1.4"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
@@ -1079,6 +1079,7 @@ dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "numpy", version = "2.5.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "openpyxl" },
     { name = "playwright" },
     { name = "pydantic" },
     { name = "pypdf" },
@@ -1088,6 +1089,7 @@ dependencies = [
     { name = "scipy", version = "1.15.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "simpleeval" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -1110,7 +1112,6 @@ agent-runtime = [
     { name = "pillow" },
     { name = "psycopg", extra = ["binary", "pool"] },
     { name = "pypdfium2" },
-    { name = "simpleeval" },
     { name = "sqlite-vec" },
     { name = "sse-starlette" },
 ]
@@ -1129,7 +1130,6 @@ external-search = [
     { name = "ddgs" },
     { name = "extruct" },
     { name = "htmldate" },
-    { name = "openpyxl" },
     { name = "tencentcloud-sdk-python" },
     { name = "trafilatura" },
 ]
@@ -1138,7 +1138,6 @@ public-source-library = [
     { name = "extruct" },
     { name = "haystack-ai" },
     { name = "htmldate" },
-    { name = "openpyxl" },
     { name = "trafilatura" },
 ]
 qualification = [
@@ -1221,8 +1220,7 @@ requires-dist = [
     { name = "mcp", marker = "extra == 'agent-runtime'", specifier = "==2.1.1" },
     { name = "numpy", specifier = ">=1.26,<3" },
     { name = "openai", marker = "extra == 'retrieval-api'", specifier = "==3.6.0" },
-    { name = "openpyxl", marker = "extra == 'external-search'", specifier = "==3.1.5" },
-    { name = "openpyxl", marker = "extra == 'public-source-library'", specifier = "==3.1.5" },
+    { name = "openpyxl", specifier = "==3.1.5" },
     { name = "pdfplumber", marker = "extra == 'complex-pdf'", specifier = ">=0.11.9" },
     { name = "pdfplumber", marker = "extra == 'workbench-delivery'", specifier = ">=0.11.9" },
     { name = "pillow", marker = "extra == 'agent-runtime'", specifier = "==12.3.0" },
@@ -1245,7 +1243,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.32.0" },
     { name = "scipy", specifier = ">=1.11,<2" },
     { name = "sec2md", marker = "extra == 'sec-source-library'", specifier = "==0.1.23" },
-    { name = "simpleeval", marker = "extra == 'agent-runtime'", specifier = "==1.0.7" },
+    { name = "simpleeval", specifier = "==1.0.7" },
     { name = "sqlite-vec", marker = "extra == 'agent-runtime'", specifier = "==0.1.9" },
     { name = "sse-starlette", marker = "extra == 'agent-runtime'", specifier = "==3.3.4" },
     { name = "tencentcloud-sdk-python", marker = "extra == 'external-search'", specifier = ">=3.1.162" },

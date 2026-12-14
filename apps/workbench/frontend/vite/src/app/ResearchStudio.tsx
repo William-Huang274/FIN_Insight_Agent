@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, CheckCircle2, GitBranch, Save } from "lucide-react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown from './ResearchMarkdown';
 import remarkGfm from "remark-gfm";
 
 type Direction={name:string;objective:string;instructions:string};

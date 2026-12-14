@@ -14,10 +14,25 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: npm ci && npm run build
+      - run: npm ci && npm run build && npm run build:workbook
         working-directory: apps/workbench/frontend
       - uses: astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57
-      - run: uv sync --locked --python 3.11 --extra agent-runtime --extra workbench-delivery
+      - run: uv sync --locked --python 3.11 --extra agent-runtime --extra workbench-delivery --extra external-search
+      - name: Check paired forecasts against the workbook engine
+        run: |
+          uv run --no-sync python examples/amazon-cash/replay.py --workbook --xlsx "$RUNNER_TEMP/amazon.xlsx"
+          cd apps/workbench/frontend
+          node tests/verify-amazon-replay.mjs "$RUNNER_TEMP/amazon.xlsx"
+      - name: Check tool and data contracts
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
+            git fetch --no-tags --depth=1 origin "$BASE"
+            uv run --no-sync python -m scripts.dev.verify_public_checkout --contracts --base "$BASE"
+          else
+            uv run --no-sync python -m scripts.dev.verify_public_checkout --contracts
+          fi
       - run: uv run --no-sync python -m scripts.dev.verify_public_checkout
   business-service:
     runs-on: ubuntu-latest
@@ -29,15 +44,36 @@ jobs:
           java-version: '21'
       - run: sh mvnw -B -DskipTests package
         working-directory: apps/business-service
+  native-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build the optional research service without provider keys
+        run: docker build -f deploy/agent_server/Dockerfile -t finsight-native-check .
+      - name: Check the embedded workbook runner and browser offline
+        run: |
+          docker run --rm --network none --entrypoint node finsight-native-check --check src/sec_agent/agent_runtime/workbook-runner.cjs
+          docker run --rm -i --network none --entrypoint python finsight-native-check - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page()
+              page.set_content("<title>FinSight</title>")
+              assert page.title() == "FinSight"
+              browser.close()
+          PY
   local-install:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: python3 scripts/deployment/preflight.py
       - run: python3 scripts/deployment/initialize.py
       - run: docker compose up --build --wait --wait-timeout 180
       - run: |
           curl -fsS http://127.0.0.1:8765/api/health | python3 -c 'import json,sys; assert json.load(sys.stdin)["status"] == "ok"'
+          curl -fsS http://127.0.0.1:8765/assets/amazon-cash-v1.json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["format"]=="finsight.sheet.v1" and d["sheets"][0]["cells"]["N9"]["raw"].startswith("=")'
           curl -fsS http://127.0.0.1:8765/workspace/projects | grep -q 'id="root"'
       - if: always()
         run: docker compose down --volumes

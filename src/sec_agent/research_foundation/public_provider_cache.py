@@ -16,10 +16,12 @@ from filelock import FileLock, Timeout
 
 
 class PublicProviderCache:
-    def __init__(self, root, *, provider, credential='', daily_limit=25, spacing=1.1, ttl=3600):
+    def __init__(self, root, *, provider, credential='', daily_limit=25, spacing=1.1, ttl=3600,
+                 space_after_response=False):
         self.root = Path(root)
         self.account = sha256((provider + '\0' + credential).encode()).hexdigest()
         self.daily_limit, self.spacing, self.ttl = daily_limit, spacing, ttl
+        self.space_after_response = space_after_response
 
     async def get(self, request, fetch):
         self.root.mkdir(parents=True, exist_ok=True)
@@ -45,7 +47,7 @@ class PublicProviderCache:
                 day = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
                 quota = db.execute('SELECT day,count,next_at FROM quota WHERE id=1').fetchone()
                 count = quota[1] if quota and quota[0] == day else 0
-                if count >= self.daily_limit:
+                if self.daily_limit is not None and count >= self.daily_limit:
                     return {'status': 'provider_daily_limit', 'request_dispatched': False,
                             'detail': 'Local daily request allowance reached; reuse saved results. No retry made.'}
                 delay = max(0, quota[2] - now) if quota else 0
@@ -59,13 +61,19 @@ class PublicProviderCache:
                            (day, count + 1, dispatched + self.spacing))
                 db.commit()
                 result = await fetch()
+                if self.space_after_response:
+                    db.execute('UPDATE quota SET next_at=? WHERE id=1', (time.time()+self.spacing,))
                 captured = datetime.now(timezone.utc).isoformat()
                 result = {**result, 'captured_at': captured, 'cache_hit': False}
                 if result.get('status') == 'ok':
+                    db.execute('DELETE FROM responses WHERE captured<=?', (time.time()-self.ttl,))
                     db.execute('INSERT OR REPLACE INTO responses VALUES (?,?,?)',
                                (key, time.time(), json.dumps(result, ensure_ascii=False)))
                 elif result.get('status') == 'provider_rate_limited':
-                    db.execute('UPDATE quota SET next_at=? WHERE id=1', (time.time() + 60,))
+                    delay = result.get('retry_after_seconds')
+                    if type(delay) is not int or delay<=0:
+                        delay = 60
+                    db.execute('UPDATE quota SET next_at=? WHERE id=1', (time.time() + max(delay,self.spacing),))
                 db.commit()
                 return result
         finally:

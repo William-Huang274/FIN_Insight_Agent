@@ -1,4 +1,5 @@
-import ReactMarkdown from 'react-markdown';
+import {ReadingLink} from './ResearchMarkdown';
+import ReactMarkdown from './ResearchMarkdown';
 import {useId, type ReactNode} from 'react';
 import remarkGfm from 'remark-gfm';
 import {remarkBoundCitations} from './remarkBoundCitations';
@@ -18,7 +19,7 @@ export function citationPreview(citation: Citation) {
 
 export function sourceLabel(s: Omit<Source,'next_offset'>) {
   if(s.calculation?.rationale) return s.calculation.rationale;
-  if (s.title && s.title !== s.source_id && !/^(PASSAGE|WEB|CALC|UPLOAD)::/.test(s.title)) return s.title;
+  if (s.title && s.title !== s.source_id && !/^(?:(?:PASSAGE|WEB|CALC|UPLOAD|CHUNK|DOC|SRC|NUMFACT)::|P\d+:S)/.test(s.title)) return s.title;
   if (s.calculation) return s.calculation.rationale || `计算：${s.calculation.expression}`;
   const url = sourceUrl(s.source_url || s.citation_urls?.[0]);
   return [s.ticker, s.metric_id, s.period_end].filter(Boolean).join(' · ') || (url ? sourceHost(url) : '已保存原文摘录');
@@ -49,8 +50,7 @@ export function BoundCitationMarkdown({text, citations = {}, onCitation, reportH
         return <button className="rs-cite" aria-label={`依据 ${number}`} title={citationPreview(citations[key])}
           onClick={() => onCitation(key, citations[key])}>[{number}]</button>;
       }
-      const url = sourceUrl(href);
-      return url ? <a href={url} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span>;
+      return <ReadingLink node={node} href={href} title={attrs.title}>{children}</ReadingLink>;
     }, table: ({children}) => <div className="fs-report-table" role="region" aria-label="报告数据表，可横向滚动" tabIndex={0}><table>{children}</table></div>,
     blockquote: ({children}) => <ReportNote>{children}</ReportNote>,
     img: ({alt}) => <span className="rs-image-note">[图示：{alt || '未自动加载外部图片'}]</span>}}>{text}</ReactMarkdown>;

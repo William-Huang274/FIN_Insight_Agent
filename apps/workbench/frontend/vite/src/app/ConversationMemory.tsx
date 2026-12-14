@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Database, FileText, History, X } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown from './ResearchMarkdown';
 import remarkGfm from 'remark-gfm';
 import './conversation-memory.css';
 
@@ -39,6 +39,7 @@ export function ConversationMemory({thread, memory}:{thread:string;memory?:Conte
     }catch(e){if(ticket===serial.current)setError((e as Error).message);}finally{if(ticket===serial.current)setLoading(false);}
   };
   if(!memory)return null;
+  if(!memory.regions)return <small role="status">本次未取得完整的记忆目录，仍可查看对话和工作底稿。</small>;
   const label=memory.summary_status==='unavailable'?'Hermes · 原文保存':memory.summary_status==='failed'?'摘要暂停 · 原文保留':memory.summary_count?`已摘要 ${memory.summary_count} 次 · 原文保留`:'按需摘要 · 原文保存';
   return <section className="fs-memory-strip" aria-label="上下文与记忆">
     <div><BookOpen size={18}/><strong>上下文与记忆</strong><span>{label}</span><button onClick={()=>{setOpen(true);dialog.current?.showModal();}}>查看记忆目录</button></div>

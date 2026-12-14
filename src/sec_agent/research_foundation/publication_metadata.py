@@ -3,10 +3,13 @@
 Candidates from htmldate are diagnostic, not proof of historical availability.
 Never pass the research cutoff to a date extractor: doing so can hide an update.
 """
+from copy import deepcopy
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
+from html import unescape
 import re
-from urllib.parse import urljoin
+from unicodedata import normalize
+from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
@@ -32,9 +35,78 @@ class PublicationMetadata:
         return max((e.day for e in self.evidence), default=None)
 
 
+# Masthead contracts for article paths lacking native structured publication
+# metadata. The selector belongs to the article layout and never to its URL date.
+PUBLICATION_MASTHEADS = {
+    'www.caixin.com': (r'/\d{4}-\d{2}-\d{2}/\d+\.html', '#the_content #conTit',
+                      'h1', ('#pubtime_baidu', '#artInfo')),
+    'www.yicai.com': (r'/news/\d+\.html', '.m-text > .title', 'h1', ('p.f-cb > em.f-fl',)),
+    'paper.cnstock.com': (r'/html/\d{4}-\d{2}/\d{2}/content_\d+\.htm', '.paper-list > .article-content',
+                         'h1', ('.time-from > span:first-child',)),
+    'm.cls.cn': (r'/detail/\d+', 'div.article', 'section.content-box > .content h1',
+                 ('section.information-box .time',)),
+}
+
+
+def dated_masthead(soup, url):
+    page = urlsplit(url or '')
+    route = PUBLICATION_MASTHEADS.get(page.netloc)
+    if page.scheme != 'https' or not route or not re.fullmatch(route[0],page.path):
+        return ()
+    _, box, title, selectors = route
+    containers = [node for node in soup.select(box) if node.select_one(title)]
+    if len(containers) != 1:
+        return ()
+    container, = containers
+    values = []
+    for selector in selectors:
+        stamps = container.select(selector)
+        if len(stamps) != 1:
+            return ()
+        raw = stamps[0].get_text(' ',strip=True)
+        if selector == '#artInfo':
+            # The visible Caixin dateline follows a separate byline node.
+            raw = next(reversed(tuple(stamps[0].stripped_strings)), '')
+        match = re.fullmatch(r'(\d{4}-\d{2}-\d{2}|\d{4}年\d{1,2}月\d{1,2}日)'
+                             r'(?:\s+(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?'
+                             r'(?:\s+星期[一二三四五六日天])?', raw)
+        if not match or not explicit_day(match[1]):
+            return ()
+        values.append((match[1], selector))
+    # Preserve both labelled observations so conflicting dates reach the
+    # shared same-role conflict gate instead of silently falling back.
+    return tuple(values)
+
+
 def explicit_day(value):
-    """Parse a complete publisher field; never fill a missing date from today."""
+    """Validate a publisher's complete, unambiguous local calendar day."""
     if not isinstance(value, str) or len(value) > 160:
+        return None
+    value = normalize('NFKC', value).strip()
+    # Reject malformed ISO values before locale heuristics can swap month/day
+    # or silently discard an invalid timestamp.
+    if re.match(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt\s])', value):
+        try:
+            return datetime.fromisoformat(value.replace('t', 'T', 1)).date()
+        except ValueError:
+            return None
+    numeric = re.fullmatch(r'([0-9]{1,4})([./-])([0-9]{1,2})\2([0-9]{1,4})', value)
+    if numeric:
+        first, _, middle, last = numeric.groups()
+        if len(first) == 4 and len(last) <= 2:
+            year, month, day = int(first), int(middle), int(last)
+        elif len(last) == 4 and len(first) <= 2:
+            a, b = int(first), int(middle)
+            if a != b and max(a, b) <= 12:
+                return None
+            year, month, day = int(last), min(a, b), max(a, b)
+        else:
+            return None
+        try:
+            return date(year, month, day)
+        except ValueError:
+            return None
+    if re.match(r'^[0-9]{1,2}([./-])[0-9]{1,2}\1[0-9]{2,4}(?=\s|T)', value):
         return None
     import dateparser
     parsed = dateparser.parse(value, settings={
@@ -44,14 +116,12 @@ def explicit_day(value):
     return parsed.date() if parsed else None
 
 
-def extract_publication_metadata(html, *, url=None, identity_aliases=()):
+def extract_publication_metadata(html, *, url=None, identity_aliases=(), single_news_article_masthead=False):
     # Trafilatura uses htmldate natively. Its broad candidate is retained separately
     # from attributed evidence; no URL fetch is permitted through this interface.
     import extruct
     from lxml.html import document_fromstring, HTMLParser
     from trafilatura.metadata import extract_metadata
-    native = extract_metadata(html, default_url=url, extensive=False,
-        date_config={'extensive_search': False, 'original_date': True})
     # extruct's OpenGraph reader requires document.head. Valid body-only HTML
     # (including fragments returned by publishers) has no such element. Keep
     # JSON-LD/microdata extraction, but do not invent a head or a publication date.
@@ -59,6 +129,10 @@ def extract_publication_metadata(html, *, url=None, identity_aliases=()):
     # than passing a Unicode XML declaration to lxml (which rejects it), or
     # letting a legacy in-document charset reinterpret the UTF-8 bytes.
     tree = document_fromstring(html.encode('utf-8'), parser=HTMLParser(encoding='utf-8'))
+    # Trafilatura accepts a parsed tree. Avoid its module-level parser when
+    # several publisher pages are date-checked on worker threads.
+    native = extract_metadata(deepcopy(tree), default_url=url, extensive=False,
+        date_config={'extensive_search': False, 'original_date': True})
     syntaxes = ['json-ld', 'microdata']
     if tree.head is not None:
         syntaxes.append('opengraph')
@@ -74,7 +148,7 @@ def extract_publication_metadata(html, *, url=None, identity_aliases=()):
 
     def add(kind, value, syntax, field, identity):
         for raw in values(value):
-            day = explicit_day(raw)
+            day = explicit_day(unescape(raw) if isinstance(raw, str) else raw)
             if day:
                 item = DateEvidence(kind, day, raw, syntax, field, identity)
                 if item not in evidence:
@@ -88,6 +162,30 @@ def extract_publication_metadata(html, *, url=None, identity_aliases=()):
                 yield node
                 if '@graph' in node:
                     yield from nodes(node['@graph'])
+
+    if single_news_article_masthead:
+        # A distributed news page may declare its URL in the head and omit it
+        # from its sole NewsArticle node. Bind that node to the visible masthead.
+        soup = BeautifulSoup(html, 'html.parser')
+        declared_urls = [tag['href'] for tag in soup.select('head link[rel="canonical"][href]')]
+        og_urls = [tag['content'] for tag in soup.select('head meta[property="og:url"][content]')]
+        articles = [node for node in nodes(structured.get('json-ld', []))
+                    if 'NewsArticle' in values(node.get('@type'))]
+        headings = soup.select('h1')
+        # Some templates declare an HTTP canonical on the HTTPS response.
+        # Require the same HTTPS OG identity before accepting that spelling.
+        if len(articles) == len(declared_urls) == len(headings) == 1 and all(map(same_page, og_urls)):
+            canonical = declared_urls[0]
+            canonical_bound = same_page(canonical) or (
+                og_urls and canonical.startswith('http://') and same_page('https://' + canonical[7:]))
+            article = articles[0]
+            headline = article.get('headline')
+            if (canonical_bound and isinstance(headline, str)
+                    and not (article.get('url') or article.get('mainEntityOfPage'))
+                    and re.findall(r'\w+', headline.casefold()) ==
+                    re.findall(r'\w+', headings[0].get_text(' ', strip=True).casefold())):
+                add('published', article.get('datePublished'), 'json-ld', 'datePublished', url)
+                add('modified', article.get('dateModified'), 'json-ld', 'dateModified', url)
 
     for syntax in ('json-ld', 'microdata'):
         for node in nodes(structured.get(syntax, [])):
@@ -110,6 +208,13 @@ def extract_publication_metadata(html, *, url=None, identity_aliases=()):
     soup = BeautifulSoup(html, 'html.parser')
     og_urls = [t.get('content') for t in soup.select('head meta[property="og:url"]')]
     if not url or not og_urls or all(same_page(v) for v in og_urls):
+        # Some structured readers reduce repeated properties to one value.
+        # Preserve every declaration so the caller can detect conflicts.
+        for field, kind in (('article:published_time', 'published'), ('article:modified_time', 'modified')):
+            stamps = soup.select(f'head meta[property="{field}"][content]')
+            if len(stamps) > 1:
+                for stamp in stamps:
+                    add(kind, stamp['content'], 'opengraph', field, url)
         fields = {'date.posted': 'published', 'datepublished': 'published',
                   'pubdate': 'published', 'publishdate': 'published',
                   'w_published_date': 'published',
@@ -140,6 +245,12 @@ def extract_publication_metadata(html, *, url=None, identity_aliases=()):
         # cards and ordinary event time elements cannot date the current page.
         headings = soup.find_all('h1')
         canonical = soup.select('head link[rel="canonical"][href]')
+        if (urlsplit(url or '').hostname == 'www.channelnewsasia.com' and len(canonical) == 1
+                and same_page(canonical[0]['href']) and len(soup.select('article h1')) == 1):
+            for field, kind in (('cXenseParse:recs:publishtime', 'published'),
+                                ('cXenseParse:recs:mdc-changedtime', 'modified')):
+                for stamp in soup.select(f'head meta[name="{field}"][content]'):
+                    add(kind, stamp['content'], 'cna-masthead', field, url)
         # The publisher's article-hero component binds a visible dateline to
         # its headline. Related-card <time> tags cannot date this article.
         hero = soup.select('h1[data-article-hero-copy-region="headline"]')
@@ -269,6 +380,33 @@ def extract_publication_metadata(html, *, url=None, identity_aliases=()):
             stamps = soup.select('.VPDocFooter .VPLastUpdated time[datetime]')
             if len(stamps) == 1:
                 add('modified', stamps[0]['datetime'], 'vitepress', 'lastUpdated', url)
+    if url:
+        page = urlsplit(url)
+        releases = [v for k, v in parse_qsl(page.query) if k.casefold() == 'prid']
+        if (page.scheme == 'https' and page.netloc == 'www.pib.gov.in'
+                and page.path.casefold() in {'/pressreleasepage.aspx', '/pressreleaseiframepage.aspx'}
+                and len(releases) == 1 and re.fullmatch(r'[0-9]+', releases[0])):
+            times = soup.select('#PrDateTime.ReleaseDateSubHeaddateTime')
+            if len(times) == 1:
+                stamp = re.fullmatch(r'Posted On:\s*(\d{1,2} [A-Za-z]{3} \d{4})\s+'
+                                     r'\d{1,2}:\d{2}\s*(?:AM|PM)\s+by PIB(?:\s+[^\d]+)?',
+                                     ' '.join(times[0].stripped_strings), re.I)
+                if stamp:
+                    add('published', stamp[1], 'publisher-masthead', 'PIB.PrDateTime', url)
+        declared_urls = [link['href'] for link in soup.select('head link[rel="canonical"][href]')]
+        if all(same_page(v) for v in (*og_urls, *declared_urls)):
+            for raw, selector in dated_masthead(soup, url):
+                add('published', raw, 'publisher-masthead', selector, url)
+            if (page.scheme == 'https' and page.netloc == 'www.bundesregierung.de'
+                    and re.fullmatch(r'/breg-(?:de|en)/(?:[^/]+/)+[^/]+-\d+', page.path)):
+                headers = soup.select('.bpa-article-header-inner')
+                if len(headers) == 1 and len(headers[0].select('h1, h2.bpa-topline-title-wrapper')) == 1:
+                    times = headers[0].select('p.bpa-article-header-date time[datetime]')
+                    if len(times) == 1:
+                        raw = times[0]['datetime']
+                        printed = explicit_day(times[0].get_text(' ',strip=True))
+                        if printed and explicit_day(raw) == printed:
+                            add('published', raw, 'publisher-masthead', 'article.header.date', url)
     from .publisher_state_metadata import publication_fields
     for kind, raw, syntax, field in publication_fields(soup, url, identity_aliases):
         add(kind, raw, syntax, field, url)

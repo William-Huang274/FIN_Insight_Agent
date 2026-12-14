@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, createElement, useContext, type ReactNode, useEffect, useRef, useState } from "react";
 import { browserOwner } from './IdentityBoundary';
 
 export type WorkspaceProject = {id:string;name:string;description?:string;archived?:boolean};
@@ -6,7 +6,7 @@ export type ProjectIndex = { projects: WorkspaceProject[]; assignments: Record<s
 type SavedIndex = ProjectIndex & { revision: number };
 const storageKey = () => browserOwner === 'local-pilot' ? 'finsight.project-index.v1' : `finsight.project-index.v1:${browserOwner}`;
 const empty: ProjectIndex = { projects: [], assignments: {}, pinned: [] };
-export function useWorkspaceProjects() {
+function useProjectStore() {
   const [index, setIndex] = useState<SavedIndex>({...empty, revision:0});
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false); const inFlight=useRef(false);
@@ -33,4 +33,14 @@ export function useWorkspaceProjects() {
     finally { inFlight.current=false; setSaving(false); }
   };
   return { index, error, update, ready, saving, reload, legacy: index.revision===0 ? legacy : null };
+}
+
+const ProjectContext = createContext<ReturnType<typeof useProjectStore> | null>(null);
+export function ProjectProvider({children}: {children: ReactNode}) {
+  return createElement(ProjectContext.Provider, {value: useProjectStore()}, children);
+}
+export function useWorkspaceProjects() {
+  const store = useContext(ProjectContext);
+  if (!store) throw new Error('Missing project provider');
+  return store;
 }

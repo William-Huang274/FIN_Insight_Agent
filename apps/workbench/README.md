@@ -1,6 +1,28 @@
 # Workbench
 
+The project workspace supports versioned questions, models, forecasts and methods. See the [ongoing research walkthrough](../../docs/public/ongoing-research.zh-CN.md) for the personal and organization flows, spreadsheet limits and optional recall configuration.
+
+See [个人研究和资料库](../../docs/public/personal-research.zh-CN.md) for navigation, drafts, live activity and historical reports.
+
+For authorized history pagination, report availability, submission status and replay of recorded public actions, see the [research history API](../../docs/public/research-history.zh-CN.md).
+
+The report-session service verifies the published public library in the background on startup. Authenticated clients can poll `GET /api/v1/data-library/status` for `validating`, `ready`, `unavailable` or `invalid`. Reads during verification wait for it to finish. Login and unrelated work remain available. A large database on a shared filesystem can take minutes to verify. Keep the database and its manifest immutable and publish replacements together.
+
+Each process reuses up to 32 MiB of serialized public directory pages, company cards, position counts and metric queries. Replacing either file invalidates these entries. Each request still requires a signed-in identity where authentication is enabled. Organization grants, personal documents and research histories are outside this cache.
+
 The React frontend lives in `frontend/vite` and the same-origin Python API in `backend`. Build the browser bundle with `npm ci` and `npm run build` in `frontend`. See the [quickstart](../../docs/public/quickstart.en.md) for deployment and service configuration.
+
+## Markets and document reading
+
+The report-session deployment opens at `/workspace/markets`. Existing project, session and asset links remain available. The monitor uses a fixed instrument catalog, TradingView Lightweight Charts and locally styled table, tab and tooltip components adapted from [Shadcn Admin](https://github.com/satnaing/shadcn-admin). Attribution ships in [the browser notices](frontend/vite/public/assets/fin-notices.txt).
+
+The visible tab checks public quotes every minute. Pause, manual refresh, region and asset filters, and a browser-local watchlist are available. The server briefly caches responses and keeps the last successful observation marked as stale on provider failure. Quotes can be delayed, missing or historical. The provider timestamp, exchange timezone and unit govern interpretation. ETF values are exchange prices. Yield changes use basis points. Hong Kong closing references compare issues on one date separately from monthly bulletin history. Update the curated issue list as bonds mature.
+
+Only fixed market identifiers are sent to Yahoo Finance, Tencent or the Hong Kong Monetary Authority. No research questions or project documents go to those quote providers. Confirm data access, redistribution rights and service guarantees before public deployment. Source availability is independent of the component licenses.
+
+The knowledge library at `/workspace/assets?view=library` uses the installed public corpus. It supports document filters, literal passage search, deep links and comparison with a personal project file the reader may access. Matching a number locates candidate text. Check the source, reporting period, units and revision before relying on it. The original category browser remains available through `layout=catalog`. Organization spaces keep their existing access and version handling.
+
+For an isolated local interface review, use a separate state directory and loopback listener with local authentication, an installed research library and no enabled research profile, business API or legacy report. Set `FINSIGHT_WORKBENCH_REVIEW_COPY=1` on the report-session deployment to show project-file drafts in place of execution controls. This flag selects the interface only. Keep the preview disconnected from live execution services and production storage. In a normal deployment the existing research form receives an editable question with source references. Opening it does not submit a run.
 
 ## Personal research
 
@@ -10,7 +32,27 @@ The personal key field accepts the user’s own official DeepSeek API key. The B
 
 Keep single-user local identity on loopback. Use authenticated product identity and HTTPS for shared service. With a provisioned key store, users supply their own credentials. An operator may set `FINSIGHT_ALLOW_LOCAL_PROVIDER_KEY=1` for a private single-user deployment. Authenticated users always need personal credentials. `FINSIGHT_PERSONAL_RESEARCH_ENABLED=1` enables personal creation alongside organization on-demand mode when the personal runtime is installed.
 
-## Organization model combination
+## Organization research scope and model options
+
+A separately funded on-demand execution can use the organization's existing Flash key without setting a
+server-wide DeepSeek key. Set `organization_flash_bindings[execution_id]` to the admitted draft's organization,
+project, draft and manifest identifiers. The budget must authorize `deepseek-flash` for the lead. For
+this binding, the UI's default model resolves to Flash. The native worker checks the binding and budget
+before opening the key.
+
+### SEC report scope
+
+For a pinned release, mount the verified SEC registration sidecar as `FINSIGHT_ORGANIZATION_SEC_CATALOG`
+and configure `FINSIGHT_ORGANIZATION_SEC_CATALOG_SHA256` on the Workbench and native runtime.
+The sidecar binds the release, original URLs, and resource versions. A verified primary report supplies
+its registrant, original form and report-end date. A matched filing member carries its own document type
+and keeps the parent report date as a distinct field. Fiscal years require explicit fiscal-year evidence.
+
+An on-demand Agent search can reuse the original question's verified report scope even when its retrieval
+query is reworded. Look for `organization_report_scope` in the tool result. A verified multi-report
+question preserves each named report. Explicit tool filters still apply inside that scope.
+
+### Organization model combination
 
 For an administrator setting up a first run, provision the profile, fund its execution, and run the readiness check before selecting the combination on the project draft. [Provisioning commands](#provision-the-optional-organization-model-combination)
 

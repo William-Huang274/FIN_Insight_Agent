@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,FileText,FolderOpen,RefreshCw,X} from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown from './ResearchMarkdown';
 import remarkGfm from 'remark-gfm';
 import {assetRequest as request,type Asset,type AssetVersion,type SourceCapture} from '../api/assetWorkspace';
 import './project-assets-panel.css';

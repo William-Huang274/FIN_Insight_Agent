@@ -1,0 +1,112 @@
+.round-flow {
+  margin: 16px auto;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.7;
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.round-flow .flow-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  margin-bottom: 9px;
+}
+.fs-workspace .round-flow :is(.flow-meta, .flow-group) button,
+.fs-workspace .round-flow .flow-version {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  white-space: normal;
+  text-align: left;
+  padding: 3px 0;
+  color: inherit;
+  font: inherit;
+  line-height: 1.7;
+  height: auto;
+  min-height: 0;
+}
+.round-flow button:hover {
+  text-decoration: underline;
+}
+.round-flow .flow-title {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+}
+.flow-title svg,
+.flow-group li > svg {
+  flex: none;
+}
+.flow-title[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.round-flow .flow-note {
+  margin: 13px 0;
+  color: var(--ink);
+  white-space: pre-wrap;
+  font-size: 15px;
+  line-height: 1.85;
+}
+.round-flow .flow-group ol {
+  margin: 5px 0 16px 7px;
+  border-left: 1px solid var(--line);
+  padding-left: 17px;
+  list-style: none;
+}
+.round-flow .flow-group li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  margin: 0;
+  border: 0;
+  background: none;
+}
+.flow-group li > div {
+  min-width: 0;
+  flex: 1;
+}
+.flow-group time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.flow-group li p {
+  margin: 3px 0;
+  white-space: pre-wrap;
+}
+.round-flow .flow-group details button {
+  display: block;
+}
+.round-flow .flow-group button.flow-source {
+  color: var(--ink);
+}
+.round-flow [data-bad='true'],
+.round-flow .flow-title strong {
+  color: var(--fin-up, #bc5b32);
+}
+.flow-group summary {
+  cursor: pointer;
+}
+.fs-workspace .chat-trace:empty {
+  display: none;
+}
+.fs-workspace .fs-assistant-messages > .chat-trace {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.fs-workspace .flow-more {
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.fs-workspace .flow-jump {
+  align-self: center;
+  border-radius: 22px;
+  padding: 7px 16px;
+}

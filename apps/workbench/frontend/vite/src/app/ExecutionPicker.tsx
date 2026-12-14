@@ -1,9 +1,10 @@
+import {legacyPersonalOptions} from './PersonalModels';
 import { useEffect, useState } from "react";
 import { sessionsApi, type ExecutionOptions, type ResearchConfiguration } from "../api/reportSessions";
 
 export const executionModeName = { normal: "普通研究", standard: "深度研究", auto: "自由调度", selected: "指定专家", single: "单 Agent" };
 export const executionReady = (v: ExecutionOptions) => v.mode === "single" ? v.branch_ids.length === 1 : v.mode !== "selected" || v.branch_ids.length > 0;
-export function ExecutionPicker({ value, onChange, disabled, assistantId, legacyOptions = false, action = "research" }: { value: ExecutionOptions; onChange: (v: ExecutionOptions) => void; disabled?: boolean; assistantId?:string; legacyOptions?:boolean; action?: "research" | "ask" | "revise" }) {
+export function ExecutionPicker({ modelOptions=legacyPersonalOptions,value, onChange, disabled, assistantId, legacyOptions = false, action = "research" }: { modelOptions?:React.ReactNode;value: ExecutionOptions; onChange: (v: ExecutionOptions) => void; disabled?: boolean; assistantId?:string; legacyOptions?:boolean; action?: "research" | "ask" | "revise" }) {
   const [directions,setDirections]=useState<Record<string,{name:string;objective:string}>>({});
   useEffect(()=>{let live=true;setDirections({});if(assistantId)fetch(`/api/v1/research-studio/configurations/${assistantId}`).then(async r=>{if(!r.ok)throw Error('任务研究方向配置读取失败');return r.json();}).then(v=>live&&setDirections(v.configuration.directions||{})).catch(e=>live&&setError(e.message));return()=>{live=false;};},[assistantId]);
   const [catalog, setCatalog] = useState<ResearchConfiguration | null>(null);
@@ -16,7 +17,7 @@ export function ExecutionPicker({ value, onChange, disabled, assistantId, legacy
       {(legacyOptions || value.mode === "auto") && <option value="auto">自由调度</option>}
       {(legacyOptions || value.mode === "selected") && <option value="selected">指定专家</option>}
       {(legacyOptions || value.mode === "single") && <option value="single">单 Agent（无独立复核）</option>}</select></label>
-    <label>研究模型<select aria-label="研究模型" value={value.model} onChange={e => onChange({ ...value, model: e.target.value as ExecutionOptions["model"] })}><option value="default">按角色配置</option><option value="deepseek-v4-flash">DeepSeek V4 Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select></label>
+    <label>研究模型<select aria-label="研究模型" value={value.model} onChange={e => onChange({ ...value, model: e.target.value as ExecutionOptions["model"] })}><option value="default">按角色配置</option>{modelOptions}</select></label>
   </div><p>{value.mode === "normal" ? "由一位研究者取证并提交报告，再由独立复核者检查判断和来源。" : value.mode === "single" ? "单一研究者执行，不启动独立审查。结果标记为未经独立复核。" : value.mode === "auto" ? "由负责人按问题选择必要研究方向，动态分派；保留独立复核。" : value.mode === "selected" ? "仅在所选方向内安排专家工作；不能处理的范围需要明确反馈。" : "由负责人围绕问题组织研究与多方审查，可跨方向拆分任务，不要求遍历目录。"}</p>
     {action === "research" && value.mode === "standard" && <label><input type="checkbox" checked={!!value.require_all_branches} onChange={e => onChange({ ...value, require_all_branches: e.target.checked })}/>逐项覆盖目录中的全部方向（可能增加研究时间与费用）</label>}
     {action !== "research" && <small>后续操作复用当前报告和底稿。追问不自动重写报告；修订按实际责任处理。</small>}

@@ -1,0 +1,68 @@
+[
+  {
+    "capability": "project.workbook",
+    "invariant": "工作簿按版本授权读取，只能回测独立副本。拒绝当期实际值泄漏，逐季核对误差与方向。",
+    "sources": [
+      "src/sec_agent/agent_runtime/workbook_tools.py",
+      "src/sec_agent/agent_runtime/conversation_steering.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/workbook_tools.py::find_model_workbooks",
+      "src/sec_agent/agent_runtime/workbook_tools.py::inspect_model_workbook",
+      "src/sec_agent/agent_runtime/workbook_tools.py::diagnose_model_workbook",
+      "src/sec_agent/agent_runtime/workbook_tools.py::backtest_model_copy"
+    ],
+    "checks": [
+      "tests/test_workbook_tools.py",
+      "tests/test_conversation_steering.py"
+    ]
+  },
+  {
+    "capability": "organization.originals",
+    "invariant": "按授权查阅固定原件，保留引用并在撤销后拒绝读取。",
+    "sources": [
+      "src/sec_agent/agent_runtime/organization_work_session.py",
+      "src/sec_agent/research_foundation/organization_source_navigation.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/organization_work_session.py::read_source_passages",
+      "src/sec_agent/agent_runtime/organization_work_session.py::search_source_content",
+      "src/sec_agent/agent_runtime/organization_work_session.py::search_filing_disclosure",
+      "src/sec_agent/agent_runtime/organization_work_session.py::find_source_documents",
+      "src/sec_agent/agent_runtime/organization_work_session.py::read_source_document",
+      "src/sec_agent/research_foundation/organization_source_navigation.py::navigate_unbound"
+    ],
+    "checks": [
+      "tests/test_organization_ranked_originals.py",
+      "tests/test_organization_filing_answer.py"
+    ]
+  },
+  {
+    "capability": "public.dates",
+    "invariant": "区分交易日与披露日，保留原始报价方向、单位和发布方。",
+    "sources": [
+      "src/sec_agent/agent_runtime/daily_market.py",
+      "src/sec_agent/agent_runtime/public_meetings.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/daily_market.py::read_daily_market_observations",
+      "src/sec_agent/agent_runtime/public_meetings.py::read_public_meetings"
+    ],
+    "checks": [
+      "tests/test_official_source_routes.py::test_bond_and_meeting_tools_hold_scope_and_source_labels",
+      "tests/test_public_pdf_daily_market.py::test_h10_checks_release_cutoff_before_transport_and_keeps_date_roles",
+      "tests/test_public_pdf_daily_market.py::test_fund_daily_uses_exchange_day_and_keeps_nav_and_publication_unverified"
+    ]
+  },
+  {
+    "capability": "工作簿引用与回测定位",
+    "invariant": "只允许当轮成功读取、项目授权及版本匹配的回执提供定位，拒绝重复和跨轮绑定。",
+    "sources": [
+      "apps/workbench/backend/application/workbook_evidence.py",
+      "apps/workbench/backend/api/v1/conversations.py"
+    ],
+    "checks": [
+      "tests/test_workbook_evidence.py"
+    ]
+  }
+]

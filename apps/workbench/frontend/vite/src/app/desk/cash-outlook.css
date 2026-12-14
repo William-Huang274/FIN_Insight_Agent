@@ -1,0 +1,33 @@
+.co-page{container-type:inline-size;line-height:1.6;font-variant-numeric:tabular-nums}
+.co-page .adk-panel{padding:clamp(15px,1.5cqi,24px);min-width:0}
+.co-page h2{margin:0;font-size:18px;line-height:1.5}
+.co-page p,.co-page small{font-size:14px;color:#51617a;margin:8px 0 14px}
+.co-page summary{color:#304f85;cursor:pointer;font-weight:600}
+.co-page details details{margin-top:12px}
+.co-page details .co-edit{margin:12px 0}
+.co-page .adk-row{gap:12px;flex-wrap:wrap}
+.co-setup,.co-left,.co-right{display:grid;gap:16px;align-content:start;min-width:0}
+.co-page .adk-input{width:auto;max-width:100%;min-width:0}
+.co-page select.adk-input{max-width:min(100%,320px)}
+.co-page input[type=number]{width:72px;margin-left:6px}
+.co-page textarea.adk-input{width:100%;min-height:86px;resize:vertical;margin:5px 0}
+.co-page .co-setup textarea{white-space:pre;overflow:auto;line-height:1.7;tab-size:12}
+.co-page .co-hint{white-space:pre-wrap;tab-size:12;font-weight:600;color:#263855}
+.co-page .co-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(375px,1fr);gap:16px;align-items:start;margin:16px 0}
+.co-page .co-right{gap:9px}
+.co-page .co-right p{margin:0 0 6px}
+.co-scroll{overflow:auto;max-height:430px;margin:8px 0}
+.co-scroll table{white-space:nowrap;border-spacing:0;text-align:right;width:100%;font-size:14px}
+.co-scroll th,.co-scroll td{padding:10px 9px;border-bottom:1px solid #e6ebf4}
+.co-scroll th{background:#f5f7fb;color:#51617a;position:sticky;top:0;font-weight:550}
+.co-scroll tr[data-chosen=true]{background:#eaf1ff;color:#204fa4;font-weight:600}
+.co-scroll td:first-child,.co-scroll th:first-child{text-align:left}
+.co-page .co-watch,.co-page [role=alert]{padding:12px 14px;border-radius:8px;background:#fff6e9;color:#884716}
+.co-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;background:#eff4ff;padding:14px;border-radius:10px}
+.co-stats b{display:block;color:#214a89;font-size:clamp(16px,1.45cqi,22px);overflow-wrap:anywhere}
+.co-edit{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.co-edit label{font-size:14px;color:#465872}
+.co-edit input.adk-input{width:100%;margin-top:5px}
+.co-page a{color:#2e51a5;display:inline-block}
+@container(max-width:1040px){.co-page .co-layout{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:470px){.co-stats,.co-edit{grid-template-columns:1fr}.co-setup,.co-right{grid-template-columns:minmax(0,1fr)}}

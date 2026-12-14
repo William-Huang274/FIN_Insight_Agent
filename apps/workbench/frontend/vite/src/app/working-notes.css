@@ -36,3 +36,15 @@
 .fs-human-history section { padding: 16px; background: var(--rs-bg, #fff); border-radius: 14px; border: 1px solid #dce1ed; }
 .rs-upload-label input[type="file"] { font: inherit; padding: 12px; border: 1px dashed #cbd2ea; border-radius: 12px; background: #f8f9ff; }
 .rs-upload-label input[type="file"]::file-selector-button { font: inherit; padding: 10px 16px; margin-right: 14px; border: 1px solid #d9def0; border-radius: 9px; color: #4557c6; background: #eef0fc; cursor: pointer; }
+
+.fs-working-notes .wp-review{padding:12px 0;border-bottom:1px solid #cdd4e0;overflow-wrap:anywhere}
+.wp-review .wp-lines{white-space:pre-wrap;line-height:1.65;padding:8px}
+.wp-review .wp-old{background:#fcebe9;color:#8c302b}
+.wp-review .wp-new{background:#e4f5ee;color:#18573d}
+.wp-review .wp-change{margin:14px 0}
+.fs-working-notes .wp-review button[aria-pressed=true]{background:#3645bd;color:white}
+
+.wp-readable{white-space:normal;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.wp-readable .fs-report-table{overflow-x:auto;max-width:100%}
+.wp-readable .reading-switch{font-size:.8rem;padding:.2rem .4rem}
+.wp-verbatim{white-space:pre-wrap;overflow-wrap:anywhere}

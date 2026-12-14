@@ -24,7 +24,7 @@ from mcp import types
 
 from .on_demand_research import OnDemandResearchState
 from .conversation_tools import SAVED_RESULT_TOOLS, READABLE_RESULT_TOOLS
-from .source_result_view import source_result_view
+from .source_result_view import source_tool_model_view
 from .source_references import present_references, expand_references, reference_selection_feedback
 
 
@@ -41,7 +41,7 @@ def model_receipt(result, *, model=None, available_tools=None):
         except ValueError:
             pass
     value = {'receipt_id': result.tool_call_id, 'status': result.status,
-             'result': present_references(source_result_view(body)) if result.status == 'success' else body}
+             'result': present_references(source_tool_model_view(result.name, body)) if result.status == 'success' else body}
     if (available_tools is not None and result.name == 'read_saved_result' and isinstance(body,dict)
             and body.get('code')=='saved_receipt_selection_required'):
         options=[r for r in body.get('read_options',[]) if r.get('tool') in available_tools]

@@ -4,6 +4,23 @@ An analyst changes the weight of payables in an Amazon cash forecast. Average ab
 
 [中文](README.md) · [Quarterly inputs and filing IDs](quarters.csv) · [Source code](replay.py) · [Installation](../../docs/public/quickstart.en.md)
 
+## Start with an empty workbench
+
+1. Follow the [local quickstart](../../docs/public/quickstart.en.md). Open [Projects](http://127.0.0.1:8765/workspace/projects), expand **开始研究 · 示例和运行设置** and select **打开 Amazon 示例**. This saves a personal copy. Reopening uses the saved version. No model key is required.
+
+![Create the sample from Projects](../../docs/public/images/amazon-start.png)
+
+2. Compare D in rows 6 and 8, G in rows 7 and 9. H through N cover the seven evaluation quarters. Rows 16–19 summarize MAE, RMSE and the largest miss. Compare N7 and N9 against N5 in millions of dollars.
+
+![Forecasts and calculated scores](../../docs/public/images/amazon-sheet.png)
+
+3. Optional paid run. Enable native research per the quickstart. Return to Projects, configure a personal DeepSeek key under **配置个人 API**, choose **新建会话** on the project, select general chat and Flash, and authorize workbook access. This also permits the agent to save review copies. Ask it to find the Amazon workbook, compare the two changes over seven quarters and report original and revised MAE without editing files.
+4. After the workbook search, use **补充指令** to ask which revision to keep if large funding shortfalls matter most. Request RMSE and the difference on the revised model's worst quarter. If the run has ended, send a follow-up instead.
+
+![One Flash run after the change in decision criterion](../../docs/public/images/amazon-decision.png)
+
+In the pictured run the general calculator rejected an extra calculation. The answer used workbook diagnostics. The updated diagnostic service recomputes statistics from the evaluated cells and pairs uniquely labelled original and revised series on the same sheet, actuals and periods. It does not audit the underlying disclosures or verify every sentence. Use the independent replay below.
+
 ## Reproduce the decision
 
 From the repository root, run this with Python 3.10 or later. The default replay works offline without an API key or an existing project.

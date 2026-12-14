@@ -1,0 +1,13 @@
+.rs-start{margin:16px 0 24px;border:1px solid #8291ae50;border-radius:14px;overflow:hidden}
+.rs-start summary{cursor:pointer;font-weight:600;font-size:14px;padding:14px 20px}
+.rs-start-grid{display:grid;grid-template-columns:1.2fr 1fr;border-top:1px solid #8291ae40}
+.rs-start-grid>section{min-width:0;padding:22px 26px;overflow-wrap:anywhere}
+.rs-start-grid>section:first-child{background:linear-gradient(135deg,#6577dc14,#508bd309)}
+.rs-start-grid h2{margin:10px 0;font-size:20px;line-height:1.45}
+.rs-start-grid small,.rs-start-grid button{display:inline-flex;align-items:center;gap:8px}
+.rs-start-grid small{font-weight:600;font-size:12px;letter-spacing:.04em}
+.rs-start-grid p,.rs-start-grid a{font-size:13px;line-height:1.65}
+.rs-start-grid summary{padding:6px 0}
+.rs-start-grid input{max-width:100%;min-width:0}
+.rs-start-grid .fs-execution-picker{min-width:0;flex-wrap:wrap}
+@media(max-width:760px){.rs-start-grid{grid-template-columns:1fr}.rs-start-grid>section{padding:16px}}

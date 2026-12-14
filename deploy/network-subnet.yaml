@@ -1,0 +1,5 @@
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: "${FINSIGHT_DOCKER_SUBNET:?choose an unused private subnet, e.g. 10.248.79.0/24}"

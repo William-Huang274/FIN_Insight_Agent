@@ -38,7 +38,22 @@ export function PersonalResearchKey({ configuration, onChange }: {
     <p>推荐使用自己的 DeepSeek 官方 API Key。模型费用计入该密钥的账户。</p>
     <label>DeepSeek API Key <input type="password" autoComplete="off" spellCheck={false} value={key}
       maxLength={512} onChange={event => setKey(event.target.value)} /></label>
-    <button type="button" disabled={!key} onClick={() => update(false)}>保存密钥</button>
+    <label>或从本机导入单行密钥文件
+      <input type="file" accept=".txt" aria-label="选择密钥文件" disabled={busy} onChange={async event=>{
+        const file=event.currentTarget.files?.[0];
+        event.currentTarget.value='';
+        if(!file)return;
+        setBusy(true);setKey('');setError('');
+        try{
+          if(file.size>516)throw Error();
+          const secret=(await file.text()).trim();
+          if(!/^[!-~]{10,512}$/.test(secret))throw Error();
+          setKey(secret);
+        }catch{setError('请选择只包含一行密钥的文本文件。')}
+        finally{setBusy(false)}
+      }}/>
+    </label>
+    <button type="button" disabled={busy||!key} onClick={() => update(false)}>保存密钥</button>
     {configuration.personal_key_configured && <><span role="status">已配置个人密钥</span>
       <button type="button" onClick={() => update(true)}>移除密钥</button></>}
     {error && <p role="alert">{error}</p>}

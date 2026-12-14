@@ -16,9 +16,15 @@ Run the seven-quarter comparison from the repository root with Python 3.10 or la
 python examples/amazon-cash/replay.py
 ```
 
-![A bank report comparing interest margins, earning assets and income](docs/public/images/report-preview.png)
+## From an empty project to a decision
 
-*Screenshots show the current workbench. The bank, filings, figures and research configuration are illustrative.*
+Open [Projects](http://127.0.0.1:8765/workspace/projects) and choose **开始研究 · 示例和运行设置 → 打开 Amazon 示例**. This creates a personal copy once. Compare rows 16–19, then select a forecast cell to inspect the formula. No model key is needed.
+
+![Editable Amazon workbook comparing four forecasts over seven quarters](docs/public/images/amazon-sheet.png)
+
+To try the agent, [enable native research](docs/public/quickstart.en.md), configure LangSmith and a personal DeepSeek key, and allow workbook access in a new project conversation. Ask which change reduced mean absolute error, then redirect the investigation to large shortfalls. [Follow the live walkthrough](examples/amazon-cash/README.en.md). Authorized content goes to your provider and may incur charges.
+
+The formulas were designed retrospectively. Seven quarters of historical replay do not establish future predictive accuracy.
 
 ## What you can do in the workbench
 
@@ -75,8 +81,9 @@ When the next filing arrives, add it to the same project and ask how the new mar
 With Docker Compose and Python 3.10 or later installed, run these commands from the repository root.
 
 ```sh
+python scripts/deployment/preflight.py
 python scripts/deployment/initialize.py
-docker compose up -d --build
+docker compose up -d --build --wait
 ```
 
 Open [Projects](http://127.0.0.1:8765/workspace/projects). The base installation provides project, document and account services. Live research requires the native execution service, your own provider credentials and a budget. See the guide for multi-user sign-in, model selection and retrieval setup. [Quickstart](docs/public/quickstart.en.md) · [Smoke test](scripts/dev/verify_public_checkout.py)

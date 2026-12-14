@@ -7,8 +7,21 @@ The report-session workbench opens on a regional market monitor. Quotes may be d
 Install Python 3.10 or later and Docker Compose. From the repository root, run:
 
 ```sh
+python scripts/deployment/preflight.py
 python scripts/deployment/initialize.py
-docker compose up -d --build
+docker compose up -d --build --wait
+```
+
+Before building, preflight reports free space and creates then removes an empty Docker bridge. Check remote hosts and unrecognized Desktop disk locations manually. Allow at least 12 GB on each drive as a starting point. Image and cache sizes vary. Resolve errors before continuing, including less than 6 GB free. Preserve an existing .env and skip initialization on subsequent starts.
+
+For all predefined address pools have been fully subnetted, inspect host routes, VPNs and Docker networks first. Choose a free private range and replace the example below. On Linux or macOS use export FINSIGHT_DOCKER_SUBNET=10.248.79.0/24. Keep this environment setting and append -f deploy/network-subnet.yaml after the other Compose files on every subsequent invocation.
+
+```powershell
+$env:FINSIGHT_DOCKER_SUBNET = "10.248.79.0/24"
+python scripts/deployment/preflight.py
+# Only on the first installation
+python scripts/deployment/initialize.py
+docker compose -f compose.yaml -f deploy/network-subnet.yaml up -d --build --wait
 ```
 
 Open [Projects](http://127.0.0.1:8765/workspace/projects) to create a project. The default listener is on loopback. Keep the generated secrets with the database and storage backups.

@@ -16,9 +16,15 @@ FinSight 是一个可自部署的金融研究工作台。把两季财报放进�
 python examples/amazon-cash/replay.py
 ```
 
-![工作台里的示例银行报告，展示息差、资产规模和利息收入之间的关系](docs/public/images/report-preview.png)
+## 从空项目到一次有分歧的研究
 
-*截图来自当前工作台。银行、披露、数值和研究配置均用于演示。*
+在[项目首页](http://127.0.0.1:8765/workspace/projects)点 **开始研究 · 示例和运行设置 → 打开 Amazon 示例**。首次创建一个独立项目，之后沿用已有工作簿。看第 16–19 行比较平均误差、均方根误差和最差季度，再点预测单元格检查公式。这个过程不需要模型密钥。
+
+![Amazon 七季现金流回放，工作簿列出预测、误差与两组对照](docs/public/images/amazon-sheet.png)
+
+**想让助手自己找模型？** 先按[原生研究安装指南](docs/public/quickstart.zh-CN.md#发起研究)配置 LangSmith 和个人 DeepSeek API。新建通用对话，勾选工作簿授权。先问「哪一组改动降低了平均误差？」在检索后补充「如果更怕大额资金缺口呢？」[查看完整演示与验收边界](examples/amazon-cash/README.md#在空白工作台复现)。模型会收到授权内容，可能产生费用。
+
+七季数据用于历史回放。公式经过事后设计，不能据此断言未来预测能力。
 
 ## 工作台里能做什么
 
@@ -75,8 +81,9 @@ python examples/amazon-cash/replay.py
 准备 Docker Compose 和 Python 3.10 或更高版本，在仓库根目录运行：
 
 ```sh
+python scripts/deployment/preflight.py
 python scripts/deployment/initialize.py
-docker compose up -d --build
+docker compose up -d --build --wait
 ```
 
 打开[项目工作台](http://127.0.0.1:8765/workspace/projects)。基础部署提供项目、资料和账户服务。要运行模型，按指南启用原生执行服务并配置自己的服务商密钥和预算。多人注册登录、组织模型组合及知识库索引也有独立的部署步骤。[启动与使用](docs/public/quickstart.zh-CN.md) · [本地快捷测试](scripts/dev/verify_public_checkout.py)

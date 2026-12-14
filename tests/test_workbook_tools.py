@@ -196,3 +196,19 @@ def test_workbook_short_step_changes_actual_deepseek_payload_only():
         wire=ModelDispatchGuard.wire_payload(r)
         assert [wire[k] for k in ('max_tokens','max_completion_tokens') if k in wire]==[n]
     assert bounded_workbook_step(req.override(model=None)) is None
+
+
+def test_workbook_summary_is_checked_against_each_quarter():
+    from sec_agent.agent_runtime.workbook_tools import check_diagnosis
+    def sample(**changes):
+        row = dict(_forecasts=["10", "3"], errors=["-3","3"], mae="3", rmse="3", bias="0",
+                   worst_period="Q1", worst_forecast="10", worst_error="-3")
+        row.update(changes)
+        return dict(periods=["Q1", "Q2"], values=["7", "6"], models=[row])
+    good = sample()
+    check_diagnosis(good)
+    assert good["checked"] and "_forecasts" not in good["models"][0]
+    for change in (dict(mae="4"), dict(rmse="8"), dict(errors=["3", "-3"]), dict(bias="1"),
+                   dict(worst_period="Q2"), dict(_forecasts=["10"]), dict(worst_error="NaN")):
+        with pytest.raises(ToolException):
+            check_diagnosis(sample(**change))

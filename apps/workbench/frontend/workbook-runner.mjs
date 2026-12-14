@@ -75,6 +75,34 @@ function score(xs){
 }
 
 // Only use named axes, never infer the target from whichever series scores best.
+// Pair only unambiguous labels from this exact sheet, actual series and time window.
+function sameSeriesPairs(models,periods){
+  const groups=new Map()
+  for(const m of models){
+    const hit=/^(.+?)\s*\/\s*(original|revised|原版|修改版)$/i.exec(m.label.trim())
+    if(!hit)continue
+    const name=hit[1].trim()
+    if(!name)continue
+    const g=groups.get(name)||{original:[],revised:[]}
+    g[/^(original|原版)$/i.test(hit[2])?'original':'revised'].push(m)
+    groups.set(name,g)
+  }
+  const pairs=[]
+  for(const [name,{original,revised}] of groups){
+    if(original.length!==1||revised.length!==1)continue
+    const [a]=original,[b]=revised
+    const abs=m=>m.errors.map(e=>new Decimal(e).abs())
+    const before=abs(a),after=abs(b)
+    const i=periods.indexOf(b.worst_period)
+    pairs.push({name,original:a.start+'–'+a.end,revised:b.start+'–'+b.end,
+      mae:[a.mae,b.mae],rmse:[a.rmse,b.rmse],
+      improved:after.filter((e,j)=>e.lt(before[j])).length,
+      worst_revised:{period:b.worst_period,original_abs:before[i].toFixed(),revised_abs:after[i].toFixed(),
+        increase:after[i].minus(before[i]).toFixed()}})
+  }
+  return pairs
+}
+
 function diagnose(book,sheet,q){
   const box=used(sheet),calc=calculate(book)
   const value=k=>text(plain(calc.get(sheet,k))).trim()
@@ -120,7 +148,7 @@ function diagnose(book,sheet,q){
       continue
     }
     try{
-      const errors=[],inputs=new Set(),variants=[]
+      const errors=[],forecasts=[],inputs=new Set(),variants=[]
       for(let j=start;j<=end;j++){
         const f=key(i,j)
         requireValue(isFormula(sheet.cells[f]),'非连续预测')
@@ -128,21 +156,23 @@ function diagnose(book,sheet,q){
         const refs=trace(calc,sheet,f,j,false,limits)
         requireValue(refs.size>1,'常量')
         for(const r of refs)if(r!==f)inputs.add(labels[series(point(r))]||r)
-        errors.push(observations[j-start].minus(numeric(calc,sheet,f)))
+        const estimate=numeric(calc,sheet,f)
+        forecasts.push(estimate.toFixed())
+        errors.push(observations[j-start].minus(estimate))
       }
       const worst=errors.reduce((a,x,j)=>x.abs().gt(errors[a].abs())?j:a,0)
       const sum=Decimal.sum(...errors.map(x=>x.abs()))
-      models.push({label:labels[i],start:k,end:key(i,end),formula:cell.raw.slice(0,600),
+      models.push({_forecasts:forecasts,label:labels[i],start:k,end:key(i,end),formula:cell.raw.slice(0,600),
         inputs:[...inputs].slice(0,12),changed_formula_cells:variants,...score(errors),
         worst_period:periods[worst],worst_forecast:observations[worst].minus(errors[worst]).toSignificantDigits(10).toFixed(),worst_error:errors[worst].toSignificantDigits(10).toFixed(),
         worst_share:sum.isZero()?'0':errors[worst].abs().div(sum).toFixed(3),
-        errors:errors.map(x=>x.toSignificantDigits(10).toFixed())})
+        errors:errors.map(x=>x.toFixed())})
       if(models.length===16)break
     }catch(e){if(excluded.length<12)excluded.push([k,labels[i],text(e.message)])}
   }
   return {sheet:sheet.name,diagnosis:{orientation:vertical?'down':'across',header:value('A1'),
     target:t.s,actual,actual_formula:sheet.cells[actual]?.raw,period,periods,values:observations.map(n=>n.toFixed()),
-    input_units:[...units],latest_sources:evidence,drivers,models,excluded,
+    input_units:[...units],latest_sources:evidence,drivers,models,excluded,paired_trials:sameSeriesPairs(models,periods),
     scope:'按表头时间升序，最多扫描前160个字段和16条滞后公式。误差为实际减预测，worst_share 为最大绝对误差占比。核对目标、单位和披露日。看过误差后再修改属于历史敏感性分析。',
     next:'如已获授权要求复验，自行选择匹配目标的模型。用该行 start、end 与本页 actual、period，改写首期公式后调用 backtest_model_copy。无需逐格重读。'}}
 }

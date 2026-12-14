@@ -13,8 +13,21 @@
 安装 Git、Python 3.10+ 和 Docker Compose。从仓库根目录执行：
 
 ```sh
+python scripts/deployment/preflight.py
 python scripts/deployment/initialize.py
-docker compose up -d --build
+docker compose up -d --build --wait
+```
+
+**首次构建前**，预检会显示代码和 Docker 存储盘的可用空间，创建并立即移除一个空的临时网络。远程 Docker 需在宿主机检查。若未识别虚拟盘，请在 Docker Desktop 的资源设置中手动核对存储位置。建议两处各留 12 GB 以上，实际需求随构建缓存与镜像而变。低于 6 GB 或网段申请失败时先解决问题。已有 .env 时跳过初始化，保留原密钥和数据库。
+
+若出现 all predefined address pools have been fully subnetted，先核对本机路由、VPN 和 docker network inspect。选择未占用的私有网段。下面以 PowerShell 为例，替换示例值。macOS 或 Linux 使用 export FINSIGHT_DOCKER_SUBNET=10.248.79.0/24。以后保留相同环境变量，并在每次 Compose 命令中将 -f deploy/network-subnet.yaml 加在最后一个配置文件之后。
+
+```powershell
+$env:FINSIGHT_DOCKER_SUBNET = "10.248.79.0/24"
+python scripts/deployment/preflight.py
+# Only on the first installation
+python scripts/deployment/initialize.py
+docker compose -f compose.yaml -f deploy/network-subnet.yaml up -d --build --wait
 ```
 
 进入[项目工作台](http://127.0.0.1:8765/workspace/projects)，创建项目并填写问题。默认服务仅监听本机。初始化会生成数据库连接及凭据加密密钥。部署时一起备份私有设置、密钥和数据卷。升级时沿用同一组设置。

@@ -1,3 +1,4 @@
+import {ExampleSetup} from './ExampleSetup';
 import {ProjectStudio} from './ProjectStudio';
 import {DeskPane,pref} from './DeskPane';
 import {Panel as ContinuityPanel} from './ResearchContinuity';
@@ -115,6 +116,27 @@ function PersonalProjectWorkspace({embedded=false}:{embedded?:boolean}){
     {projects.error&&<p role="alert">{projects.error} <button onClick={()=>void projects.reload()}>重新载入项目</button></p>}{message&&<p role="status">{message}</p>}
     {!projects.ready?<p role="status">正在读取项目…</p>:id&&!selected?<section><h1>此项目不存在或不可访问</h1><a href="/workspace/projects">返回项目列表</a></section>:!selected?<>
       <header className="pw-title"><div><h1>项目</h1><p>集中管理研究、资料与成果。</p></div><button className="pw-primary" onClick={()=>{setName('');setDescription('');dialog.current?.showModal();}}><Plus size={17}/>新建项目</button></header>
+      <ExampleSetup config={config} ready={projects.ready} empty={!projects.index.projects.length} create={async data=>{
+        const title='Amazon · 现金流预测复验';
+        const existing=projects.index.projects.find(p=>!p.archived&&p.name===title&&p.description==='七季历史回放 · 公开案例');
+        const pid=existing?.id||crypto.randomUUID();
+        if(!existing&&!await projects.update({...projects.index,projects:[...projects.index.projects,{id:pid,name:title,description:'七季历史回放 · 公开案例',archived:false}]}))throw Error('项目未保存，请检查项目列表。');
+        const url='/api/v1/projects/'+pid+'/workspace';
+        const check=await fetch(url,{cache:'no-store'});
+        if(!check.ok)throw Error('无法打开已创建的项目，重试可继续。');
+        const {items}=await check.json();
+        const file=items.find((v:{id:string})=>v.id===pid);
+        if(!file&&!items.length){
+          const result=await fetch(url,{method:'PUT',headers:{'X-Workbench-Request':'1','Content-Type':'application/json'},
+            body:JSON.stringify({id:pid,base:0,card:{title,kind:'sheet'},data})});
+          if(!result.ok)throw Error('示例工作簿保存失败，再次打开可继续。');
+        }
+        if(!file&&items.length) {
+          setParams({project:pid,view:'studio',section:'models'});
+          return;
+        }
+        setParams({project:pid,view:'studio',section:'record',id:pid});
+      }}/>
       <OrganizationProjectHub/>
       <h2>个人项目</h2>
       <div className="pw-toolbar"><input aria-label="搜索项目" placeholder="搜索项目名称或说明" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="项目状态" value={archived?'archived':'active'} onChange={e=>setArchived(e.target.value==='archived')}><option value="active">进行中的项目</option><option value="archived">已归档项目</option></select><select aria-label="项目排序" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">按项目名称</option><option value="created">最近添加</option></select></div>

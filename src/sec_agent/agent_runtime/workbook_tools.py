@@ -1,5 +1,6 @@
 """Opt-in research over immutable workbook heads, using the editor's own evaluator."""
 import asyncio
+from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
@@ -58,6 +59,37 @@ class Trial(BookRef):
         return self
 
 
+def check_diagnosis(diagnostic):
+    """Recalculate summary statistics from the evaluated cells, before sending any to a model."""
+    def compare(reported, value):
+        actual = Decimal(reported)
+        if not actual.is_finite() or abs(actual-value) > abs(value) * Decimal("1e-9") + Decimal("1e-15"):
+            raise ValueError("score mismatch")
+
+    try:
+        dates = diagnostic["periods"]
+        actuals = list(map(Decimal, diagnostic["values"]))
+        if not dates or len(dates) != len(actuals) or len(set(dates)) != len(dates):
+            raise ValueError("invalid quarters")
+        for model in diagnostic["models"]:
+            estimates = list(map(Decimal, model.pop("_forecasts")))
+            errors = [a-f for a,f in zip(actuals, estimates, strict=True)]
+            for reported, value in zip(model["errors"], errors, strict=True):
+                compare(reported, value)
+            n = len(errors)
+            compare(model["mae"], sum(map(abs, errors))/n)
+            compare(model["rmse"], (sum(e*e for e in errors)/n).sqrt())
+            compare(model["bias"], sum(errors)/n)
+            worst = dates.index(model["worst_period"])
+            compare(abs(errors[worst]), max(map(abs, errors)))
+            compare(model["worst_error"], errors[worst])
+            compare(model["worst_forecast"], estimates[worst])
+    except (KeyError, ValueError, TypeError, InvalidOperation) as exc:
+        raise ToolException("工作簿逐期值与误差汇总不一致，请核对版本、期间与公式后再比较。") from exc
+    if diagnostic["models"]:
+        diagnostic["checked"] = "已按本版实际值和预测值逐期复算误差、MAE、RMSE、偏差及最差期。未独立审计输入来源。"
+
+
 def evaluate(data, request):
     runner = Path(__file__).with_name("workbook-runner.cjs")
     if not runner.exists():
@@ -75,6 +107,8 @@ def evaluate(data, request):
         raise ToolException("工作簿计算未完成，请缩小区间并检查公式。") from exc
     if "error" in result:
         raise ToolException("未保存副本，请核对：" + result["error"][:240])
+    if "diagnosis" in result:
+        check_diagnosis(result["diagnosis"])
     return result
 
 
@@ -283,6 +317,12 @@ def grants(sdk, store, tid, meta, run_id, public, as_of, pid):
     async def diagnose_model_workbook(request: DiagnoseBook):
         """First read for forecasts. Analyze last N periods of actuals, assumptions, lagged forecast formulas,
         per-period errors, MAE/RMSE/bias and largest miss. Use exact sheet. Omit target_label unless ambiguous.
+        paired_trials compares uniquely labeled original/revised rows of the same sheet, actuals and dates.
+        Keep each pair bound to original.id, version and digest. Report both MAE and RMSE and compare the
+        same worst_revised period. Do not infer a pairing from row order or compare unrelated baselines.
+        When checked is present, the service already independently recomputed errors from evaluated cells.
+        Use those metrics and cite the returned workbook URL in Markdown. Do not send workbook IDs or
+        spreadsheet functions to the source-only calculator. Never imply independent source verification.
         prior_trials contains up to six same-edition snapshots. Review decisions and recheck conditions before
         proposing changes. Review means pending. Do not repeat a discarded method without new evidence or a reason.
         Test a measurable business driver. Distinguish observed error from unverified business explanations.

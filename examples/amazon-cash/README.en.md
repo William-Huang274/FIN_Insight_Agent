@@ -17,9 +17,11 @@ An analyst changes the weight of payables in an Amazon cash forecast. Average ab
 3. Optional paid run. Enable native research per the quickstart. Return to Projects, configure a personal DeepSeek key under **配置个人 API**, choose **新建会话** on the project, select general chat and Flash, and authorize workbook access. This also permits the agent to save review copies. Ask it to find the Amazon workbook, compare the two changes over seven quarters and report original and revised MAE without editing files.
 4. After the workbook search, use **补充指令** to ask which revision to keep if large funding shortfalls matter most. Request RMSE and the difference on the revised model's worst quarter. If the run has ended, send a follow-up instead.
 
-![One Flash run after the change in decision criterion](../../docs/public/images/amazon-decision.png)
+![The researcher redirects a live Flash run after workbook discovery](../../docs/public/images/amazon-steering.png)
 
-In the pictured run the general calculator rejected an extra calculation. The answer used workbook diagnostics. The updated diagnostic service recomputes statistics from the evaluated cells and pairs uniquely labelled original and revised series on the same sheet, actuals and periods. It does not audit the underlying disclosures or verify every sentence. Use the independent replay below.
+In a fresh deployment the researcher created the example from Projects. Flash found the workbook, diagnosed the seven quarters and inspected the formulas. It incorporated the new criterion and recommended keeping the original G. The agent did not download the thirteen filings or attach a citation to every paragraph. Expand the actions to inspect the diagnostic, then verify the numbers below.
+
+In [an earlier run](../../docs/public/images/amazon-decision.png) the general calculator rejected an extra calculation. The answer used workbook diagnostics. The updated diagnostic service recomputes statistics from the evaluated cells and pairs uniquely labelled original and revised series on the same sheet, actuals and periods. It does not audit the underlying disclosures or verify every sentence. Use the independent replay below.
 
 ## Reproduce the decision
 

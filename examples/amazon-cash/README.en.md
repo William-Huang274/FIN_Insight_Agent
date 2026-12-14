@@ -37,7 +37,7 @@ npm --prefix apps/workbench/frontend run build:workbook
 python examples/amazon-cash/replay.py --workbook
 ```
 
-To create an editable Excel workbook with formulas and SEC links, install uv and choose a new output filename.
+To create an editable Excel workbook with formulas and plain-text SEC URLs, install uv and choose a new output filename.
 
 ```sh
 uv run --locked --extra workbench-delivery python examples/amazon-cash/replay.py --xlsx amazon-replay.xlsx

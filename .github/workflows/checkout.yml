@@ -19,7 +19,10 @@ jobs:
       - uses: astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57
       - run: uv sync --locked --python 3.11 --extra agent-runtime --extra workbench-delivery --extra external-search
       - name: Check paired forecasts against the workbook engine
-        run: uv run --no-sync python examples/amazon-cash/replay.py --workbook
+        run: |
+          uv run --no-sync python examples/amazon-cash/replay.py --workbook --xlsx "$RUNNER_TEMP/amazon.xlsx"
+          cd apps/workbench/frontend
+          node tests/verify-amazon-replay.mjs "$RUNNER_TEMP/amazon.xlsx"
       - name: Check tool and data contracts
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

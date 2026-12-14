@@ -128,7 +128,8 @@ def export_xlsx(path, rows, outcomes):
             ws.write(r, 0, label, head)
         sources = book.add_worksheet("Sources")
         sources.set_column("A:C", 28)
-        sources.write_row(0, 0, ["Period", "SEC accession", "Filed"], head)
+        sources.set_column("D:D", 110)
+        sources.write_row(0, 0, ["Period", "SEC accession", "Filed", "SEC index (copy URL)"], head)
         for i, row in enumerate(rows, 1):
             col = string.ascii_uppercase[i]
             ws.write(0, i, row["period"], head)
@@ -139,7 +140,10 @@ def export_xlsx(path, rows, outcomes):
             accession = row["accession"]
             url = "https://www.sec.gov/Archives/edgar/data/1018724/" + accession.replace("-", "") + "/" + accession + "-index.htm"
             sources.write(i, 0, row["period"])
-            sources.write_url(i, 1, url, string=accession)
+            # Preserve provenance as text. Live hyperlinks create external relationships,
+            # which the workbook importer deliberately refuses.
+            sources.write_string(i, 1, accession)
+            sources.write_string(i, 3, url)
             sources.write(i, 2, row["filed"].isoformat())
             if i < 7:
                 continue

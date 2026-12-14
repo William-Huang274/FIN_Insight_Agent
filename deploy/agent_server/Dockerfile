@@ -30,7 +30,14 @@ RUN cd /deps/FIN_Insight_Agent \
 
 # The public-source reader uses bounded headless rendering for JS shells.
 # Install the browser matching the locked Python binding and its shared libs.
-RUN python -m playwright install --with-deps --only-shell chromium \
+# This optional build downloads a large set of Debian libraries. Keep the
+# retry policy local to this layer and preserve package signature checks.
+RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+        sed -i 's|http://deb.debian.org/|https://deb.debian.org/|g' /etc/apt/sources.list.d/debian.sources; \
+    fi \
+    && printf '%s\n' 'Acquire::Retries "4";' 'Acquire::http::Timeout "40";' 'Acquire::https::Timeout "40";' > /tmp/finsight-apt.conf \
+    && APT_CONFIG=/tmp/finsight-apt.conf python -m playwright install --with-deps --only-shell chromium \
+    && rm -f /tmp/finsight-apt.conf \
     && rm -rf /var/lib/apt/lists/*
 
 ENV LANGGRAPH_HTTP='{"disable_a2a": true, "disable_mcp": true, "disable_ui": true, "disable_webhooks": true}'

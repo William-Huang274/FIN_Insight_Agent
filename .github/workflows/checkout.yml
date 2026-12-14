@@ -44,6 +44,25 @@ jobs:
           java-version: '21'
       - run: sh mvnw -B -DskipTests package
         working-directory: apps/business-service
+  native-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build the optional research service without provider keys
+        run: docker build -f deploy/agent_server/Dockerfile -t finsight-native-check .
+      - name: Check the embedded workbook runner and browser offline
+        run: |
+          docker run --rm --network none --entrypoint node finsight-native-check --check src/sec_agent/agent_runtime/workbook-runner.cjs
+          docker run --rm -i --network none --entrypoint python finsight-native-check - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page()
+              page.set_content("<title>FinSight</title>")
+              assert page.title() == "FinSight"
+              browser.close()
+          PY
   local-install:
     runs-on: ubuntu-latest
     timeout-minutes: 30

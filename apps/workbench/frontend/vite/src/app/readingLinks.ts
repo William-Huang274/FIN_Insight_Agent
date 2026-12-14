@@ -82,6 +82,17 @@ export function readingHref(value?: string, origin = location.origin): string | 
   try {
     const u = new URL(value, origin);
     if (u.username || u.password) return;
+    // An assistant can turn a relative passage URL into an absolute URL with
+    // a made-up host. Never send project identifiers or source digests there.
+    if (/^\/api\/v1\/projects(?:\/|$)/i.test(decodeURIComponent(u.pathname))) {
+      const parts = u.pathname.split('/');
+      const doc = decodeURIComponent(parts[6] || '');
+      if (parts.length !== 8 || parts.slice(0,4).join('/') !== '/api/v1/projects' ||
+          !uuid.test(parts[4]) || parts[5] !== 'passages' ||
+          !/^UPLOAD::[0-9a-f]{32}$/.test(doc) || !number.test(parts[7]) ||
+          !/^\?digest=[a-f0-9]{64}$/.test(u.search) || u.href.includes('#')) return;
+      return '/api/v1/projects/' + parts[4] + '/passages/' + encodeURIComponent(doc) + '/' + parts[7] + u.search;
+    }
     if (u.origin === origin) {
       if (saved(u)) return u.pathname + u.search;
       const attachment = sourceUrl(u.pathname);

@@ -42,7 +42,7 @@ export function ExampleSetup({config,ready,empty,create}:{
           <details open={!configured}><summary>配置个人 API</summary><PersonalResearchKey configuration={{...config,personal_key_configured:configured}} onChange={bind}/></details></>
           :<p>运行 Agent 还需要原生研究服务和模型 API。请按安装指南设置 LangSmith 凭据并启动服务，完成后重新打开本页。</p>}
         <p>组织共享、完整数据库和向量索引需另外部署或接入数据。</p>
-        <a href="https://github.com/William-Huang274/FIN_Insight_Agent/blob/release/amazon-research-replay/docs/public/quickstart.zh-CN.md" target="_blank" rel="noreferrer">查看安装与配置说明 ↗</a>
+        <a href="https://github.com/William-Huang274/FIN_Insight_Agent/blob/main/docs/public/quickstart.zh-CN.md" target="_blank" rel="noreferrer">查看安装与配置说明 ↗</a>
       </section>
     </div>
   </details>

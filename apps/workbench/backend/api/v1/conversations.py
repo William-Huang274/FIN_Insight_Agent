@@ -680,9 +680,12 @@ def build_conversations_router(service):
             state = await service.sdk.threads.get_state(tid)
             result = await run_in_threadpool(projection, state, thread)
             if project and not thread.get("metadata", {}).get("exclude_research_history"):
+                from ...application.workbook_evidence import attach_workbooks
                 from sec_agent.research_foundation.conversation_judgments import attach_judgments
                 if view == "full":
                     await check_access(thread)
+                await run_in_threadpool(attach_workbooks, state.get("values", {}).get("messages", []),
+                                        result["messages"], thread["metadata"], str(project))
                 await run_in_threadpool(attach_judgments, state.get("values", {}).get("messages", []),
                                         result["messages"], project)
             return result

@@ -53,5 +53,16 @@
       "tests/test_public_pdf_daily_market.py::test_h10_checks_release_cutoff_before_transport_and_keeps_date_roles",
       "tests/test_public_pdf_daily_market.py::test_fund_daily_uses_exchange_day_and_keeps_nav_and_publication_unverified"
     ]
+  },
+  {
+    "capability": "工作簿引用与回测定位",
+    "invariant": "只允许当轮成功读取、项目授权及版本匹配的回执提供定位，拒绝重复和跨轮绑定。",
+    "sources": [
+      "apps/workbench/backend/application/workbook_evidence.py",
+      "apps/workbench/backend/api/v1/conversations.py"
+    ],
+    "checks": [
+      "tests/test_workbook_evidence.py"
+    ]
   }
 ]

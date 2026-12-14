@@ -301,9 +301,8 @@ class Index:
             return await asyncio.to_thread(split, await load())
 
         # The timeline caches a projection, not just the underlying messages.
-        # v4 adds signed cash baselines and alternate-year comparisons even for
-        # checkpoints completed before the reader was upgraded.
-        result = await self.read(row, None, ("chat-directory-v4", row.get("judgment_project")), build)
+        # v6 adds version-bound workbook pointers to historical answers.
+        result = await self.read(row, None, ("chat-directory-v6", row.get("judgment_project"), row.get("metadata", {}).get("workbook_scope")), build)
         last, rows, _ = turn_map(result["messages"], [])
         for msg in rows:
             n = msg.pop("turn_index")

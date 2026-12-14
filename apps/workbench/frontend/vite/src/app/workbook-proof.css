@@ -1,0 +1,25 @@
+.wb-trace{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin:2px 4px;padding:3px 7px;border:1px solid #448d833d;background:#47ba9d12;color:#187463;border-radius:6px;font:500 12px/1.45 system-ui;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+.wb-trace:hover{background:#48a49424}
+.wb-proof{max-width:800px;width:92vw;max-height:82dvh;overflow:auto;padding:0 22px 22px;background:var(--surface,#fff);color:inherit;border:1px solid #72849a44;border-radius:14px;box-shadow:0 18px 90px #112b4f33;font:14px/1.6 system-ui}
+.wb-proof::backdrop{background:#10243e66}
+.wb-proof header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;background:inherit;padding:16px 0;border-bottom:1px solid #72849a33;overflow-wrap:anywhere}
+.wb-proof header strong{font-size:17px}
+.wb-proof small{display:block;opacity:.75}
+.wb-proof header button{display:flex;border:none;background:transparent;padding:8px;cursor:pointer;color:inherit}
+.wb-proof details{padding:12px 0;border-bottom:1px solid #72849a33;overflow-wrap:anywhere}
+.wb-proof summary{cursor:pointer;font-weight:600}
+.wb-proof details span{display:inline-block;margin:8px 14px 8px 0;font-size:12px}
+.wb-proof table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.wb-proof td,.wb-proof th{text-align:left;padding:7px;border-top:1px solid #72849a33;overflow-wrap:anywhere}
+.wb-proof td:nth-child(2){max-width:145px}
+.wb-proof code{font-size:12px;white-space:pre-wrap}
+@media(prefers-color-scheme:dark){.wb-proof{background:#172335;color:#eef3fb}.wb-trace{color:#259c86}}
+
+.wb-compare{padding:12px 16px;border:1px solid #598eaa44;border-radius:10px;background:#468db20b;margin:10px 0}
+.wb-compare>div{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0;font-variant-numeric:tabular-nums}
+.wb-compare>div>div{flex:1 1 110px;overflow-wrap:anywhere}
+.wb-compare b{font-size:17px}
+.wb-compare p{margin:0}
+.wb-focus{background:#409e8c1c}
+.wb-proof table{display:table!important}
+.wb-proof code{background:transparent!important;color:inherit!important}

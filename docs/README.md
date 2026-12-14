@@ -4,6 +4,7 @@
 
 | 我想做什么 / Task | 从哪里开始 / Guide |
 | --- | --- |
+| 核验预测误差与引用 / Verify the case | [技术报告](public/research-verification.zh-CN.md) · [Technical report](public/research-verification.en.md) |
 | 维护工具、入库、记忆和共编资料 | [工具验收与研究数据治理](public/tool-data-governance.zh-CN.md) · [本分支检查目录](../tests/contracts/) |
 | 在本机打开第一个项目 | [中文快速开始](public/quickstart.zh-CN.md) · [English quickstart](public/quickstart.en.md) |
 | 接手研究、整理资料，编辑模型、图表和汇报 | [从接手覆盖到下一轮复盘](public/analyst-workspace.zh-CN.md) · [表格和 Excel 兼容范围](public/analyst-sheets.zh-CN.md) |

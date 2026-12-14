@@ -2,7 +2,7 @@ import type { Event, Session } from '../api/reportSessions';
 import type { EvidencePage, TraceAction } from './evidence';
 
 type Run = NonNullable<Session['runs']>[number];
-export type Message = { id: string; role: string; content: string; final_answer?: boolean; judgments?:import('./JudgmentTrail').ReadView[]; deferred?:boolean; turn_index?:number };
+export type Message = { id: string; role: string; content: string; final_answer?: boolean; workbooks?:import('./WorkbookProof').BookRead[]; judgments?:import('./JudgmentTrail').ReadView[]; deferred?:boolean; turn_index?:number };
 export type ActivityBlock = { key: string; run?: Run; events: Event[]; actions: TraceAction[] };
 type Turn = { key: string; question: Message; answers: Message[]; blocks: ActivityBlock[] };
 

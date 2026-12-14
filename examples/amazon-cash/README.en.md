@@ -21,6 +21,14 @@ An analyst changes the weight of payables in an Amazon cash forecast. Average ab
 
 In a fresh deployment the researcher created the example from Projects. Flash found the workbook, diagnosed the seven quarters and inspected the formulas. It incorporated the new criterion and recommended keeping the original G. The agent did not download the thirteen filings or attach a citation to every paragraph. Expand the actions to inspect the diagnostic, then verify the numbers below.
 
+5. In a paragraph or table row that mentions 672.5, select the matching-value hint (同值线索). Inspect actual N5, original N7 and revised N9. Read the formulas and open the saved revision. If wording or ambiguous matches prevent a shortcut, inspect the workbook records for that turn. An equal value helps with navigation only.
+
+![Tracing the difference to three cells](../../docs/public/images/workbook-proof.png)
+
+**Three-minute walkthrough**
+
+Ask the audience to choose a model on MAE alone. Then introduce a large shortfall and check the worst quarter. Finally open the original formula and ask what evidence could reverse their decision. Without an API key, use the example sheet and label the chat screenshots as a recorded run. [Technical report](../../docs/public/research-verification.en.md)
+
 In [an earlier run](../../docs/public/images/amazon-decision.png) the general calculator rejected an extra calculation. The answer used workbook diagnostics. The updated diagnostic service recomputes statistics from the evaluated cells and pairs uniquely labelled original and revised series on the same sheet, actuals and periods. It does not audit the underlying disclosures or verify every sentence. Use the independent replay below.
 
 ## Reproduce the decision

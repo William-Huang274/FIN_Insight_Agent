@@ -1,3 +1,4 @@
+import {useModelAccess} from './ModelAccessContext';
 import { useState } from "react";
 import type { ResearchConfiguration } from "../api/reportSessions";
 
@@ -5,6 +6,7 @@ export function PersonalResearchKey({ configuration, onChange }: {
   configuration: Pick<ResearchConfiguration, "personal_keys_enabled" | "personal_key_required" | "personal_key_configured">;
   onChange: (configured: boolean) => void;
 }) {
+  const {invalidate}=useModelAccess();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -23,7 +25,7 @@ export function PersonalResearchKey({ configuration, onChange }: {
         body: remove ? undefined : key,
       });
       if (!response.ok) throw Error("无法更新个人模型密钥。请检查登录状态和密钥格式。");
-      onChange(!remove);
+      invalidate();onChange(!remove);
     } catch {
       setError("无法更新个人模型密钥。请检查登录状态和密钥格式。");
     } finally {

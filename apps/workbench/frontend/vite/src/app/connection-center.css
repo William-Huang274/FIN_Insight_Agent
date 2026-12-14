@@ -1,0 +1,89 @@
+/* Account, personal endpoints and sponsored budgets share the same theme. */
+.ma-dialog .ma-body,.ma-page .ma-body{font-size:14px;padding:20px clamp(16px,3vw,32px) 32px}
+.ma-body .ma-heading{margin:0 0 10px;min-height:36px}
+.ma-body .ma-heading h1{font-size:21px;font-weight:680;margin:0}
+.ma-dialog .ma-heading{padding-right:40px}
+.ma-body .ma-heading button,.ma-body .ma-line select,.ma-body .cn-center button{font-size:13px;min-height:32px;padding:6px 10px}
+.ma-body .ma-tabs{margin:0 0 16px;display:flex;align-items:end;flex-wrap:wrap;gap:4px 17px}
+.ma-body .ma-tabs button{font-size:14px;line-height:1.4;min-height:36px;padding:8px 3px 10px;border-bottom-width:2px}
+.ma-body .ma-overview,.ma-body .ma-limit,.ma-body .ma-provider{margin-top:12px;padding:16px 18px;border-radius:11px}
+.ma-body .ma-overview .ma-grid,.ma-body .ma-limit .ma-grid{margin:10px 0;gap:10px}
+.ma-body .ma-grid dd{font-variant-numeric:tabular-nums;font-size:18px}
+.ma-body .ma-overview h2,.ma-body .ma-section h2,.ma-body .cn-center h2{font-size:16px}
+.ma-body .ma-overview p{margin:7px 0 0;font-size:13px}
+.ma-body .ma-overview .ma-default{margin-top:10px;padding-top:10px}
+.ma-body .ma-section{margin-top:18px}
+.cn-bar{display:flex;overflow:hidden;height:5px;border-radius:6px;background:var(--ma-line);margin:0 0 9px}
+.cn-bar i{background:var(--ma-link)}
+.cn-bar i+i{background:var(--ma-warn)}
+.ma-body .ma-overview .ma-balance{padding:6px 10px;margin:8px 0;font-size:13px}
+.ma-body .cn-center fieldset{margin:0;padding:0;border:0}
+.cn-center .cn-roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0 10px}
+.ma-body .cn-roles button,.ma-body .cn-center nav button{justify-content:start;text-align:left;color:var(--ma-ink);padding:12px;gap:10px}
+.ma-body .cn-roles button{font-size:15px}
+.ma-body .cn-roles svg{color:var(--ma-link);flex:none}
+.ma-body .cn-center [aria-pressed=true]{background:var(--ma-tint);color:var(--ma-link);border-color:color-mix(in srgb,var(--ma-link) 58%,var(--ma-line))}
+.ma-body .cn-center p{font-size:13px;margin:9px 0 12px}
+.cn-center .cn-main{display:grid;grid-template-columns:minmax(160px,25%) minmax(0,1fr);border:1px solid var(--ma-line);border-radius:12px;background:var(--ma-card);overflow:hidden}
+.cn-center nav{padding:12px;border-right:1px solid var(--ma-line);background:color-mix(in srgb,var(--ma-bg) 62%,var(--ma-card));max-height:420px;overflow:auto}
+.ma-body .cn-center nav button{width:100%;border:1px solid transparent;padding:9px 12px;margin:0 0 6px;background:transparent}
+.ma-body .cn-center nav .cn-add{color:var(--ma-link);border:1px dashed var(--ma-line);background:var(--ma-card)}
+.cn-detail{padding:18px 20px;min-height:200px}
+.cn-detail>strong{display:block;line-height:1.8;font-size:14px}
+.cn-detail h3{font-size:15px}
+.cn-empty{padding:20px 4px}
+.cn-center .cn-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:12px 0 6px}
+.cn-center .ma-line .cn-actions{margin:0}
+.ma-body .cn-center .cn-primary{background:var(--ma-link);border-color:var(--ma-link);color:var(--ma-card)}
+.cn-center button:hover:not(:disabled){filter:brightness(.96)}
+.cn-center form,.cn-center .cn-trial{font-size:13px}
+.cn-center .cn-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ma-body .cn-center label{display:grid;gap:5px;margin:10px 0 4px}
+.ma-body .cn-center :is(select,input:not([type=checkbox])){width:100%;padding:6px 9px;min-height:35px}
+.ma-body .cn-center .cn-route{display:flex}
+.ma-body .cn-center input[type=checkbox]{min-height:0}
+.cn-center .cn-result,.cn-center .cn-confirm{margin:12px 0;padding:10px 13px;border-radius:8px;font-variant-numeric:tabular-nums;background:var(--ma-bg);font-size:13px}
+.cn-center .cn-result>div{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.cn-center .cn-result[data-state=ok] strong{color:var(--ma-good)}
+.cn-center .cn-result[data-state=failed] strong{color:var(--ma-warn)}
+.cn-center .cn-result p{white-space:pre-wrap;color:inherit}
+.cn-center summary{cursor:pointer;font-size:13px;font-weight:550;color:var(--ma-link);padding:7px 0}
+.cn-center .cn-list{max-height:140px;overflow:auto;display:grid}
+.cn-center .cn-trial,.cn-center .cn-binding{margin-top:14px;border-top:1px solid var(--ma-line);padding-top:6px}
+.cn-center .cn-trial button,.cn-center .cn-binding button,.cn-detail>button{margin-top:9px}
+.ma-body .cn-center .cn-confirm{border:1px solid var(--ma-line)}
+body .fin-frame .rd-rail footer a.cn-wallet{display:flex;align-items:center;gap:9px;background:color-mix(in srgb,var(--accent) 6%,var(--surface));border-radius:9px;line-height:1.5;padding:9px 10px;color:var(--ink);font-size:14px;font-weight:550}
+body .fin-frame .rd-rail footer .cn-wallet .ma-nav-amount{display:block;color:var(--muted);font-size:12px;line-height:1.5;font-weight:450;font-variant-numeric:tabular-nums;white-space:normal}
+body .fin-frame .rd-rail footer .cn-settings summary{display:flex;align-items:center;gap:8px;padding:10px;cursor:pointer;font-size:14px;color:var(--ink)}
+body .fin-frame .rd-rail footer .cn-settings a{gap:8px;display:flex;align-items:center;text-decoration:none;font-size:13px;padding:7px 10px;border-radius:6px}
+body .fin-frame .rd-rail footer .cn-settings[open]{max-height:38dvh;overflow:auto}
+body .fin-frame .rd-rail footer .cn-settings a:hover{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.cn-spend{display:flex;flex-wrap:wrap;flex:1 0 100%;gap:4px 14px;justify-content:space-between;align-items:center;font-variant-numeric:tabular-nums}
+body .fs-assistant-main .rt-settings .sp-record .cn-spend .sp-totals{color:var(--ink);background:none;flex:initial;padding:0}
+.cn-spend progress{height:6px;width:100%;accent-color:var(--accent);border:0}
+body .fs-assistant-main .rt-settings .sp-record .ma-warning{margin:0;flex-basis:100%;font-size:12px;font-weight:500}
+.ma-choice .ma-funding-summary .cn-refresh{font:inherit;color:var(--accent);background:transparent;border:0;padding:0 3px;min-height:0;cursor:pointer}
+@media(max-width:650px){
+  .ma-body .ma-tabs{gap:0 10px}
+  .ma-body .ma-tabs button{font-size:13px;padding:8px 1px}
+  .ma-body .cn-roles button{display:block;font-size:13px;padding:8px;text-align:center}
+  .cn-center .cn-roles{gap:5px}
+  .cn-center .cn-roles small{font-size:11px}
+  .cn-center .cn-main,.cn-center .cn-fields{grid-template-columns:1fr}
+  .cn-center nav{border:0;border-bottom:1px solid var(--ma-line);max-height:170px}
+  .cn-center .cn-detail{padding:12px}
+  .ma-body .ma-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ma-body .ma-heading h1{font-size:18px}
+  .ma-dialog .ma-heading{padding-right:32px}
+}
+.cn-stage>summary{color:var(--muted);cursor:pointer;font-size:13px;margin:6px 0}
+.cn-checkpoint{margin:8px 0 14px;line-height:1.75;overflow-wrap:anywhere}
+.cn-checkpoint>p{font-size:15px;margin:5px 0;color:var(--ink)}
+.cn-checkpoint>p+p{font-size:14px;color:var(--muted)}
+.cn-checkpoint>p b{font-weight:550;color:var(--ink);margin-right:5px}
+.ma-body .cn-health{border:1px solid var(--ma-line);border-radius:10px;padding:12px 14px;margin-top:12px}
+.ma-body .cn-health h3{font-size:14px;justify-content:space-between}
+.ma-body .cn-health h3 span{font-size:13px;color:var(--ma-link);font-variant-numeric:tabular-nums}
+.ma-body .cn-health p{margin:6px 0;line-height:1.65}
+.ma-body .cn-health [data-risk=rebuild],.ma-body .cn-health [data-risk=drift],.ma-body p.cn-change{color:var(--ma-warn)}
+.ma-body .cn-reference{margin:10px 0;padding:4px 12px;background:var(--ma-bg);border-radius:8px}

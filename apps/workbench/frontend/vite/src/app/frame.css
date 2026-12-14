@@ -1,0 +1,47 @@
+/* Keep one rail across workspaces, including during lazy page loads. */
+.fin-frame{display:grid;grid-template-columns:218px minmax(0,1fr);min-height:100dvh}
+.fin-frame>.pw-shell.fin-rail{display:block;position:sticky;top:0;height:100dvh;min-height:0;overflow:auto;scrollbar-width:thin;background:#132038;z-index:6}
+.fin-rail .pw-sidebar{box-sizing:border-box;min-height:100%;height:auto;position:static}
+.fin-frame .fin-body{min-width:0;position:relative}
+.fin-frame .fin-body>.fs-workspace.pw-shell,.fin-frame .fin-body>.rs-shell.fs-workspace:not(.fs-assistant-shell){grid-template-columns:minmax(0,1fr)}
+.fin-frame .fin-body>.rs-shell>.fa-project-panel{position:absolute;inset:0 0 0 auto;width:min(430px,100%);height:100%;z-index:13;box-shadow:-12px 0 30px #1427461f}
+.fin-frame .fin-body .rs-main>.pw-subviews{flex-wrap:nowrap;scrollbar-width:thin}
+.fin-frame .pw-shell .cw-shell{height:max(660px,calc(100dvh - 170px));border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.fin-frame .pw-shell .cw-shell .cw-list{min-height:0;min-width:0}
+@media(min-width:701px){.fin-frame .pw-shell .cw-mobile-catalog-toggle{display:none}}
+@media(max-width:700px){.fin-frame .pw-shell .cw-shell .cw-list:not(.is-mobile-open){display:none}}
+.fin-frame .mk-ribbon>p{padding:14px;color:var(--muted);font-size:13px}
+.fin-frame .rw-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.fin-frame .rw-heading :is(.pw-title,.pw-toolbar){margin:0}
+.fin-frame .rw-heading .pw-title p{margin-bottom:0}
+.fin-frame .rw-heading .rw-space-filter{display:flex;align-items:center;gap:10px;max-width:100%}
+.fin-frame .rw-heading .rw-space-filter select{max-width:min(70vw,360px)}
+.fin-frame .rw-content>.pw-toolbar.rw-types{margin:8px 0 16px}
+.fin-frame .rw-content:has(.ri-list) .rw-heading .pw-title p{display:none}
+.fin-frame .rw-content .ri-list h1{font-size:22px}
+.fin-opening{padding:40px;color:#516079;background:#f6f7fa;min-height:100%;font:14px system-ui}
+.fin-frame .fin-body>.rs-shell>.rs-main{grid-column:1;min-width:0}
+.fin-frame .fin-body>.rs-shell>.rs-inspector:not([hidden]){position:absolute;inset:0 0 0 auto;width:min(420px,100%);height:100%;z-index:12;box-shadow:-12px 0 28px #152a4814}
+.fin-frame .fin-body>.rs-shell[data-page=review]>.rs-inspector:not([hidden]){inset:104px 0 0;width:100%;height:auto;box-shadow:none}
+.fin-frame .fin-body>.rs-shell .rs-top{flex:none}
+.fin-frame .fin-body .rs-main>.pw-subviews{display:flex;align-items:center;flex:none;overflow:auto;padding:0 26px;gap:20px;border-bottom:1px solid var(--line);background:var(--surface)}
+.fin-frame .rs-main>.pw-subviews a{padding:13px 1px;display:inline-flex;white-space:nowrap;gap:7px;align-items:center;color:var(--muted);font-size:13px;text-decoration:none;border-bottom:2px solid transparent}
+.fin-frame .rs-main>.pw-subviews a[aria-current]{color:var(--accent);border-color:currentColor}
+.fin-frame .fin-rail .pw-sidebar{gap:18px}
+.fin-frame .fin-rail .pw-sidebar nav>a{padding:9px 12px}
+.fin-frame .fin-body>.fs-assistant-shell{grid-template-columns:minmax(0,1fr)}
+.fin-frame .fin-body>.fs-assistant-shell .fs-assistant-menu{display:inline-flex}
+.fin-frame .fin-body>.fs-assistant-shell:not(.nav-open)>.fs-assistant-nav{display:none}
+.fin-frame .fin-body>.fs-assistant-shell.nav-open>.fs-assistant-nav{position:absolute;inset:60px auto 0 0;display:flex;width:min(290px,94%);z-index:8;box-shadow:4px 10px 28px #1320381a}
+@media(max-width:760px){
+  .fin-frame{display:block}
+  .fin-frame>.pw-shell.fin-rail{height:auto;max-height:80dvh;z-index:15}
+  .fin-frame .fin-rail .pw-sidebar{min-height:0;padding:10px 14px;gap:8px}
+  .fin-frame .fin-rail .pw-sidebar .fs-brand{font-size:17px}
+  .fin-frame .fin-rail .pw-sidebar .fs-brand small{display:none}
+  .fin-frame .fin-body>.rs-shell,.fin-frame .fin-body>.rs-shell>.rs-main{height:calc(100dvh - 60px);min-height:0}
+  .fin-frame .fin-body .rs-main>.pw-subviews{padding:0 14px}
+  .fin-frame .fin-body>.rs-shell[data-page=review]>.rs-inspector:not([hidden]){inset:102px 0 0}
+}
+/* The handle is mounted even on direct conversation links. */
+@media(min-width:701px){.fin-frame:has(>.rail-grip){grid-template-columns:var(--rail-width) minmax(0,1fr)}.rail-grip{position:fixed;left:calc(var(--rail-width) - 4px);top:0;bottom:0;width:8px;cursor:col-resize;touch-action:none;z-index:20}.rail-grip:after{content:"";position:absolute;top:48%;height:40px;width:3px;background:#bbc5d6;border-radius:3px}}@media(max-width:700px){.rail-grip{display:none}}

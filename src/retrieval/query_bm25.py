@@ -75,11 +75,17 @@ def lexical_scores(corpus, query):
     return _scores(index, query)
 
 
-def _scores(index, query):
+def _scores(index, query, term_weights=None):
     overlap = [i for i, counts in enumerate(index.doc_freqs) if counts]
     if not index.idf:
         return (), overlap, False
-    return index.get_scores(query), overlap, True
+    scores = index.get_scores(query)
+    if term_weights:
+        counts = Counter(query)
+        for term, weight in term_weights.items():
+            if weight != 1.0 and term in counts:
+                scores += index.get_scores([term]) * ((weight - 1.0) * counts[term])
+    return scores, overlap, True
 
 
 class LexicalStatisticsCache:

@@ -155,7 +155,7 @@ class TaskAttachmentStore:
         finally:
             db.close()
 
-    def add(self, thread_id, filename, body, *, research_origin=None, revision=None, source_capture=None, deduplicate=False):
+    def add(self, thread_id, filename, body, *, research_origin=None, revision=None, source_capture=None, deduplicate=False, progress=None):
         thread_id = str(UUID(str(thread_id)))
         if not filename or len(filename) > 180 or any(c in filename for c in '/\\:\x00\r\n') or Path(filename).suffix.lower() not in ALLOWED_SUFFIXES:
             raise ValueError("unsupported_or_unsafe_filename")
@@ -177,7 +177,11 @@ class TaskAttachmentStore:
             # A repeated save of exactly the same selection/note is idempotent.
             object_id = 'UPLOAD::' + _digest(json.dumps([thread_id, filename, _digest(body), revision], sort_keys=True).encode())[:32]
         if pages is None:
+            if progress:
+                progress("parsing")
             pages, kind = parse_document(filename, body)
+        if progress:
+            progress("indexing")
         if research_origin:
             # A fixed report version is an immutable export, not a new revision
             # authority. Native checkpoints continue to own report history.
@@ -197,15 +201,7 @@ class TaskAttachmentStore:
                 register_revision(db, thread_id, object_id, revision)
             if research_origin and db.execute('SELECT 1 FROM attachments WHERE thread=? AND id=?', (thread_id, object_id)).fetchone():
                 return self.list(thread_id, ids=[object_id])[0]
-            count, size = db.execute('SELECT COUNT(*),COALESCE(SUM(s.bytes),0) FROM attachments a '
-                                    'JOIN attachment_summaries s ON s.object_id=a.id WHERE a.thread=?', (thread_id,)).fetchone()
-            if count >= self.max_files or size + len(body) > self.max_bytes:
-                raise ValueError("task_upload_limit_12_files_80MiB" if self.max_files == 12 else
-                                 '项目资料配额已满，已有版本保留；请联系维护者调整项目配额。')
-            db.execute("INSERT INTO attachments(thread,id,name,kind,body,pages,digest) VALUES(?,?,?,?,?,?,?)",
-                (thread_id, object_id, filename, kind, body, json.dumps(pages, ensure_ascii=False), _digest(body)))
-            from .project_text_index import index_document
-            index_document(db, object_id, filename, pages)
+            self.insert_document(db, thread_id, object_id, filename, kind, body, pages)
             if research_origin:
                 db.execute('INSERT INTO attachment_origins VALUES(?,?)', (object_id, json.dumps({
                     'source_role': 'project_research_artifact', 'research_origin': research_origin}, ensure_ascii=False)))
@@ -215,6 +211,18 @@ class TaskAttachmentStore:
                 db.execute('INSERT INTO attachment_origins VALUES(?,?)', (object_id, json.dumps({
                     'source_role':'project_source_snapshot_with_user_note', 'asset_capture':manifest},ensure_ascii=False)))
         return self.list(thread_id, ids=[object_id])[0]
+
+    def insert_document(self, db, thread_id, object_id, filename, kind, body, pages):
+        """Count, store and index a prepared document inside the caller’s write transaction."""
+        count, size = db.execute('SELECT COUNT(*),COALESCE(SUM(s.bytes),0) FROM attachments a '
+                                'JOIN attachment_summaries s ON s.object_id=a.id WHERE a.thread=?', (thread_id,)).fetchone()
+        if count >= self.max_files or size + len(body) > self.max_bytes:
+            raise ValueError("task_upload_limit_12_files_80MiB" if self.max_files == 12 else
+                             '项目资料配额已满，已有版本保留；请联系维护者调整项目配额。')
+        db.execute("INSERT INTO attachments(thread,id,name,kind,body,pages,digest) VALUES(?,?,?,?,?,?,?)",
+            (thread_id, object_id, filename, kind, body, json.dumps(pages, ensure_ascii=False), _digest(body)))
+        from .project_text_index import index_document
+        index_document(db, object_id, filename, pages)
 
     def list(self, thread_id, *, ids=None):
         with self.connect() as db:
@@ -263,6 +271,8 @@ class TaskAttachmentStore:
                 object_id = 'UPLOAD::' + uuid4().hex
                 origin = {'project_id': str(project_id), 'source_scope': row['thread'], 'document_id': row['id'], 'raw_body_sha256': row['digest'],
                           'source_role': 'user_upload_unverified', 'copied_at': datetime.now(timezone.utc).isoformat()}
+                if row.get('project_origin', {}).get('ongoing_research'):
+                    origin['ongoing_research'] = row['project_origin']['ongoing_research']
                 if row.get('project_origin', {}).get('research_origin'):
                     origin.update(source_role='project_research_artifact', research_origin=row['project_origin']['research_origin'])
                 if row.get('project_origin', {}).get('asset_capture'):
@@ -301,7 +311,8 @@ class TaskAttachmentStore:
         if row["kind"] != "pdf":
             raise ValueError("vision_requires_image_or_pdf")
         import pypdfium2 as pdfium
-        with pdfium.PdfDocument(row["body"]) as pdf:
+        from .pdfium_runtime import PDFIUM_LOCK
+        with PDFIUM_LOCK, pdfium.PdfDocument(row["body"]) as pdf:
             if not 1 <= page <= len(pdf):
                 raise ValueError("pdf_page_out_of_range")
             selected = pdf[page - 1]

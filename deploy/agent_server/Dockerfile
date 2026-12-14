@@ -1,5 +1,13 @@
 # Generated from the repository langgraph.json with langgraph-cli==0.4.31.
 # Keep this image aligned with that file; the Compose boundary is local-only.
+FROM node:24-bookworm-slim AS workbook
+WORKDIR /work
+COPY apps/workbench/frontend/package*.json ./
+RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund
+COPY apps/workbench/frontend/workbook-runner.mjs ./
+COPY apps/workbench/frontend/vite/src/app/desk/sheets/*.ts vite/src/app/desk/sheets/
+RUN npm run build:workbook
+
 FROM langchain/langgraph-api:0.13.3-py3.13@sha256:ec26d6f6eb7ce3428ca476700f572205e6aff65fe62151b8e32541b0d93f2a1d
 
 # -- Adding the minimum local package sources --
@@ -35,6 +43,8 @@ RUN PYTHONDONTWRITEBYTECODE=1 uv pip install --system --no-cache-dir --no-deps -
 # -- End of ensuring user deps did not inadvertently overwrite langgraph-api --
 
 COPY src /deps/FIN_Insight_Agent/src
+COPY --from=workbook /work/dist/workbook-runner.cjs /deps/FIN_Insight_Agent/src/sec_agent/agent_runtime/
+COPY --from=workbook /usr/local/bin/node /usr/local/bin/node
 COPY integrations/deepseek-harness/*.mjs /deps/FIN_Insight_Agent/integrations/deepseek-harness/
 COPY README.md /deps/FIN_Insight_Agent/
 RUN cd /deps/FIN_Insight_Agent \

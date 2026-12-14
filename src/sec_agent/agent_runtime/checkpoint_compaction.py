@@ -43,6 +43,12 @@ def public_history(messages):
 
 
 class CheckpointCompaction(SummarizationMiddleware):
+    character_pressure = False
+    requested = False
+
+    def _should_summarize(self, messages, total_tokens):
+        return self.character_pressure or super()._should_summarize(messages, total_tokens)
+
     def __init__(self, *, segment_tokens=32000, segment_characters=120000,
                  target_tokens=2000, **kwargs):
         super().__init__(**kwargs)
@@ -80,6 +86,16 @@ class CheckpointCompaction(SummarizationMiddleware):
         self._receipt_lookup = {m.tool_call_id: m for m in expand_provenance(messages)
                                 if isinstance(m, ToolMessage)}
         desired = super()._determine_cutoff_index(messages)
+        if self.requested:
+            # Even below token pressure, an explicit checkpoint may retire
+            # complete older exchanges. Always keep the newest action intact.
+            last = max((i for i,m in enumerate(messages) if isinstance(m,(HumanMessage,AIMessage))), default=0)
+            desired = min(desired or last, last)
+        if getattr(self, "protect_latest", False) and messages and isinstance(messages[-1],ToolMessage):
+            last_batch = max((i for i,m in enumerate(messages) if isinstance(m,AIMessage)),default=0)
+            desired = min(desired,last_batch)
+            if desired <= int(bool(messages[0].additional_kwargs.get("lc_source")=="summarization")):
+                return 0
         pending, boundaries = set(), []
         for i, message in enumerate(messages[:desired]):
             if isinstance(message, AIMessage):

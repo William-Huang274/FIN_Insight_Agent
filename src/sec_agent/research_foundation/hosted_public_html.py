@@ -48,5 +48,7 @@ class HostedPublicHTML:
                 raise ExternalSourceError('reader_html_missing')
             return FetchedPage(final_url=final, html=html, status_code=200,
                 extraction_method='hosted_reader_html', origin_failure_code=failure)
+        except ExternalSourceError as exc:
+            raise ExternalSourceError(f'{failure};hosted:{exc.code}') from exc
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-            raise ExternalSourceError('reader_transport_or_response_invalid') from exc
+            raise ExternalSourceError(f'{failure};hosted:reader_transport_or_response_invalid') from exc

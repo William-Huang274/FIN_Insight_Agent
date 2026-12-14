@@ -299,8 +299,11 @@ class OrganizationHybridRetrieval:
             if source_verifier is not None:
                 source_verifier.check()
             source = self.query_source or ConfiguredQuerySource(self.root/'query-cache')
-            values, query_receipt = source.embed(query, scope='organization:'+manifest['organization_id'],
-                index_digest=pinned['index_digest'], model=pinned['model'], dimensions=pinned['dimensions'])
+            from .preparation_observability import preparation_span
+            with preparation_span('search_query_embedding') as timing:
+                values, query_receipt = source.embed(query, scope='organization:'+manifest['organization_id'],
+                    index_digest=pinned['index_digest'], model=pinned['model'], dimensions=pinned['dimensions'])
+                timing['provider_calls'] = query_receipt['provider_calls']
             query_vector = vector(values, index['dimensions'])
         else:
             raise ValueError('organization_retrieval_query_not_prepared_no_provider_fallback')
@@ -311,8 +314,16 @@ class OrganizationHybridRetrieval:
         if lexical_policy is not None:
             scope['lexical_policy'] = lexical_policy
             scope['lexical_order'] = [r['node_id'] for r in literal]
-        from retrieval.candidate_policy import candidate_limits
+        from retrieval.candidate_policy import SCOPED_LEXICAL_POLICY, candidate_limits
         limits = candidate_limits(self.candidate_policy, has_graph=graph is not None, lexical_policy=lexical_policy)
+        dense_positions = range(len(rows))
+        marker_count = 0
+        if source_verifier is not None and lexical_policy == SCOPED_LEXICAL_POLICY:
+            substantive = [i for i, row in enumerate(rows) if not row.get('standalone_marker')]
+            if substantive and len(substantive) < len(rows):
+                dense_positions = substantive
+                marker_count = len(rows) - len(substantive)
+                scope['dense_candidate_policy'] = 'exclude_standalone_markers.v1'
         if self.candidate_policy != 'balanced.v1':
             scope['candidate_policy'] = self.candidate_policy
         if graph is not None:
@@ -327,9 +338,10 @@ class OrganizationHybridRetrieval:
             if saved:
                 entry = json.loads(saved[0])
             else:
-                scores = (verified_cosine_scores if pinned is not None else cosine_scores)(matrix, selected, query_vector)
-                dense = [rows[i]['node_id'] for i in sorted(range(len(rows)),
-                    key=lambda i: (-float(scores[i]), rows[i]['node_id']))[:limits['dense']]]
+                positions = [selected[i] for i in dense_positions] if marker_count else selected
+                scores = (verified_cosine_scores if pinned is not None else cosine_scores)(matrix, positions, query_vector)
+                dense = [rows[dense_positions[i]]['node_id'] for i in sorted(range(len(positions)),
+                    key=lambda i: (-float(scores[i]), rows[dense_positions[i]]['node_id']))[:limits['dense']]]
                 lexical = [r['node_id'] for r in literal[:limits['lexical']]]
                 from retrieval.rank_fusion import reciprocal_rank_fusion
                 channels=[dense,lexical]+([graph] if graph is not None else [])
@@ -349,6 +361,8 @@ class OrganizationHybridRetrieval:
                         or len(ids) > (sum(limits.values()) if channel == 'ordered' else limits[channel])
                         or any(n not in by_id for n in ids)):
                     raise OrganizationExecutionUnavailable('organization_retrieval_cache_scope_mismatch')
+                if channel == 'dense' and marker_count and any(by_id[n].get('standalone_marker') for n in ids):
+                    raise OrganizationExecutionUnavailable('organization_retrieval_cache_scope_mismatch')
         self.reader._after(before)
         if pinned is not None:
             self.release_cache.check()
@@ -357,8 +371,10 @@ class OrganizationHybridRetrieval:
         return [by_id[n] for n in entry['ordered']], {'mode': scope['policy'], 'cache_hit': bool(saved),
             'vector_validation':'immutable_release_receipt' if pinned is not None else 'selected_rows_per_request',
             **({'candidate_policy':self.candidate_policy, 'candidate_limits':limits}
-               if self.candidate_policy != 'balanced.v1' else {}),
+               if self.candidate_policy != 'balanced.v1' or lexical_policy == SCOPED_LEXICAL_POLICY else {}),
             **({'graph_node_ids':entry['graph']} if graph is not None else {}),
+            **({'dense_candidate_policy':scope['dense_candidate_policy'], 'dense_standalone_markers_excluded':marker_count}
+               if marker_count else {}),
             'index_digest': scope['index'], 'dense_node_ids': entry['dense'], 'lexical_node_ids': entry['lexical'],
             'candidate_node_ids': entry['ordered'], 'provider_calls': query_receipt['provider_calls'],
             'query_embedding': query_receipt, 'rerank': 'local_rrf_no_provider'}

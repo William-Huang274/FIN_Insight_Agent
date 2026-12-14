@@ -17,10 +17,19 @@ export type TaskOutcome = {
 };
 
 export type Event = {
+  display_order?:number;
+  sequence?:number;
+  estimated_time?:boolean;
+  preview_text?:string|null;
+  error_code?:string;
+  error_phase?:string;
+  http_status_code?:number|null;
   kind: "stage" | "model" | "tool" | "task";
   actor: string;
   event: string;
   call_id?: string;
+  activity_index?:number;
+  summary_truncated?:boolean;
   status?: string;
   error_type?: string;
   tool?: string;
@@ -56,6 +65,8 @@ export type Source = {
   value_decimal?: string;
   unit?: string;
   next_offset?: number;
+  available_characters?: number;
+  partial?: boolean;
   notice?: string;
   arithmetic_verified?: boolean;
   financial_semantics_verified?: boolean;
@@ -67,13 +78,21 @@ export type Source = {
     arithmetic_verified?: boolean;
     financial_semantics_verified?: boolean;
     operand_source_aliases?: Record<string, string>;
+    table?: {label?:string;period?:string;scope?:string;basis?:string;kind?:string;check?:string|null};
     operands: Record<string, { source_id?: string; value_decimal?: string; unit?: string;
       ticker?: string; metric_id?: string; period_start?: string; period_end?: string; authority?: string;
+      assumption_note?: string; period?:string;
       quote?: string; literal?: string; source_provenance?: { ticker?: string; fiscal_period?: string; unit?: string } }>;
   };
 };
-export type ExecutionOptions = { mode: "standard" | "auto" | "selected" | "single" | "normal"; model: "default" | "deepseek-v4-flash" | "deepseek-v4-pro"; branch_ids: string[]; continuation_scope?: "original_question" | "original_plan"; require_all_branches?: boolean };
+export type Sponsorship = {project_id:string;preferred_execution_id?:string;reasoning_effort?:string|null;model?:string|null;session_limit_micros?:number|null};
+export type ExecutionOptions = { mode: "standard" | "auto" | "selected" | "single" | "normal"; model: "default" | "deepseek-flash" | "deepseek-v4-flash" | "deepseek-v4-pro"; branch_ids: string[]; continuation_scope?: "original_question" | "original_plan"; require_all_branches?: boolean };
 export const defaultExecution: ExecutionOptions = { mode: "normal", model: "deepseek-v4-flash", branch_ids: [] };
+// The sponsored model is bound by sponsorship.model. Keep the outer field
+// compatible with older DeepSeek projects and neutral for GPT.
+export const sponsoredExecution=(sponsor:Sponsorship):ExecutionOptions=>({
+  ...defaultExecution,model:sponsor.model?.startsWith('gpt-')?'default':'deepseek-flash',
+});
 export type Citation = {
   claim: {
     statement: string;
@@ -91,7 +110,30 @@ export type Finding = {
   responsibility?: "writer" | "research" | "data_tool" | "human";
   paper_ids?: string[];
 };
-export type Session = {
+export type GroupFields = {
+  question_group_id?: string | null;
+  question_scope_id?: string | null;
+  question_edition_id?: string | null;
+  question_opening_id?: string | null;
+  question_relation?: 'auto' | 'linked' | 'separate';
+  is_reference?: boolean;
+  execution_closed?: boolean;
+  research_as_of?: string | null;
+  activity_at?: string | null;
+  record_state?: 'submitted_report'|'submitted_answer'|'closed'|'running'|'draft'|'failed'|'interrupted'|'unknown'|'saved';
+};
+export type Session = GroupFields & {
+  desk_refs?:import("./desk").Ref[];
+  personal_project_id?:string|null;
+  checkpoint_id?:string;
+  sponsorship?: Sponsorship;
+  reasoning_effort?: string|null;
+  exclude_research_history?: boolean;
+  has_report?: boolean | null;
+  artifact_kind?:string|null;
+  artifact_status?:string|null;
+  summary_available?:boolean;
+  activity_events?:Event[];
   business_task_id?: string | null;
   asset_input_revision?: number;
   asset_context?: import('./assetWorkspace').AssetContext;
@@ -111,7 +153,7 @@ export type Session = {
     total_tokens: number; cache_hit_tokens: number; cache_miss_tokens: number; unknown_cache_requests: number; unknown_elapsed_requests: number;
     elapsed_ms: number; missing_audit_runs: number; partial_audit: boolean; notice: string };
   is_draft?: boolean;
-  attachments?: { access_status?: string; document_id: string; name: string; kind: string; bytes: number; sections: number; needs_vision: boolean; project_origin?:{project_id:string;document_id:string;raw_body_sha256:string} }[];
+  attachments?: { digest?:string; sha256?:string; access_status?: string; document_id: string; name: string; kind: string; bytes: number; sections: number; needs_vision: boolean; project_origin?:{project_id:string;document_id:string;raw_body_sha256:string} }[];
   thread_id: string;
   title: string;
   status: string;
@@ -154,19 +196,29 @@ export type Session = {
     unresolved_data_requests: string[];
   };
   conversation?: {
+    request_message_id?:string;
     role: string;
     content: string;
     citations?: Record<string, Citation>;
   }[];
   model_events?: Event[];
-  runs?: { run_id: string; status: string; created_at: string; human_action?: string; request_message?: string; answer_mode?: string; execution?: ExecutionOptions; elapsed_ms?: number; model_calls_requested?: number; revision_target?: RevisionTarget;
+  runs?: { request_turn?:number;request_message_id?:string;desk_refs?:import("./desk").Ref[];run_id: string; status: string; created_at: string; human_action?: string; request_message?: string; answer_mode?: string; execution?: ExecutionOptions; elapsed_ms?: number; model_calls_requested?: number; revision_target?: RevisionTarget;
     context_usage?: { notice: string; nodes: { actor: string; call_id: string; model?: string; input_tokens: number | null; input_characters?: number; max_input_characters?:number; near_character_limit?:boolean; capacity_tokens: number | null; capacity_source?: string; basis: string; near_capacity: boolean }[] };
     cost_estimate?: { known_cny: number; priced_requests: number; unknown_or_pending_requests: number; price_as_of: string; notice: string };
     usage?: { recorded_requests: number; reported_requests: number; unknown_or_pending_requests: number;
       input_tokens: number; output_tokens: number; total_tokens: number; cache_hit_tokens?: number; cache_miss_tokens?: number;
       unknown_cache_requests?: number; elapsed_ms?: number; partial_audit: boolean } | null }[];
 };
+export type PersonalBudget = {
+  status: 'unmetered' | 'available' | 'unbound' | 'insufficient' | 'unavailable';
+  message: string;
+};
+
 export type ResearchConfiguration = {
+  supports_research_as_of?: boolean;
+  research_today?: string;
+  personal_budget?: Partial<Record<'conversation' | 'research', PersonalBudget>>;
+  review_copy?: boolean;
   branch_topics?: { branch_id: string; objective: string }[];
   fresh_research_enabled: boolean;
   personal_keys_enabled?: boolean;
@@ -202,8 +254,19 @@ async function request<T>(url: string, body?: unknown): Promise<T> {
 }
 export const sessionsApi = {
   config: () => request<ResearchConfiguration>("/api/v1/research-session-config"),
-  list: () => request<Session[]>(base),
-  create: (body: { mode?: "review" | "research"; title?: string; question?: string; defer_start?: boolean; studio_assistant_id?:string; execution?: ExecutionOptions; project_materials?:{project_id:string;document_ids:string[];sec_version?:string} } = {}) =>
+  list: async (onPage?:(items:Session[])=>void) => {
+    const byId=new Map<string,Session>();
+    for(let offset=0;;offset+=50){
+      const page=await request<Session[]>(base+'?offset='+offset+'&limit=50');
+      const previous=byId.size;
+      for(const row of page)byId.set(row.thread_id,row);
+      const items=[...byId.values()];
+      onPage?.(items);
+      if(page.length<50)return items;
+      if(byId.size===previous)throw Error('研究接口重复返回同一页，较早记录尚未读取。请刷新重试。');
+    }
+  },
+  create: (body: { desk_refs?:import("./desk").Ref[]; research_as_of?:string; reasoning_effort?:string; personal_project_id?:string; exclude_research_history?:boolean; sponsorship?: Sponsorship; mode?: "review" | "research"; title?: string; question?: string; defer_start?: boolean; studio_assistant_id?:string; execution?: ExecutionOptions; project_materials?:{project_id:string;document_ids:string[];sec_version?:string} } = {}) =>
     request<{ thread_id: string; run_id: string | null }>(base, body),
   start: (id: string) => request<{ run_id: string }>(`${base}/${id}/start`, {}),
   guidance: (id: string, message: string) => request(`${base}/${id}/guidance`, { message }),
@@ -220,8 +283,8 @@ export const sessionsApi = {
   versions: (id: string, before?: string) => request<{ versions: ReportVersion[]; next_cursor: string | null }>(`${base}/${id}/report-versions${before ? `?before=${encodeURIComponent(before)}` : ""}`),
   version: (id: string, checkpoint: string) => request<ReportSnapshot>(`${base}/${id}/report-versions/${encodeURIComponent(checkpoint)}`),
   diff: (id: string, before: string) => request<ReportDiff>(`${base}/${id}/report-diff?before=${encodeURIComponent(before)}`),
-  action: (id: string, action: string, message: string, answerMode: "quick" | "deep" = "deep", target?: RevisionTarget, execution?: ExecutionOptions) =>
-    request<{ run_id: string }>(`${base}/${id}/actions`, { action, message, answer_mode: answerMode, ...(target ? { target } : {}), ...(execution ? { execution } : {}) }),
+  action: (id: string, action: string, message: string, answerMode: "quick" | "deep" = "deep", target?: RevisionTarget, execution?: ExecutionOptions, desk_refs?:import("./desk").Ref[]) =>
+    request<{ run_id: string }>(`${base}/${id}/actions`, { action, message, answer_mode: answerMode,...(desk_refs?{desk_refs}:{}), ...(target ? { target } : {}), ...(execution ? { execution } : {}) }),
   cancel: (id: string, run: string) =>
     request(`${base}/${id}/runs/${run}/cancel`, {}),
   abandonQuestion: (id: string) =>

@@ -1,0 +1,6 @@
+.direction-notes{display:grid;justify-items:end;gap:8px;margin:12px 0}
+.direction-notes>div{max-width:min(86%,42rem);border-inline-start:3px solid #7581de;background:color-mix(in srgb,#7180dd 9%,transparent);padding:10px 15px;border-radius:5px 14px 14px 5px}
+.direction-notes p{margin:4px 0;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.direction-notes small{font-size:12px;opacity:.8}
+.direction-notes button{margin-inline-start:10px;color:inherit;font-size:13px;text-decoration:underline;background:none;border:none;cursor:pointer}
+.fs-assistant-controls .send-direction{white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;gap:4px}

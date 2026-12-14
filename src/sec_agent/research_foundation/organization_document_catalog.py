@@ -34,7 +34,19 @@ def load(root, manifest):
         saved=json.loads(path.read_text(encoding='utf8'));value=saved['value']
         if saved['digest']!=digest(value) or value['identity']!=identity(manifest):
             raise OrganizationSourceStorageUnavailable('document_catalog_publication_mismatch')
-        return value['documents']
+        from .organization_sec_catalog import enrich, registration_for
+        records = registration_for(manifest)
+        if not records:
+            return value['documents']
+        enriched = {}
+        for item in manifest['inputs']:
+            resource = item['resource_id']
+            source = value['documents'][resource]
+            url = source['metadata'].get('original_filing_key')
+            enriched[resource] = {**source, **{
+                key: enrich(source[key], item, records, original_url=url)
+                for key in ('metadata', 'original_metadata')}}
+        return enriched
     except OrganizationSourceStorageUnavailable:
         raise
     except (OSError, ValueError, KeyError, TypeError):
@@ -46,25 +58,35 @@ def publish_from_receipts(reader, root):
 
     Missing proofs require explicit publication preparation, not a live scan.
     """
-    from .source_verification_cache import SourceVerificationCache, versions
+    from .source_verification_cache import CANDIDATE_PROOF_CONTRACT, SourceVerificationCache, versions
     from .organization_search_cache import OrganizationSearchCache
     from contextlib import closing
     before, manifest, _ = reader._grant()
     observer = OrganizationSearchCache(reader.workspace.library.documents.path)
     try:
         revisions = versions(observer)
-        proofs = SourceVerificationCache(root)
         descriptors = {}
         items = manifest['inputs']
-        with closing(proofs.iter_get(proofs.key(revisions, i, manifest) for i in items)) as rows:
-            for item, (_, saved) in zip(items, rows):
-                if saved is None or saved['version']['ref'] != item['ref']:
-                    raise ValueError('document_catalog_source_proof_missing_prepare_publication_offline')
-                descriptors[item['resource_id']] = {'ref':item['ref'],
-                    'metadata':saved['metadata'], 'original_metadata':saved['original_metadata']}
+        for proofs in (SourceVerificationCache(root, contract=CANDIDATE_PROOF_CONTRACT), SourceVerificationCache(root)):
+            missing = []
+            with closing(proofs.iter_get(proofs.key(revisions, i, manifest) for i in items)) as rows:
+                for item, (_, saved) in zip(items, rows, strict=True):
+                    if saved is None:
+                        missing.append(item)
+                        continue
+                    if saved['version']['ref'] != item['ref']:
+                        raise ValueError('document_catalog_source_proof_missing_prepare_publication_offline')
+                    descriptors[item['resource_id']] = {'ref':item['ref'],
+                        'metadata':saved['metadata'], 'original_metadata':saved['original_metadata']}
+            items = missing
+            if not items:
+                break
+        if items:
+            raise ValueError('document_catalog_source_proof_missing_prepare_publication_offline')
         if versions(observer) != revisions:
             raise ValueError('document_catalog_publication_changed')
         reader._after(before)
-        return publish(root, manifest, descriptors)
+        return publish(root, manifest, {item['resource_id']: descriptors[item['resource_id']]
+                                        for item in manifest['inputs']})
     finally:
         observer.db.close()

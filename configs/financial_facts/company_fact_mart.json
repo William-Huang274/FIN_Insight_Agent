@@ -124,6 +124,17 @@
       ]
     },
     {
+      "metric_id": "operating_lease_liability_noncurrent",
+      "unit_family": "currency",
+      "allowed_units": ["USD"],
+      "concepts": [
+        {
+          "taxonomy": "us-gaap",
+          "concept": "OperatingLeaseLiabilityNoncurrent"
+        }
+      ]
+    },
+    {
       "metric_id": "accounts_receivable",
       "unit_family": "currency",
       "allowed_units": [

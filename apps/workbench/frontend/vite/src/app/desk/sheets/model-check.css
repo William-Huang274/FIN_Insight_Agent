@@ -1,0 +1,7 @@
+.fsx-root .fsx-dialog.fsx-check{width:min(830px,94vw)}
+.fsx-check .check-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:10px}
+.fsx-check .check-fields label{display:grid;gap:5px;min-width:0;color:#536683;font-size:13px}
+.fsx-check .check-fields :is(select,input){width:100%;min-width:0}
+.fsx-check summary{cursor:pointer;color:#364eb2;font-size:14px;padding:6px 0}
+.fsx-check .fsx-actions{flex-wrap:wrap;justify-content:flex-end}
+.fsx-check .fsx-scroll{font-variant-numeric:tabular-nums}

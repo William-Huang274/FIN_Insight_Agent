@@ -233,7 +233,8 @@ class AssetWorkspace:
                 raw_text = row['body'].decode('utf-8-sig') if editable else ''
             except UnicodeDecodeError:
                 editable, raw_text = False, ''
-            return {'version': version, 'editable': editable and len(raw_text) <= 100000,
+            origin = row.get('project_origin', {})
+            return {'version': version, 'editable': editable and not origin.get('ongoing_research') and len(raw_text) <= 100000,
                     'text': raw_text[:100000] if editable else '\n\n'.join(p['text'] for p in pages)[:100000],
                     'truncated': len(raw_text if editable else '\n\n'.join(p['text'] for p in pages)) > 100000,
                     'needs_vision': any(p['needs_vision'] for p in pages)}

@@ -4,6 +4,18 @@ FinSight is a self-hosted workspace for financial research. Add two quarterly fi
 
 [中文](README.md) · [Quickstart](docs/public/quickstart.en.md) · [Architecture](docs/public/architecture.en.md) · [Example research skill](examples/skills/source-comparison/SKILL.md)
 
+## A three-minute research replay
+
+[Amazon cash flow · data, code and editable workbook](examples/amazon-cash/README.en.md)
+
+One revision reduced mean absolute error by **3.2%** but made the largest miss **$672.5 million** worse. Would you keep it if cash shortfalls mattered most?
+
+Run the seven-quarter comparison from the repository root with Python 3.10 or later. It works offline without API credentials. The walkthrough also covers the FinSight formula engine, Excel import and how to redirect a live investigation.
+
+```sh
+python examples/amazon-cash/replay.py
+```
+
 ![A bank report comparing interest margins, earning assets and income](docs/public/images/report-preview.png)
 
 *Screenshots show the current workbench. The bank, filings, figures and research configuration are illustrative.*

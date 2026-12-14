@@ -14,7 +14,7 @@ def _same_calculation(saved, recomputed):
     # These fields are attached by source/tool transport after calculation.
     # Preserve them in the receipt; they are not outputs of arithmetic replay.
     # Unknown extras still fail rather than silently dropping future semantics.
-    transport = {"fact_id", "cell_binding_used", "mcp_receipt_chain", "source_tool_lane_receipt_id"}
+    transport = {"table_summary", "fact_id", "cell_binding_used", "mcp_receipt_chain", "source_tool_lane_receipt_id"}
     if "fact_id" in saved and saved["fact_id"] != saved["calculation_id"]:
         return False
     return {k: v for k, v in saved.items() if k not in transport} == recomputed

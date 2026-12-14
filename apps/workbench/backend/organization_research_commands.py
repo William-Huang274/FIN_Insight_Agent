@@ -34,6 +34,39 @@ class Continue(BaseModel):
     state_digest: str = Field(pattern=r'^sha256:[a-f0-9]{64}$')
 
 
+def organization_funding(settings, environment, scope, execution_id):
+    """Expose only this authorized execution's admission status. No pooling by organization name."""
+    from sec_agent.agent_runtime.research_budget import budget_from_host
+    tid = str(execution_id)
+    if settings.get('model_budget_bindings') is None:
+        return dict(status='unmetered', message='此部署没有按执行设置模型账本，模型及授权仍在运行时核验。')
+    missing = dict(status='unbound', message='本次执行尚无匹配的组织额度。请先准备研究，将执行编号和本题预算上限交给工作台维护者绑定。绑定后再启动，旧题余额不会自动转入。')
+    owner = 'organization:' + scope['organization_id']
+    binding = settings['model_budget_bindings'].get(tid)
+    if not binding or binding.get('owner_id') != owner:
+        return missing
+    grants = [settings.get(key, {}).get(tid) for key in ('organization_profile_bindings','organization_flash_bindings')]
+    if any(g is not None and g != scope for g in grants):
+        return missing
+    # Older installations can have a host-owned model and exact execution ledger
+    # without a scoped profile. Do not disclose a different draft's funding by ID.
+    if not any(grants):
+        return dict(status='unavailable', message='此执行使用旧版授权，请在原执行中核实。')
+    try:
+        budget = budget_from_host(settings, thread_id=tid, metadata={'owner_id':owner}, environment=environment)
+        snapshot = budget.store.snapshot(owner, budget.budget)
+        role = budget.roles['lead']
+        required = int(role['reservation_micros'])
+        floor = 0 if role.get('delivery') else snapshot['delivery_floor_micros']
+        if required <= 0:
+            raise ValueError('invalid_reservation')
+        if snapshot['available_micros'] < required + floor:
+            return dict(status='insufficient', message='本次执行可用额度不足以预留首次调用。请先核对已有用量和预留。')
+        return dict(status='available', message='已匹配本项目、草稿和执行的账本，余额可预留首次调用。权限和实际用量在运行时复核。')
+    except Exception:
+        return dict(status='unavailable', message='暂时无法核实本次组织执行的模型额度。')
+
+
 def install_organization_command_routes(router, service, browser_write):
     prefix = '/organization-projects/{project_id}/research/{execution_id}'
 
@@ -65,6 +98,17 @@ def install_organization_command_routes(router, service, browser_write):
     @router.get('/organization-projects/{project_id}/research-drafts/{draft_id}/model-profiles')
     async def profiles(project_id: UUID, draft_id: UUID):
         return response(await model_profiles(project_id, draft_id, host_settings(os.environ)))
+
+    @router.get('/organization-projects/{project_id}/research-drafts/{draft_id}/funding')
+    async def funding(project_id: UUID, draft_id: UUID, execution_id: UUID):
+        from .organization_research_inputs import validate_grant
+        grant = await space_business_request(service_owner(), 'POST',
+            f'projects/{project_id}/research-drafts/{draft_id}/material-access')
+        org, _ = validate_grant(grant, project_id, draft_id)
+        scope = dict(organization_id=org, project_id=str(project_id), draft_id=str(draft_id),
+                     manifest_digest=grant['manifest_digest'])
+        return response(await run_in_threadpool(organization_funding, host_settings(os.environ),
+                                                os.environ, scope, execution_id))
 
     @router.get('/organization-projects/{project_id}/research-drafts/{draft_id}/executions')
     async def bindings(project_id: UUID, draft_id: UUID):
@@ -111,6 +155,17 @@ def install_organization_command_routes(router, service, browser_write):
     async def start(project_id: UUID, execution_id: UUID, request: Request):
         browser_write(request)
         grant = await java(project_id, execution_id, 'GET', 'control')
+        settings = host_settings(os.environ)
+        if grant.get('start') == 'absent' and settings.get('model_budget_bindings') is not None:
+            from .organization_research_reads import read_authority
+            access = await read_authority(project_id, execution_id)
+            scope = {k: access[k] for k in ('organization_id','project_id','draft_id','manifest_digest')}
+            check = await run_in_threadpool(organization_funding, settings, os.environ, scope, execution_id)
+            legacy = (str(execution_id) in settings['model_budget_bindings']
+                      and all(str(execution_id) not in settings.get(k, {}) for k in
+                              ('organization_profile_bindings','organization_flash_bindings')))
+            if not legacy and check['status'] != 'available':
+                raise HTTPException(409, check['message'])
         cutoff = json.loads(grant['manifest_text'])['research_as_of']
         # Fixed date semantics, independent of browser timezone and today's date.
         return response(await java(project_id, execution_id, 'POST', 'start',

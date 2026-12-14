@@ -2,18 +2,22 @@
 from datetime import datetime, timezone
 from collections import Counter
 import json
+import httpx
+import re
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
+from pydantic import Field
 
 from langchain_core.tools import tool, ToolException
 from langgraph.prebuilt import ToolRuntime
 
 from sec_agent.research_foundation.contracts import canonical_sha256
-from sec_agent.research_foundation.dated_web_discovery import SearchReadOrigin, is_url_query
+from sec_agent.research_foundation.dated_web_discovery import SearchReadOrigin, is_url_query, public_source_recovery_query
 from sec_agent.research_foundation.external_sources import (
     ConversationSourceScope, ExaHostedMCPProvider, ExaHostedMCPPageFetcher,
     ExternalSourceDiscovery, ExternalSourceCapture, ExternalSourceError, PublicURLGuard,
-    DDGSDiagnosticProvider, StaticHTTPPageFetcher, ExaTaskQuota,
+    DDGSDiagnosticProvider, StaticHTTPPageFetcher, ExaTaskQuota, WEB_DISPATCH_RECONCILIATION_CODES,
+    public_address_failure,
 )
 from sec_agent.research_foundation.source_capture_cache import ScopedSourceCaptureCache
 from sec_agent.research_foundation.source_document_navigation import SourceDocumentRequest
@@ -42,13 +46,16 @@ def compact_search_navigation(visible):
             expected = {'tool':'read_public_source', 'arguments':{'operation':'search', 'query':nav['url']}}
             if nav.get('readback') == expected:
                 nav.pop('readback')
+        if public_address_failure(row.get('reason', '')):
+            row.pop('publisher_search', None)
         identity = json.dumps(row, sort_keys=True, ensure_ascii=False)
         unique[identity] = row
     if unique:
         result['unresolved_originals'] = list(unique.values())
-        result['navigation_readback'] = {'tool':'read_public_source',
-            'arguments_template':{'operation':'search', 'query':'<selected exact url>'},
-            'meaning':'Select a URL from unresolved_originals or its observed_navigation. These are unread locators, not dated evidence.'}
+        if any(not public_address_failure(row.get('reason', '')) or row.get('observed_navigation') for row in unique.values()):
+            result['navigation_readback'] = {'tool':'read_public_source',
+                'arguments_template':{'operation':'search', 'query':'<selected exact url>'},
+                'meaning':'Choose an observed alternate. If an original failed address validation, use a different observed link. Locators are not dated evidence.'}
     return result
 
 
@@ -70,6 +77,15 @@ def _source_schema_feedback(arguments):
     return None
 
 
+def _exact_repository_request(query, backend):
+    """GitHub keyword backends must not discard an explicit repository and record key."""
+    if backend not in {'github', 'github_issues'} or not query.strip().lower().startswith('tech:'):
+        return False
+    from .technical_endpoints import resolve
+    spec = resolve(query.strip()[5:].strip())
+    return bool(spec and spec.kind in {'issue', 'release', 'compare'})
+
+
 def public_web_request_feedback(arguments):
     """Describe a correctable operation/parameter mismatch without executing it."""
     operation, document = arguments.get('operation'), arguments.get('document_id')
@@ -77,12 +93,20 @@ def public_web_request_feedback(arguments):
     if operation == 'read' and arguments.get('query'):
         fields.append('query')
     if operation != 'search' or document:
-        fields += [key for key in ('search_language', 'start_published_date', 'end_published_date')
+        fields += [key for key in ('issuer', 'search_language', 'start_published_date', 'end_published_date')
                    if arguments.get(key) is not None]
+        if arguments.get('include_domains'):
+            fields.append('include_domains')
         if arguments.get('search_backend', 'auto') != 'auto':
             fields.append('search_backend')
     if not fields:
         return _source_schema_feedback(arguments)
+    if (operation == 'read' and not document and fields == ['query']
+            and re.fullmatch(r'https?://[^\s]+', arguments['query'], flags=re.I)):
+        return {'feedback_kind':'public_source_request_validation',
+                'code':'url_requires_search', 'request_dispatched':False, 'request_modified':False,
+                'read_options':[{'tool':'read_public_source','operation':'search','query':arguments['query']}],
+                'next_step':'Search this URL first. Read only the returned document_id.'}
     return {'feedback_kind': 'public_source_request_validation',
         'code': 'parameters_not_applicable_to_operation', 'request_dispatched': False,
         'request_modified': False, 'submitted_arguments': dict(arguments),
@@ -98,8 +122,7 @@ def public_web_request_feedback(arguments):
 
 def search_execution_faults(result):
     """Metering/dispatch faults must not masquerade as a researched absence."""
-    fatal = {'deepseek_web_response_unconfirmed', 'deepseek_web_prior_call_unresolved',
-             'deepseek_web_dispatch_blocked'}
+    fatal = WEB_DISPATCH_RECONCILIATION_CODES
     found = set()
     for attempt in (result.get('execution_receipt') or {}).get('attempts', []):
         code = attempt.get('failure_code')
@@ -110,6 +133,32 @@ def search_execution_faults(result):
             if code in fatal:
                 found.add(code)
     return sorted(found)
+
+
+def _navigation_once(rows):
+    """Preserve unique navigation records and their parent links in the model view."""
+    seen, output = {}, []
+    for row in rows:
+        links = row.get("observed_navigation")
+        if not links:
+            output.append(row)
+            continue
+        local, shared = [], {}
+        for link in links:
+            marker = json.dumps(link, ensure_ascii=False, sort_keys=True)
+            if marker in seen and seen[marker][0] != row["url"]:
+                parent, index = seen[marker]
+                shared.setdefault(parent, []).append(index)
+            else:
+                seen[marker] = (row["url"], len(local))
+                local.append(link)
+        current = dict(row, observed_navigation=local)
+        if shared:
+            current["also_observed_navigation"] = [
+                {"from_url": parent, "zero_based_indices": indices}
+                for parent, indices in shared.items()]
+        output.append(current)
+    return output
 
 
 def web_read_feedback(result):
@@ -193,7 +242,151 @@ def web_read_feedback(result):
     return details + feedback + route_feedback
 
 
-def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reader=None, research_as_of=None, paid_search=None, sec_user_agent=None, imported_navigation=None):
+def public_source_recovery(result, arguments):
+    """One typed next step, derived from the observed source failure."""
+    receipt = result.get('execution_receipt') or {}
+    if result.get('items') or receipt.get('status') in {'coverage_boundary','scope_ineligible'}:
+        return None
+    attempts = receipt.get('attempts', ())
+    codes = {a['failure_code'] for a in attempts if a.get('failure_code')}
+    codes.update(key.split(':', 1)[-1] for a in attempts for key in a.get('verification_failures', {}))
+    outcomes = {key for a in attempts for key,count in a.get('date_filter_counts', {}).items() if count}
+    codes.update(outcomes)
+    if search_execution_faults(result):
+        return {'status':'host_dispatch_reconciliation',
+                'guidance':'调用或计费尚未确认。保留已有证据，等待宿主核对。'}
+    if codes & {'capture_url_invalid_or_forbidden','capture_host_invalid'}:
+        return {'status':'locator_rejected',
+                'guidance':'该地址不在允许的公开网址范围。请沿已经观察到的准确官方入口核查，同一地址无需重发。'}
+    if any(public_address_failure(c) for c in codes):
+        return {'status':'host_network_repair',
+                'guidance':'已选网址未通过公网地址或 DNS 校验。保留网址和已有证据，跳过当前地址的重发。'
+                           '当前出口需由宿主核对；若已有另一条官方入口，可只补查未核实的事项。'}
+    query = arguments.get('query', '')
+    if 'capture_browser_verification_required' in codes:
+        return {'status':'publisher_browser_verification_required',
+                'guidance':'保留已定位的原刊地址、缺项和其他已读证据。原站返回浏览器验证页。'
+                           '如有允许的出版方入口可补读该项；同一地址无需重发，摘要只能用于定位。'}
+    if is_url_query(query) and codes & {'origin_401', 'origin_402', 'capture_http_status_401',
+                                       'capture_http_status_402'}:
+        return {'status':'publisher_access_restricted',
+                'guidance':'已定位所选原刊网址，原站拒绝当前请求。保留原刊线索及已经读到的其他证据。'
+                           '同一网址无需重发。若有发布方公开版或合法授权，可补读这一项；搜索摘要不能充当原文。'}
+    if (arguments.get('operation') == 'search' and not arguments.get('document_id')
+            and not is_url_query(query) and arguments.get('search_backend', 'auto') != 'auto'
+            and any(c.startswith('searxng_') for c in codes)):
+        next_arguments = {k:arguments[k] for k in ('operation','query','start_published_date',
+                          'end_published_date','search_language') if arguments.get(k) is not None}
+        return {'status':'alternate_search_route', 'next_call':{'tool':'read_public_source','arguments':next_arguments},
+                'guidance':'显式搜索通道失败。按给出的原查询和发布日期范围走一次自动通道，保留此前取得的证据。'}
+    if (any('rate_limited' in c or c in {'origin_429','capture_http_status_429','sec_http_429'} for c in codes)
+            or any(429 in a.get('engine_http', {}).values() for a in attempts)):
+        return {'status':'rate_limited',
+                'guidance':'此次通道已限流。保留已有证据，按已配置的备用通道回执继续，或等待服务恢复。跳过对同一通道的立即重发。'}
+    if codes & {'origin_403','origin_access_challenge','origin_404','capture_access_challenge',
+                'capture_http_status_403','capture_http_status_404','origin_render_failed'} or any(
+                    'browser:' in c or c.startswith('capture_http_status_403;') for c in codes):
+        recovery = {'status':'alternate_public_original',
+                    'guidance':'当前原站拒绝、需要验证或未取得正文。沿已观察的官方原件、版本归档或监管入口核对同一事项。'}
+        regulatory = (result.get('issuer_navigation') or {}).get('regulatory_readback')
+        if regulatory:
+            recovery['next_call'] = regulatory
+        elif is_url_query(query) and (alternative := public_source_recovery_query(query)).startswith('"10.'):
+            recovery['next_call'] = {'tool':'read_public_source','arguments':{'operation':'search','query':alternative}}
+        if 'next_call' in recovery:
+            call = recovery['next_call']
+            recovery['next_call'] = {**call, 'arguments':{**call['arguments'], **{key:arguments[key] for key in
+                ('start_published_date','end_published_date') if arguments.get(key) is not None}}}
+        return recovery
+    if 'publisher_date_conflict' in outcomes:
+        return {'status':'verify_same_version_date',
+                'guidance':'同一份文件的同类日期字段互相冲突。保留准确网址，沿发布方目录或版本档案核对；其它已核实来源继续可用。'}
+    if outcomes & {'date_unverified','date_lookup_unavailable','after_cutoff','publisher_directory_not_dated_document',
+                   'original_publication_range_unverified'}:
+        return {'status':'verify_same_version_date',
+                'guidance':'候选尚无合格发布日期。按截止日改查该版本的正式公告或档案，保留其它已核实证据。'}
+    if any(any(word in c for word in ('timeout','connection','tls','request_failed','engines_unavailable'))
+           or c.endswith('_search_failed') for c in codes):
+        return {'status':'transport_unavailable',
+                'guidance':'本次通道未完成。工具已处理可判定的自动恢复，请沿回执里其他可用入口仅补这一项；保留已读原文。'}
+    return None
+
+
+def disclosure_contact(environment, settings):
+    """Resolve the server's SEC access identity without giving credentials to a model."""
+    identity = environment.get("SEC_USER_AGENT")
+    if not identity and environment.get("FINSIGHT_SEC_CONTACT_EMAIL"):
+        from financial_facts.sec_snapshot import sec_user_agent_from_environment
+        identity = sec_user_agent_from_environment(environment)
+    if not identity and settings.get("sec_web_identity_file"):
+        identity = Path(settings["sec_web_identity_file"]).read_text(encoding="utf8").strip()
+    return identity or None
+
+
+def public_reader(*, thread_id, cache_root, research_as_of, sec_user_agent=None, paid_search=None):
+    """Use the same origin, date, discovery and capture rules on both personal surfaces."""
+    from uuid import UUID
+    thread_id = str(UUID(thread_id))
+    quota = ExaTaskQuota(Path(cache_root).resolve() / thread_id)
+    guard = PublicURLGuard()
+    static_origin = StaticHTTPPageFetcher(guard=guard)
+    from sec_agent.research_foundation.public_origin import PublicOriginFetcher
+    from sec_agent.research_foundation.external_sources import PlaywrightPageFetcher
+    origin = PublicOriginFetcher(static_origin, PlaywrightPageFetcher(guard=guard))
+    from sec_agent.research_foundation.hosted_public_html import HostedPublicHTML
+    origin = HostedPublicHTML(origin, guard=guard)
+    from sec_agent.research_foundation.government_sources import GovernmentSourceFetcher
+    origin = GovernmentSourceFetcher(origin, paid_search)
+    if research_as_of:
+        from sec_agent.research_foundation.company_disclosures import CompanySources
+        companies = CompanySources(sec_user_agent, origin)
+        origin = SearchReadOrigin(companies)
+    from sec_agent.research_foundation.public_posts import PublicPostFetcher
+    from .market_prices import task_cutoff
+    origin = SearchReadOrigin(PublicPostFetcher(origin, cutoff=task_cutoff(research_as_of)))
+    from sec_agent.research_foundation.scholarly_sources import ArxivSources
+    scholarly = ArxivSources(origin)
+    origin = scholarly
+    capture = ExternalSourceCapture(guard=guard, static_fetcher=origin,
+        hosted_fetcher=ExaHostedMCPPageFetcher(guard=guard,max_characters=200000,quota=quota))
+    cached = ScopedSourceCaptureCache(root=cache_root,thread_id=thread_id,capture=capture,guard=guard)
+    from sec_agent.research_foundation.regional_search import SearxNGProvider, SelectedSearchDiscovery
+    regional_provider = SearxNGProvider()
+    regional = ExternalSourceDiscovery(primary=regional_provider)
+    fallback = DDGSDiagnosticProvider()
+    discovery = ExternalSourceDiscovery(primary=ExaHostedMCPProvider(quota=quota), diagnostic_fallback=None if research_as_of else fallback)
+    if research_as_of:
+        from sec_agent.research_foundation.dated_web_discovery import DatedWebDiscovery
+        discovery = DatedWebDiscovery(discovery, ExaHostedMCPPageFetcher(guard=guard,max_characters=8000,quota=quota),
+            fallback_discovery=ExternalSourceDiscovery(primary=fallback), origin_fetcher=origin,
+            search_backup=ExternalSourceDiscovery(primary=paid_search) if paid_search else None, companies=companies,
+            scholarly=scholarly, regional_discovery=regional if regional_provider.endpoint else None,
+            news_copy_fetcher=static_origin, exa_quota=quota)
+    else:
+        discovery = SelectedSearchDiscovery(discovery, regional)
+    reader = WebSourceReader(discovery=discovery,capture=cached)
+    return reader, quota, regional_provider
+
+
+def sponsored_public_tools(*, thread_id, run_id, method_digest, cache_root, as_of, contact,
+                           include_public_data=False):
+    """Only grant public discovery and reading. An undated chat follows the day of the turn."""
+    from .source_toolkit import source_catalog
+    ceiling = datetime.now(timezone.utc).date()
+    if as_of:
+        ceiling = min(ceiling, datetime.fromisoformat(as_of.replace("Z", "+00:00")).date())
+    if include_public_data:
+        from .source_toolkit import source_tools
+        return source_tools(thread_id=thread_id, run_id=run_id, method_digest=method_digest,
+                            cache_root=cache_root, research_as_of=ceiling.isoformat(),
+                            sec_user_agent=contact, public_only=True)
+    web = public_web_tool(thread_id=thread_id, run_id=run_id, method_digest=method_digest,
+                          cache_root=Path(cache_root) / "public-source-cache",
+                          research_as_of=ceiling.isoformat(), sec_user_agent=contact)
+    return [source_catalog([web]), web]
+
+
+def public_source_scope(thread_id, run_id, method_digest, research_as_of):
     from uuid import UUID
     thread_id, run_id = str(UUID(thread_id)), str(UUID(run_id))
     cutoff = datetime.fromisoformat(research_as_of.replace('Z', '+00:00')) if research_as_of else datetime.now(timezone.utc)
@@ -206,46 +399,25 @@ def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reade
         source_policy="public_web_locator_only")
     # Pydantic canonical datetime serialization uses Z; hash the same representation.
     body["research_as_of"] = body["research_as_of"].replace("+00:00", "Z")
-    scope = ConversationSourceScope(**body, run_scope_digest=canonical_sha256(body))
-    quota = None
+    return ConversationSourceScope(**body, run_scope_digest=canonical_sha256(body))
+
+
+def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reader=None, research_as_of=None,
+                    paid_search=None, sec_user_agent=None, imported_navigation=None, daily_market=None,
+                    financial_source_lookup=None, technical_discovery=None, material_catalog=None,
+                    technical_library=None):
+    scope = public_source_scope(thread_id, run_id, method_digest, research_as_of)
+    thread_id, run_id = str(scope.case_id), str(scope.execution_attempt_id)
+    cutoff = scope.research_as_of
+    from .technical_sources import TechnicalLibrary, PREFIX
+    technical = technical_library or TechnicalLibrary(scope)
+    if technical.scope.run_scope_digest != scope.run_scope_digest:
+        raise ValueError("technical_scope_mismatch")
+    quota = regional_provider = None
     if reader is None:
-        quota = ExaTaskQuota(Path(cache_root).resolve() / thread_id)
-        guard = PublicURLGuard()
-        origin = StaticHTTPPageFetcher(guard=guard)
-        from sec_agent.research_foundation.public_origin import PublicOriginFetcher
-        from sec_agent.research_foundation.external_sources import PlaywrightPageFetcher
-        origin = PublicOriginFetcher(origin, PlaywrightPageFetcher(guard=guard))
-        from sec_agent.research_foundation.hosted_public_html import HostedPublicHTML
-        origin = HostedPublicHTML(origin, guard=guard)
-        from sec_agent.research_foundation.government_sources import GovernmentSourceFetcher
-        origin = GovernmentSourceFetcher(origin, paid_search)
-        if research_as_of:
-            from sec_agent.research_foundation.company_disclosures import CompanySources
-            companies = CompanySources(sec_user_agent, origin)
-            origin = SearchReadOrigin(companies)
-        from sec_agent.research_foundation.public_posts import PublicPostFetcher
-        from .market_prices import task_cutoff
-        origin = SearchReadOrigin(PublicPostFetcher(origin, cutoff=task_cutoff(research_as_of)))
-        from sec_agent.research_foundation.scholarly_sources import ArxivSources
-        scholarly = ArxivSources(origin)
-        origin = scholarly
-        capture = ExternalSourceCapture(guard=guard, static_fetcher=origin,
-            hosted_fetcher=ExaHostedMCPPageFetcher(guard=guard,max_characters=200000,quota=quota))
-        cached = ScopedSourceCaptureCache(root=cache_root,thread_id=thread_id,capture=capture,guard=guard)
-        from sec_agent.research_foundation.regional_search import SearxNGProvider, SelectedSearchDiscovery
-        regional_provider = SearxNGProvider()
-        regional = ExternalSourceDiscovery(primary=regional_provider)
-        fallback = DDGSDiagnosticProvider()
-        discovery = ExternalSourceDiscovery(primary=ExaHostedMCPProvider(quota=quota), diagnostic_fallback=None if research_as_of else fallback)
-        if research_as_of:
-            from sec_agent.research_foundation.dated_web_discovery import DatedWebDiscovery
-            discovery = DatedWebDiscovery(discovery, ExaHostedMCPPageFetcher(guard=guard,max_characters=8000,quota=quota),
-                fallback_discovery=ExternalSourceDiscovery(primary=fallback), origin_fetcher=origin,
-                search_backup=ExternalSourceDiscovery(primary=paid_search) if paid_search else None, companies=companies,
-                scholarly=scholarly, regional_discovery=regional if regional_provider.endpoint else None)
-        else:
-            discovery = SelectedSearchDiscovery(discovery, regional)
-        reader = WebSourceReader(discovery=discovery,capture=cached)
+        reader, quota, regional_provider = public_reader(
+            thread_id=thread_id, cache_root=cache_root, research_as_of=research_as_of,
+            sec_user_agent=sec_user_agent, paid_search=paid_search)
 
     restored = set()
     # Exact receipts from a host-verified import, never model-supplied task IDs.
@@ -254,10 +426,51 @@ def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reade
     @tool(response_format="content_and_artifact")
     async def read_public_source(operation: Literal["search","read"], query: str = "",
             document_id: str | None = None, offset: int = 0, max_characters: int = 6000,
+            pdf_page: int | None = None,
             start_published_date: str | None = None, end_published_date: str | None = None,
             search_backend: Literal['auto','bing','bing_china','baidu','github','bilibili'] = 'auto',
-            search_language: str | None = None, runtime: ToolRuntime = None):
+            search_language: str | None = None, runtime: ToolRuntime = None,
+            evidence_need: Annotated[str | None, Field(max_length=160)] = None,
+            issuer: Annotated[str | None, Field(min_length=2, max_length=160)] = None,
+            include_domains: Annotated[list[str] | None, Field(max_length=12)] = None,
+            market: str | None = None, variant: str | None = None):
         """Search public web sources, then read an exact returned WEB document ID.
+        Track each requested source separately. For spoken remarks search the issuer,
+        fiscal quarter and "earnings call transcript" together. Read the transcript
+        even if the earnings release has the figures. For decisions and statutes
+        verify the operative text. Preserve qualifiers such as over, up to and planned.
+        For independent news coverage use a separate search with include_domains set to
+        eligible publishers, no issuer, concise event terms and publication dates.
+        Check publication_date and version_date separately. Do not treat a later update
+        as proof of what the original version said. Read the returned article.
+        For technical originals use tech: plus a short model or identifier. Use default
+        backend, no domain filters. For MLPerf logs search "tech: MLPerf inference vX.Y
+        CHIP SCENARIO performance summary" then search again with the exact matching
+        choices[].query. All words filter file paths, remove words if no match.
+        To inspect a GitHub submission use tech: github OWNER/REPO tree REF PATH_WORDS,
+        then tech: github OWNER/REPO blob SHA from the matching entry.
+        Optional market is a two-letter sales market, variant is a capacity or edition.
+        Keep them separate from model and search_language. Verify the variant row.
+        A listing proves only its displayed label and destination. Do not infer
+        extra facts about codes or expand reference numbers from memory.
+        For technical documents give the title,
+        release or reference (PyPI name version, npm name version, RFC number,
+        DOI, NCT number + results, FDA code, GitHub owner/repo issue number,
+        Azure SKU region, TED notice). Keep region/version. Returned passages
+        can be continued with document_id and next_offset. Null means stop, never use
+        character_end as a cursor. Search within this document_id from offset 0 for
+        a different term. A dated snapshot is not live.
+        For a catalog miss use ordinary web search without the prefix.
+        If a result has public_source_recovery, use its next_call once when present.
+        Optional evidence_need tracks coverage only. Omit it unless copying an exact clause from the
+        current user question. A paraphrase is ignored and never counted as question coverage.
+        A host_network_repair or rate_limited receipt means stop repeating that route and keep earlier evidence.
+        An exact ticker, trading day and close request can return an already read
+        daily-market observation with requested_data_route. Use its source receipt.
+        For published ETF duration or a Chinese interbank single-bond price, keep
+        the exact ticker or bond code and observation date in the query. The tool
+        verifies a fund's dated fact sheet or returns separately labelled SSE
+        close, fund collateral valuation and interbank trade availability.
         Global discovery accepts search_backend=bing (international), bing_china,
         baidu (opt-in), github (repository search), bilibili (video discovery),
         or auto (existing providers plus configured regional fallback).
@@ -269,6 +482,9 @@ def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reade
         site: can scope searches to zhihu.com, douyin.com, jimeng.jianying.com,
         eastmoney.com or 10jqka.com.cn. This is web discovery, not authenticated
         community search, video transcription or a financial database API.
+        When publisher access fails, search can return a separately verified
+        public news reprint. Read its document ID and cite its source_url with
+        the recorded wire attribution. publisher_url is only the original locator.
         Engine availability is deployment-dependent; faults are reported, not
         silently replaced with a different paid engine. Search previews are not
         customer evidence until the actual content has been read and assessed.
@@ -278,6 +494,10 @@ def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reade
         URLs in unresolved_originals: follow a chosen official documentation or
         pricing link through search(query=URL). These links are navigation only;
         they do not inherit a parent's date or prove historical availability.
+        For a single known SEC issuer, optionally supply issuer as the exact name,
+        ticker or CIK, e.g. "AMD" or "CIK:2488". Keep the metric and period in query.
+        include_domains limits global search to acceptable publisher hostnames,
+        including final page URLs. Omit to allow independently verified public reprints.
         A company name/ticker and earnings period can locate SEC filings, including
         6-K/20-F/40-F and amendments. An explicit SEC form selects that form from
         the issuer's inventory. Use YYYY-MM-DD start_published_date/end_published_date
@@ -315,15 +535,122 @@ def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reade
         offsets if more context is needed. Global search previews are not verified evidence. Read original text before
         citing; assess publisher/date and preserve limitations. Only submit
         public search terms, never credentials or private uploaded content.
+        For an original PDF, read one physical 1-based page with operation=read,
+        document_id and pdf_page. Large PDFs initially cover only the introductory
+        pages. Use their page navigation or the table of contents to read further.
+        An offset with pdf_page refers to the text within that page.
+        For Japanese EDINET reports, E plus five digits is an issuer code; an S-prefixed
+        code identifies one filing. If no PDF URL is known, pass the original question
+        to this tool with the issuer, report kind (annual or half-year), and exact
+        reporting end month. Keep the month even if EDINET's list shows a full fiscal year.
+        Leave the generic search engine and publication-date filters unset for this lookup.
+        Alternatively use query_official_research_data with edinet_public_annual_reports
+        or edinet_public_half_year_reports. With a known EDINET PDF URL, omit its query
+        string, search for the URL, and read by document_id.
+        For cross-listed issuers, where SEC material is acceptable, use SEC filing
+        exhibits as an alternative, comparing issuer, report period and filing type.
+        Foreign issuer interim statements may be 6-K exhibits even if no value is
+        returned by SEC company facts. Keep the SEC filing and home-market filing
+        as separate versions, and honor a request limited to the home regulator.
+        For Korean numeric statements use read_korean_financial_statements. For the original
+        ZIP or additional pages use search_korean_disclosures and its returned readback.
         Captures are cached within this thread; they are not automatically
         admitted to a shared knowledge base. A new round may need a new search.
         """
         feedback = public_web_request_feedback(dict(operation=operation, query=query,
             document_id=document_id, offset=offset, max_characters=max_characters,
+            issuer=issuer, include_domains=include_domains,
             search_backend=search_backend, search_language=search_language,
             start_published_date=start_published_date, end_published_date=end_published_date))
         if feedback:
             raise ToolException(json.dumps(feedback, ensure_ascii=False))
+        from .source_evidence_progress import (current_user_question, evidence_progress,
+            need_is_question_clause, public_document_need, source_need_status)
+        messages = runtime.state.get('messages', ()) if runtime is not None else ()
+        if evidence_need is None and document_id:
+            evidence_need = public_document_need(messages, document_id)
+        # Coverage is optional metadata. An unbound label cannot grant access,
+        # invalidate an otherwise valid lookup or mark a question as answered.
+        evidence_need = ' '.join((evidence_need or '').split())
+        # Direct tool clients supply their own label. In an Agent turn only the
+        # actual current question can bind a label, including after a reread.
+        unbound = bool(runtime is not None and evidence_need and
+                       not need_is_question_clause(evidence_need, current_user_question(messages)))
+        if unbound:
+            evidence_need = None
+        from .technical_requests import link_open_standard, technical_lookup, visible_receipt
+        scoped = bool(market or variant)
+        explicit = query.strip().lower().startswith("tech:")
+        if scoped and (not explicit or operation != 'search' or document_id or issuer
+                       or include_domains or search_backend != 'auto' or offset
+                       or start_published_date or end_published_date or pdf_page is not None):
+            raise ToolException("Use market and variant only for a new tech: search without web filters.")
+        technical_result = None
+        if document_id and document_id.startswith(PREFIX):
+            bound = getattr(technical, 'opened', {}).get(document_id)
+            at_statement = (operation=='read' and not query and pdf_page is None and bound
+                            and offset in bound[0].get('statement_offsets', ()))
+            technical_result = await technical.open_selected(
+                document_id, offset, min(max_characters, 4200 if at_statement else 1600), pdf_page, query)
+        elif (operation == 'search' and not document_id
+              and (search_backend == 'auto' or _exact_repository_request(query, search_backend))
+              and not issuer and not include_domains and (explicit or not search_language) and not offset
+              and not start_published_date and not end_published_date and pdf_page is None):
+            if explicit:
+                technical_result = await technical_lookup(
+                    technical, query, min(max_characters, 1200), market=market,
+                    variant=variant, language=search_language, discover=technical_discovery, catalog=material_catalog)
+            else:
+                technical_result = await technical.search(query, max_characters)
+        if technical_result is not None:
+            if evidence_need:
+                technical_result['evidence_need'] = evidence_need
+                technical_result['evidence_progress'] = evidence_progress(messages,
+                    [{'need':evidence_need, **source_need_status(technical_result)}])
+            link_open_standard(technical, technical_result)
+            return visible_receipt(technical_result), technical_result
+        from .filing_scope import single_filing
+        filing_only = single_filing(messages)
+        if (not filing_only and financial_source_lookup is not None and operation == 'search' and not document_id
+                and search_backend == 'auto' and not include_domains
+                and start_published_date is None and end_published_date is None):
+            historical_market = getattr(financial_source_lookup, 'historical_market', None)
+            financial = await historical_market(query, reader, scope) if historical_market is not None else None
+            if financial is None:
+                financial = await financial_source_lookup(query, issuer)
+            recover_edinet = getattr(financial_source_lookup, 'recover_edinet_scope', None)
+            if financial is None and recover_edinet is not None:
+                financial = await recover_edinet(query, evidence_need or current_user_question(messages))
+            if financial is not None:
+                result = {'web_search_performed':False,**financial,'operation':'search'}
+                if evidence_need:
+                    result['evidence_need'] = evidence_need
+                    result['evidence_progress'] = evidence_progress(messages,
+                        [{'need':evidence_need, **source_need_status(result)}])
+                return json.dumps(result, ensure_ascii=False), result
+        if (not filing_only and daily_market is not None and operation == 'search' and not document_id and search_backend == 'auto'
+                and issuer is None and not include_domains
+                and start_published_date is None and end_published_date is None):
+            from .daily_market import daily_close_query
+            if close := daily_close_query(query):
+                symbol, day = close
+                _, observation = await daily_market.coroutine(source_kind='provider_daily_close', symbol=symbol,
+                                                               start_date=day, end_date=day)
+                result = {**observation, 'operation': 'search', 'total_matches': len(observation['items']),
+                          'requested_data_route': 'read_daily_market_observations',
+                          'web_search_performed': False}
+                if evidence_need:
+                    result['evidence_need'] = evidence_need
+                    result['evidence_progress'] = evidence_progress(messages,
+                        [{'need':evidence_need, **source_need_status(result)}])
+                return json.dumps(result, ensure_ascii=False), result
+        if (research_as_of and operation == 'search' and not document_id and search_backend == 'auto'
+                and issuer is None and not include_domains
+                and start_published_date is None and end_published_date is None):
+            from sec_agent.research_foundation.sec_concept_observations import sec_concept_query, read_sec_concept
+            if concept := sec_concept_query(query):
+                result = await read_sec_concept(concept, cutoff.date(), sec_user_agent)
+                return json.dumps(result, ensure_ascii=False), result
         try:
             # Discovery candidates belong to this task, not a transient run.
             # Restore only host-saved tool artifacts; the model cannot register URLs.
@@ -365,6 +692,10 @@ def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reade
             previously_limited = quota and quota.limited
             date_filters = ({'end_published_date': scope.research_as_of.date()}
                             if operation == 'search' and not document_id else {})
+            if issuer is not None:
+                date_filters['issuer'] = issuer
+            if include_domains:
+                date_filters['include_domains'] = include_domains
             if search_backend != 'auto' or search_language:
                 date_filters.update(search_backend=search_backend, search_language=search_language)
             if start_published_date is not None:
@@ -373,16 +704,26 @@ def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reade
                 date_filters['end_published_date'] = end_published_date
             result = await reader(request=SourceDocumentRequest(source_space="web",operation=operation,
                 query=query,document_id=document_id,offset=offset,max_characters=max_characters,limit=5,
+                pdf_page=pdf_page,
                 **date_filters),
                 branch_id="conversation",run_scope=scope)
             artifact = result.model_dump(mode="json")
+            if unbound:
+                artifact["question_binding"] = "Unlinked. Use these results normally. Do not repeat the lookup to add a label."
             visible = dict(artifact)
+            if (operation == 'search' and not document_id and search_backend == 'auto'
+                    and not include_domains and start_published_date is None and end_published_date is None
+                    and (identify := getattr(financial_source_lookup, 'filing_identity', None))):
+                structured_filing = await identify(query, issuer)
+                if structured_filing:
+                    visible['structured_filing'] = artifact['structured_filing'] = structured_filing
             # Keep complete directory receipts in the artifact; disclose a single
             # navigable directory view, not the same entries in every attempt.
             receipt = dict(visible.get('execution_receipt') or {})
             visible_attempts = []
             for attempt in receipt.get('attempts',[]):
                 entry = dict(attempt)
+                entry.pop('candidate_timings', None)
                 if entry.get('issuer_navigation'):
                     entry['issuer_navigation'] = {k:v for k,v in entry['issuer_navigation'].items()
                                                  if k not in {'filing_documents','filing_indexes'}}
@@ -428,7 +769,7 @@ def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reade
             feedback = web_read_feedback(visible)
             unresolved = [row for attempt in attempts for row in attempt.get('unresolved_originals', [])]
             if unresolved:
-                visible['unresolved_originals'] = list({row['url']:row for row in unresolved}.values())
+                visible['unresolved_originals'] = _navigation_once({row['url']:row for row in unresolved}.values())
                 feedback.append({'kind':'unresolved_original_navigation',
                     'meaning':'这些网址尚未取得符合截止日的正文，不能引用。可用出版者检索入口寻找有日期的公告、归档或同版原件；路径文字和网址日期不是已核实事实。晚于截止日的候选不在此列表。'})
             if operation == 'search' and not document_id:
@@ -451,8 +792,20 @@ def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reade
                         f'Exa 已返回限流，本任务已切换至 {route}。后续搜索及恢复本任务时将跳过 Exa；继续使用 read_public_source 即可。'})
             if feedback:
                 visible['read_feedback'] = feedback
+            recovery = public_source_recovery(visible, dict(operation=operation, query=query, document_id=document_id,
+                search_backend=search_backend, search_language=search_language, start_published_date=start_published_date,
+                end_published_date=end_published_date))
+            if recovery:
+                if evidence_need and (call := recovery.get('next_call')) and call['tool'] == 'read_public_source':
+                    call['arguments']['evidence_need'] = evidence_need
+                visible['public_source_recovery'] = artifact['public_source_recovery'] = recovery
+            if evidence_need:
+                state = source_need_status(visible)
+                artifact['evidence_need'] = evidence_need
+                visible['evidence_progress'] = artifact['evidence_progress'] = evidence_progress(messages,
+                    [{'need':evidence_need,**state}])
             if operation == 'search':
-                visible['search_coverage'] = {'space': 'public_web', 'research_as_of': body['research_as_of'],
+                visible['search_coverage'] = {'space': 'public_web', 'research_as_of': cutoff.isoformat().replace('+00:00', 'Z'),
                     'query': query, 'document_id': document_id,
                     'query_kind': ('captured_document_search' if document_id else
                                    'direct_public_url' if direct else 'provider_ranked_search'),
@@ -478,7 +831,18 @@ def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reade
                         tool_call_id=runtime.tool_call_id, status='error',
                         content=json.dumps(visible, ensure_ascii=False), artifact=artifact), artifact)
                 raise ToolException(json.dumps(visible, ensure_ascii=False))
-            return json.dumps(visible,ensure_ascii=False), artifact
+            return json.dumps(visible,ensure_ascii=False,separators=(',', ':')), artifact
+        except httpx.TransportError as exc:
+            # Keep failure local to this public read. Never expose transport
+            # strings (URLs, headers), invent a source or reissue the request.
+            from .response_stream import classify
+            raise ToolException(json.dumps(dict(
+                feedback_kind="public_source_transport", code=classify(exc),
+                exception_type=type(exc).__name__, citable=False,
+                next_step="This public lookup failed in transport. No evidence was returned by this call. "
+                          "Use other admitted originals or report the gap and finish. "
+                          "Do not infer non-disclosure or repeat the same failed request."
+            ))) from None
         except (ValueError, ExternalSourceError) as exc:
             if str(exc) == 'web_document_not_discovered_in_this_scope_search_first':
                 # A model-selected locator is not an execution/authority failure.
@@ -508,3 +872,33 @@ def public_web_tool(*, thread_id, run_id, method_digest, cache_root: Path, reade
             raise ToolException("公开来源读取未完成，不代表信息未披露：" + str(exc)) from exc
     read_public_source.handle_tool_error = True
     return GrantedTool(read_public_source,"read","公开网页搜索与原文读取；仅本对话缓存")
+
+
+def technical_source_tool(**options):
+    """Dedicated technical research profile. Use in place of the broad web grant."""
+    from .technical_requests import TechnicalSelection, TECHNICAL_DESCRIPTION
+    from .technical_sources import PREFIX, unavailable
+
+    grant = public_web_tool(**options)
+    underlying = grant.tool.coroutine
+
+    async def select(identity="", market="", variant="", search_language="",
+                     document_id="", within="", offset=0):
+        if document_id:
+            if not document_id.startswith(PREFIX) or identity or market or variant:
+                response = unavailable("invalid_document_id_or_mixed_scope", [])
+                return json.dumps(response), response
+            return await underlying(operation="search" if within else "read", query=within,
+                                    document_id=document_id, offset=offset, max_characters=850)
+        if within or offset:
+            response = unavailable("select_document_before_read", [])
+            return json.dumps(response), response
+        identity = re.sub(r"^tech:\s*", "", identity.strip(), flags=re.I)
+        return await underlying(operation="search", query="tech: " + identity,
+                                market=market or None, variant=variant or None,
+                                search_language=search_language or None, max_characters=850)
+
+    grant.tool.description = TECHNICAL_DESCRIPTION
+    grant.tool.args_schema = TechnicalSelection
+    grant.tool.coroutine = select
+    return grant

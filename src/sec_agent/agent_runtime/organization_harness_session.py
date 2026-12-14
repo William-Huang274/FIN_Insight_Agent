@@ -28,7 +28,7 @@ from .harness_provider_transport import HarnessProviderTransport, model_provider
 from .harness_local_services import harness_local_services
 from .harness_profile import profile_overlay
 from .on_demand_research import OnDemandResearchState
-from .organization_work_session import (organization_source_tool, observed_source_tool, validate_work_input,
+from .organization_work_session import (organization_source_tool, organization_source_actions, observed_source_tool, validate_work_input,
     select_observed_sources, artifact_reader_from_sources)
 from .research_graph_contracts import canonical_sha256
 from .working_memory_tools import native_memory_scope, working_memory_tools
@@ -174,8 +174,16 @@ async def organization_harness_session(*, native, resources, authority, check, o
     grants = [g for g in conversation_tools(thread_id=tid)
               if g.tool.name in {'browse_context', 'read_context_turn', 'read_saved_result',
                                  'get_research_method', 'calculate_research_metric', 'create_report_chart'}]
+    from .ongoing_research_tools import organization_tools
+    grants.extend(organization_tools(organization.reader, organization.grant))
     public_web = options.get('allow_public_web', False)
-    grants.append(GrantedTool(organization_source_tool(navigation, check, public_web=public_web), 'read', '当前组织任务的固定来源'))
+    grants.extend(GrantedTool(action, 'read', '当前组织任务的固定来源') for action in
+                  organization_source_actions(navigation, check, public_web=public_web,
+                                              task_question=grant['question']))
+    if grant.get('report_action_request', {}).get('action') == 'recover':
+        # A persisted pre-split tool effect may still be awaiting reconciliation.
+        grants.append(GrantedTool(organization_source_tool(navigation, check, public_web=public_web,
+            task_question=grant['question']), 'read', '历史组织资料读取动作'))
     if public_web:
         from .source_toolkit import source_tools
         from .deepseek_web import DeepSeekWeb

@@ -9,7 +9,7 @@ import { ExecutionPicker, executionReady } from "./ExecutionPicker";
 import { defaultExecution, type ExecutionOptions } from "../api/reportSessions";
 import { ResearchOutline } from "./ResearchOutline";
 import { SourceReader } from "./SourceReader";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown from './ResearchMarkdown';
 import { useSearchParams } from "react-router";
 import { readMemory, writeMemory } from "./workspaceMemory";
 import remarkGfm from "remark-gfm";

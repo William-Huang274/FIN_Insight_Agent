@@ -1,0 +1,167 @@
+[
+  {
+    "capability": "project.cash_version_review",
+    "invariant": "同一问题版本与单位下，优先保留能改变方向的两份已读原版本。目标期与增速冲突时不推导。替代基期持平门槛与自筹门槛独立计算。",
+    "sources": [
+      "src/sec_agent/research_foundation/research_desk.py",
+      "src/sec_agent/research_foundation/conversation_judgments.py",
+      "src/sec_agent/agent_runtime/conversation_judgments.py"
+    ],
+    "checks": [
+      "tests/test_conversation_judgments.py::test_reversal_survives_saturated_history_and_has_distinct_thresholds",
+      "tests/test_conversation_judgments.py::test_no_pivot_from_unverified_growth_period_or_ambiguous_target",
+      "tests/test_conversation_judgments.py::test_cash_references_never_cross_units_scope_quarters_or_editions"
+    ]
+  },
+  {
+    "capability": "project.analyst_workspace",
+    "invariant": "工作副本与原件隔离，保存按项目与版本串行。普通检索沿用授权摘要，委托主研可按明确授权重新读取本项目固定版本。反方隔离，后台重启不重发不明请求。",
+    "sources": [
+      "src/sec_agent/research_foundation/analyst_workspace.py",
+      "src/sec_agent/research_foundation/workspace_catalog.py",
+      "apps/workbench/backend/api/v1/research_cycles.py",
+      "apps/workbench/backend/api/v1/analyst_workspace.py",
+      "src/sec_agent/research_foundation/research_desk.py",
+      "apps/workbench/backend/api/v1/projects.py"
+    ],
+    "checks": [
+      "tests/test_analyst_workspace.py::test_office_revision_isolation_and_dedup",
+      "tests/test_background_research.py::test_cycle_catalog",
+      "tests/test_background_research.py::test_cycle_worker",
+      "tests/test_analyst_workspace.py::test_analyst_review_lock_decimal_units_and_adoption",
+      "tests/test_analyst_workspace.py::test_analyst_existing_sources_and_publication_to_agent",
+      "tests/test_analyst_workspace.py::test_analyst_metadata_and_quota_rollback"
+    ]
+  },
+  {
+    "capability": "SEC.increment",
+    "invariant": "同版重送不新增，原件变化不可复用旧成功回执，查询截止日隔离版本。",
+    "sources": [
+      "src/sec_agent/research_foundation/financial_disclosures.py",
+      "src/sec_agent/research_foundation/project_sec_sources.py",
+      "src/sec_agent/research_foundation/financial_register.py"
+    ],
+    "checks": [
+      "tests/test_financial_register.py::test_filing_versions_cutoff_and_integrity",
+      "tests/test_financial_register.py::test_inline_replay_verifies_the_original_and_legacy_digest",
+      "tests/test_financial_register.py::test_cascade_and_history"
+    ]
+  },
+  {
+    "capability": "project.archive",
+    "invariant": "同项目原件按字节复用，用户与工具保留独立来历和权限。父证据撤回后派生结果不可复用。",
+    "sources": [
+      "src/sec_agent/research_foundation/research_archive.py",
+      "src/sec_agent/research_foundation/research_capture.py",
+      "src/sec_agent/agent_runtime/project_archive_tools.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/project_archive_tools.py::read_research_archive"
+    ],
+    "checks": [
+      "tests/test_research_archive.py::test_project_report_offline_full_text_and_revocation",
+      "tests/test_research_archive.py::test_authorized_knowledge_search_scope_and_upload",
+      "tests/test_research_archive.py::test_user_and_agent_share_bytes_but_never_grants_or_reuse_corruption",
+      "tests/test_research_archive.py::test_regulator_to_calculation_and_revocation",
+      "tests/test_research_archive.py::test_files_read_only_success_dedup_and_scope",
+      "tests/test_research_archive.py::test_archived_pdf_http_round_trip",
+      "tests/test_research_archive.py::test_search_attachment_reuse_requires_exact_capture"
+    ]
+  },
+  {
+    "capability": "project.assets",
+    "invariant": "目录候选不算已读。按版本回读，可计算项保持单位、来源和上游引用。",
+    "sources": [
+      "src/sec_agent/agent_runtime/project_asset_tools.py",
+      "src/sec_agent/research_foundation/project_asset_access.py",
+      "src/sec_agent/research_foundation/research_desk.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/project_asset_tools.py::search_project_assets",
+      "src/sec_agent/agent_runtime/project_asset_tools.py::read_project_asset"
+    ],
+    "checks": [
+      "tests/test_project_asset_tools.py::test_discover_reopen_compute_and_revisions",
+      "tests/test_project_asset_tools.py::test_paging_and_topic_read",
+      "tests/test_project_asset_tools.py::test_project_history_month_breaks_ties_only_for_relevant_questions",
+      "tests/test_project_asset_tools.py::test_topic_recall_ranks_same_month_and_preserves_issuer",
+      "tests/test_research_continuity.py::test_only_actual_reads_and_reverse_lookup",
+      "tests/test_research_desk.py::test_document_revoke_without_removing_selection"
+    ]
+  },
+  {
+    "capability": "project.memory",
+    "invariant": "记忆仅作历史线索，项目隔离、主动标记、撤回与派发前复核。",
+    "sources": [
+      "src/sec_agent/agent_runtime/project_memory.py",
+      "src/sec_agent/agent_runtime/supervisor_context.py",
+      "src/sec_agent/research_foundation/research_continuity.py",
+      "src/sec_agent/agent_runtime/research_memory.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/research_memory.py::list_research_memory",
+      "src/sec_agent/agent_runtime/research_memory.py::read_research_memory"
+    ],
+    "checks": [
+      "tests/test_research_continuity.py::test_runtime_message_and_restricted_recall",
+      "tests/test_research_continuity.py::test_no_automatic_read_without_marks",
+      "tests/test_research_continuity.py::test_no_cross_project_thread_or_citation",
+      "tests/test_personal_history.py::test_bookmarks_recheck_ownership_and_propagate_revocation"
+    ]
+  },
+  {
+    "capability": "user.requirements",
+    "invariant": "个人研究要求按所有者和工作区隔离。清空后不进入提示，旧编辑不能复活。",
+    "sources": ["src/sec_agent/agent_runtime/user_context.py"],
+    "checks": ["tests/test_research_continuity.py::test_personal_requirements_clear_and_scope"]
+  },
+  {
+    "capability": "project.paper",
+    "invariant": "用户修改后旧写入不能覆盖，Agent 提案经采纳才进入相应版本。",
+    "sources": [
+      "src/sec_agent/agent_runtime/working_memory.py",
+      "src/sec_agent/agent_runtime/working_memory_tools.py"
+    ],
+    "checks": [
+      "tests/test_research_continuity.py::test_local_paper_changes",
+      "tests/test_research_continuity.py::test_review_atomic_selection_and_conflict",
+      "tests/test_research_desk.py::test_suggestions_versions_review_and_revoke"
+    ]
+  },
+  {
+    "capability": "project.index",
+    "invariant": "索引可重建，写入版本、撤销、迁移与旧会话固定版本分别校验。",
+    "sources": [
+      "apps/workbench/backend/application/workspace_index.py",
+      "src/sec_agent/research_foundation/project_work.py"
+    ],
+    "checks": [
+      "tests/test_workspace_index.py::test_fixed_selection_rebuild_revoke_and_move",
+      "tests/test_workspace_index.py::test_cached_document_must_follow_writer_token_and_grant",
+      "tests/test_workspace_index.py::test_version_race_concurrency_and_unavailable",
+      "tests/test_workspace_index.py::test_answer_chunk_loss_recovers_same_version"
+    ]
+  },
+  {
+    "capability": "project.public_index_lifecycle",
+    "invariant": "Scoped processing and prior citations survive staged index changes. Equal vector length never establishes model compatibility.",
+    "sources": [
+      "src/sec_agent/agent_runtime/embedding_health.py",
+      "src/sec_agent/research_foundation/project_text_index.py",
+      "src/sec_agent/research_foundation/project_library.py",
+      "src/sec_agent/research_foundation/task_attachments.py",
+      "src/sec_agent/research_foundation/research_archive.py",
+      "apps/workbench/backend/api/v1/projects.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/embedding_health.py::check_embedding_compatibility"
+    ],
+    "checks": [
+      "tests/test_research_archive.py::test_embedding_change_same_dimensions_and_diagnostic",
+      "tests/test_research_archive.py::test_project_candidate_restart_compare_publish_revert",
+      "tests/test_research_archive.py::test_release_chunk_check_distinguishes_structure_from_content",
+      "tests/test_research_archive.py::test_intake_real_files_failures_and_revocation",
+      "tests/test_research_archive.py::test_project_report_offline_full_text_and_revocation"
+    ]
+  }
+]

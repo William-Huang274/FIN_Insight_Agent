@@ -251,6 +251,26 @@ def source_result_view(value):
     return value
 
 
+def source_tool_model_view(name, body):
+    """Project search navigation without copying each candidate's source graph."""
+    if (name == 'search_source_content' and isinstance(body, dict) and _navigation_envelope(body)
+            and body['operation'] == 'search' and body['items']
+            and all(isinstance(item, dict) and item.get('result_state') == 'retrieval_candidate'
+                    for item in body['items'])):
+        fields = {
+            'document_id', 'node_id', 'title', 'section_path', 'fiscal_period', 'publication_date',
+            'company', 'ticker', 'issuer_id', 'document_kind', 'source_role', 'source_url',
+            'result_state', 'preview', 'preview_truncated', 'read_location', 'read_status',
+            'content_characters', 'source_structure', 'table_completion', 'context_status',
+            'context_locations', 'organization_metadata', 'original_json_pointer',
+        }
+        body = {**body, 'items': [{key: value for key, value in candidate.items() if key in fields}
+                                 for candidate in body['items']],
+                'notice': 'Previews locate passages. Read a chosen location for evidence. '
+                          'Full search receipt and diagnostics are available in read_saved_result.'}
+    return source_result_view(body)
+
+
 def source_message_views(messages):
     """Reproject legacy saved messages as well as freshly assembled results."""
     from langchain_core.messages import HumanMessage, ToolMessage
@@ -263,10 +283,17 @@ def source_message_views(messages):
                 body = json.loads(message.content)
             except (ValueError, TypeError):
                 body = None
+            if (isinstance(message, ToolMessage) and message.name == "calculate_research_metric"
+                    and isinstance(body, dict) and body.get("result_state") == "calculation_table"):
+                from sec_agent.research_foundation.period_calculations import compact_table
+                projected = compact_table(body)
+                if projected != body:
+                    view = message.model_copy(update={"content": json.dumps(projected, ensure_ascii=False, separators=(",", ":"))})
+                    changed = True
             # User prose and unknown JSON contracts are not a tool result.
             if isinstance(body, dict) and ("progress" in body or message.additional_kwargs.get('fin_research_working_view')
                                          or (isinstance(message, ToolMessage) and ("result" in body or _navigation_envelope(body)))):
-                projected = source_result_view(body)
+                projected = source_tool_model_view(message.name, body)
                 if projected != body:
                     view = message.model_copy(update={"content": json.dumps(projected, ensure_ascii=False, separators=(",", ":"))})
                     changed = True

@@ -26,6 +26,14 @@ GRANT SELECT, UPDATE (owner_id) ON public.fin_model_budget TO fin_model_worker, 
 GRANT INSERT ON public.fin_model_budget TO fin_model_provisioner;
 GRANT SELECT ON public.fin_model_budget_credit TO fin_model_worker;
 GRANT SELECT, INSERT ON public.fin_model_budget_credit TO fin_model_provisioner;
+-- Fresh installs may run the control migration before creating the worker role.
+DO $grant$
+BEGIN
+    IF to_regclass('public.fin_model_control') IS NOT NULL THEN
+        GRANT SELECT, INSERT ON public.fin_model_control TO fin_model_worker;
+    END IF;
+END
+$grant$;
 GRANT SELECT ON public.fin_model_dispatch TO fin_model_worker;
 GRANT INSERT (owner_id,budget_id,call_key,call_id,fingerprint,reserved_micros,status,basis)
     ON public.fin_model_dispatch TO fin_model_worker;

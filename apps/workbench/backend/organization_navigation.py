@@ -122,11 +122,11 @@ class OrganizationNavigationService:
     def navigate(self, actor, project, draft, execution, origin, request):
         if request.source_space != 'organization' or request.operation not in {'catalog', 'outline', 'search', 'read'}:
             raise HTTPException(422, '组织检索只接受固定组织资料的目录、检索与原文读取')
-        if request.operation != 'search' and not request.document_id:
-            # Browsing the authorized project resource list belongs to Java's
-            # paged resource API. The legacy unscoped source catalog projects
-            # every original before paging and is unsafe on this HTTP surface.
-            raise HTTPException(422, '目录、提纲和原文读取需指定资料；请从项目资料列表选择')
+        filtered_catalog = (request.operation == 'catalog' and not request.document_id
+                            and (request.organization_filter is not None or request.query.strip() not in {'', '*'}))
+        if request.operation != 'search' and not request.document_id and not filtered_catalog:
+            # Unfiltered browsing uses the paged Java project resources API.
+            raise HTTPException(422, '请填写目录搜索条件，或从项目资料列表选择原件')
         deadline = monotonic() + self.wait_seconds
         key = (actor, project, draft, execution, origin)
         session = self._claim(key, deadline)
@@ -149,6 +149,8 @@ class OrganizationNavigationService:
                     retrieval_root=os.environ['FINSIGHT_ORGANIZATION_RETRIEVAL_ROOT'],
                     preparation_lock=self._cold_lock)
                 session.navigation = navigation
+            if filtered_catalog and not navigation.reader.authority.frozen['manifest'].get('retrieval_index'):
+                raise HTTPException(422, '按条件搜索目录需要已发布的检索版本')
             if self._needs_preparation(navigation, request):
                 cold_locked = self._cold_lock.acquire(timeout=max(0, deadline-monotonic()))
                 if not cold_locked:

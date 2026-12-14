@@ -1,0 +1,14 @@
+.hc-page .hc-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:12px;margin:16px 0}
+.adk .hc-page .hc-list button{display:block;text-align:left;border:1px solid #dce4ef;border-radius:10px;padding:14px 18px;background:white;color:#324560;overflow-wrap:anywhere;font-size:14px;white-space:normal}
+.adk .hc-page .hc-list button[aria-pressed=true]{background:#eff3ff;border-color:#768fdd}
+.hc-list small{display:block;margin:4px 0}
+.hc-list strong{font-size:24px;color:#173875}
+.adk .hc-page .co-scroll button{color:#2b509c;text-align:left;background:none;border:0;cursor:pointer;padding:3px 0;font:inherit}
+.hc-page .hc-plot{height:184px;position:relative;display:flex;gap:6px;overflow:auto;margin-bottom:12px}
+.hc-plot>div{height:150px;position:relative;flex:1;min-width:65px}
+.hc-plot>div:before{position:absolute;left:0;right:0;top:50%;border-top:1px solid #9daec8;content:''}
+.hc-plot>div div{position:absolute;width:30%;left:17%;border-radius:2px}
+.hc-plot>div div+div{left:52%}
+.hc-plot small{position:absolute;bottom:-26px;left:0;right:0;text-align:center;font-size:12px;margin:0}
+.hc-page .co-right{align-self:start}
+.hc-page label.adk-btn{cursor:pointer}

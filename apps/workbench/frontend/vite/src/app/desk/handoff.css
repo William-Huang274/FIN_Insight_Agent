@@ -1,0 +1,26 @@
+.adk-handoff-context {display:flex;gap:14px;align-items:center}
+.adk-handoff-context>svg {flex:none;box-sizing:content-box;width:22px;height:22px;padding:10px;border-radius:11px;background:#edf1fd;color:var(--desk-accent)}
+.adk-handoff h2 {overflow-wrap:anywhere}
+.adk-handoff .adk-stack h2 svg {vertical-align:middle;color:#168168;margin-right:5px}
+.adk-handoff .adk-handoff-rows {border-block:1px solid var(--desk-line)}
+.adk-handoff .adk-pick-row {display:flex;align-items:center;gap:6px;padding-right:10px;min-width:0}
+.adk-handoff .adk-pick-row+.adk-pick-row {border-top:1px solid var(--desk-line)}
+.adk-handoff .adk-pick-row[data-selected=true] {background:#f7f9fe}
+.adk-handoff .adk-pick-row:hover {background:#f0f4fb}
+.adk-handoff label {display:flex;align-items:center;gap:12px;cursor:pointer;min-width:0}
+.adk-handoff label>.adk-pack-no {font-size:var(--dk-small);width:22px;flex:none;color:var(--desk-muted);text-align:center}
+.adk-handoff label>svg {width:18px;height:18px;flex:none;color:var(--desk-muted)}
+.adk-handoff .adk-pick-row label {flex:1;padding:10px 6px}
+.adk-handoff label>span {display:grid;min-width:0;overflow-wrap:anywhere}
+.adk-handoff input[type=checkbox] {width:16px;height:16px;flex:none;margin:0}
+.adk-handoff .adk-handoff-options {display:grid;gap:7px;padding:0 6px}
+.adk-handoff .adk-handoff-notice {color:#8d5208}
+.adk-handoff footer [role=status] {margin-right:auto}
+.adk-handoff .adk-handoff-rows>p {padding:14px 0}
+@media (max-width:600px){
+  .adk-dialog .adk-handoff .adk-form-body {padding:12px}
+  .adk-handoff .adk-pick-row {gap:0;padding-right:0}
+  .adk-handoff .adk-pick-row label {gap:8px}
+  .adk-handoff .adk-pick-row label>svg {display:none}
+  .adk-dialog .adk-handoff footer {padding:10px;flex-wrap:wrap}
+}

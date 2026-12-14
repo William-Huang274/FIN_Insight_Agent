@@ -163,7 +163,7 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
                                     environment=None, public_sink, private_sink, read_guidance=None, studio=None, execution=None,
                                     blocked_model_inputs=(), plan_invocation_id=None, budget_scope=None, author_audit_paths=(), feedback_owner=None,
                                     contract_version='research_session.v2', organization_data_factory=None, run_access_check=None, personal_api_key=False,
-                                    artifact_reader=current_task_artifacts):
+                                    artifact_reader=current_task_artifacts, personal_sdk=None, exclude_history=False, reasoning_effort=None):
     if studio:
         profile = studio.apply_profile(profile)
         case = studio.apply_case(case)
@@ -171,6 +171,17 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
         raise ValueError('research_execution_configuration_required')
     execution.validate_catalog(case["branch_topics"])
     profile = execution.apply_profile(profile)
+    from . import model_choices
+    sponsored = getattr(budget_scope, 'sponsorship', None)
+    gpt = execution.model in model_choices.RATES
+    if gpt and (not sponsored or sponsored.get('model') != execution.model or execution.mode != 'normal'):
+        raise ValueError('responses_project_grant_required')
+    effort = (sponsored or {}).get('reasoning_effort', reasoning_effort)
+    for node in profile['nodes'].values():
+        model_choices.configure_node(node, effort)
+    summary = profile.get('context_summarization')
+    if summary and summary.get('enabled'):
+        model_choices.configure_node(summary, effort, model=execution.model if sponsored else None)
     organization = organization_data_factory
     if organization is not None:
         from .organization_data_composition import OrganizationDataFactory
@@ -183,11 +194,11 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
             raise ValueError('organization_phase_scope_mismatch')
         organization.reader._after(organization.grant)
     data_factory = organization or open_approved_data_composition
-    if personal_api_key:
+    if personal_api_key and not sponsored:
         from functools import partial
         data_factory = partial(open_approved_data_composition, vision_api_key=api_key)
     specialist_data = {'data_composition_factory': data_factory} if organization or personal_api_key else {}
-    live_web = organization is None
+    live_web = organization is None and not sponsored
     environment = {**(os.environ if environment is None else environment), "FINSIGHT_TASK_THREAD_ID": thread_id,
         "FINSIGHT_TASK_RUN_ID": run_id, "FINSIGHT_TASK_AUDIT_ROOT": settings["audit_root"]}
     from .current_research_contract import CONTRACT_ENV, CONTRACT_VERSION
@@ -198,6 +209,7 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
     elif contract_version != 'legacy':
         raise ValueError('unknown_research_contract_version')
     if organization is not None:
+        environment.pop('FINSIGHT_RESEARCH_LIBRARY_PATH', None)
         environment['FINSIGHT_RESEARCH_AS_OF'] = organization.research_as_of
     if organization is None and settings.get('research_library'):
         from sec_agent.research_foundation.research_library import open_library
@@ -212,6 +224,18 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
     # Frozen Dell source inventories and historical result bindings stay intact.
     if organization is None and settings.get('conversation_fact_mart'):
         environment['FINSIGHT_RESEARCH_FACT_MART_PATH'] = str(Path(settings['conversation_fact_mart']).resolve(strict=True))
+    personal_data = None
+    if organization is None and contract_version == CONTRACT_VERSION and environment.get('FINSIGHT_RESEARCH_LIBRARY_PATH') and feedback_owner:
+        from .personal_data_composition import PersonalDataFactory
+        personal_data = PersonalDataFactory(environment=environment, owner_id=feedback_owner,
+            profile=case, vision_api_key=api_key if personal_api_key and not sponsored else None, native=personal_sdk,
+            sponsorship=getattr(budget_scope, 'sponsorship', None), audit=public_sink,
+            exclude_history=exclude_history, disclosure_settings=settings)
+        # A verified personal grant can read public originals without a paid search key.
+        # The separate organization execution path retains its own source policy.
+        live_web = True
+        data_factory = personal_data
+        specialist_data = {'data_composition_factory': data_factory}
     base = load_deepseek_structured_agent_config(Path(root) / profile["model_config"])
     invocation = "invocation:research-session:" + run_id
     research_id = "research-session:" + thread_id
@@ -234,6 +258,11 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
         if event.get("kind") in {"task", "stage"}:
             public_sink(event)
         get_stream_writer()(event)
+    from .reader_activity import specialist_recorder
+    reader_observation = (specialist_recorder(settings["audit_root"], thread_id, run_id, emit)
+                          if settings.get("audit_root") and personal_sdk is not None and organization_data_factory is None
+                          else None)
+
     def visible_turn(turn, actor, task_id=None):
         if blocked_model_inputs:
             turn = block_unknown_model_inputs(turn, blocked_model_inputs)
@@ -277,8 +306,14 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
         return DeepSeekModelProfile.model_validate_json(json.dumps(node["profile"])), TokenBudgetBasis.model_validate_json(json.dumps(node["budget"])), node["limits"]
     def research_config():
         updates = {r: model_values(r) for r in ("lead", "specialist")}
+        profiles = {**base.model_profiles, **{r: row[0] for r, row in updates.items()}}
+        if gpt:
+            # The adapter also constructs dormant planner/counter clients. Never pass
+            # an OpenAI credential to a different provider, even for unused roles.
+            profiles = {role: updates.get(role, updates['lead'])[0]
+                        for role in ('planner','specialist','counter','lead', *profiles)}
         return base.model_copy(update={"runtime_context_binding": True, "agentic_message_history": True,
-            "model_profiles": {**base.model_profiles, **{r: row[0] for r, row in updates.items()}},
+            "model_profiles": profiles,
             "token_budget_basis": {**base.token_budget_basis, **{r: row[1] for r, row in updates.items()}}})
 
     def research_guards(configured):
@@ -287,13 +322,14 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
 
     async def research(request, config: RunnableConfig):
         from .research_contracts import task_binding_branch
-        if organization is not None:
+        if organization is not None or (personal_data and (request.get('completed_workpapers') or request.get('failed_workpapers'))):
             # Validate saved inputs before the Lead sees their text, even if it
             # decides not to schedule a particular recovered expert.
             from .case_artifacts import CaseArtifacts
             papers = request.get('completed_workpapers', [])
             failed = [row['agent_state'] for row in request.get('failed_workpapers', [])]
             with data_factory(run_invocation_id=invocation, source_read_enabled=True,
+                    environment=environment, live_web_read_enabled=live_web,
                     case_artifacts=CaseArtifacts(papers) if papers else None,
                     restored_observations=[o for p in failed for o in p.get('notebook', {}).get('observations', [])]) as data:
                 for saved in failed:
@@ -304,8 +340,10 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
                         source_route_catalog_digest=data.source_route_catalog_digest)
                     recorded = {**saved.get('notebook', {}), **saved.get('task', {})}
                     if any(recorded.get(k) != v for k,v in expected.items()):
-                        raise ValueError('organization_recovery_scope_mismatch')
+                        raise ValueError('organization_recovery_scope_mismatch' if organization else 'personal_recovery_scope_mismatch')
+        original_question = request.get("question")
         request = await with_guidance(request, "research")
+        intake_sources = specialist_data
         seeds = {paper["task"]["task_id"]: paper for paper in request.get("completed_workpapers", [])}
         recoveries = {row["task_id"]: row["agent_state"] for row in request.get("failed_workpapers", [])
                       if row["task_id"] not in seeds}
@@ -320,6 +358,11 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
             uploads = view.list(thread_id)
             from sec_agent.research_foundation.project_financial_facts import task_financial_snapshot
             selected = task_financial_snapshot(environment['FINSIGHT_TASK_ATTACHMENTS_ROOT'], view.financial_scope)
+            if (personal_data and not exclude_history and execution.mode == 'normal' and request.get('research_stage') != 'orientation'
+                    and not uploads and selected is None and original_question == request.get('question')):
+                from functools import partial as bind_inputs
+                intake_sources = {'data_composition_factory': bind_inputs(
+                    personal_data, discovery_question=original_question)}
             if selected is not None:
                 request = {**request, 'question': request['question'] + '\n\n本任务已绑定项目SEC财务数据版本（独立快照）：'
                     + json.dumps(selected[1], ensure_ascii=False)
@@ -348,13 +391,18 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
             dispatch_guards=research_guards(configured), source_access_check=source_access_check)
         specialist_limits = profile["nodes"]["specialist"]["limits"]
         branches = [b for b in case["branch_topics"] if not execution.branch_ids or b["branch_id"] in execution.branch_ids]
+        if intake_sources is not specialist_data:
+            lead_adapter.offer_question_history = True
+        if exclude_history:
+            lead_adapter.exclude_history = True
         first_branch = branches[0]["branch_id"]
         with open_specialist_receipted_composition(run_id=research_id, run_invocation_id=invocation,
+                reader_observation=reader_observation,
                 plan_invocation_id=plan_invocation_id,
                 branch_id=first_branch, turn_source="provider_model", model_turn=visible_turn(lead_adapter.specialist_model_turn, "specialist"),
                 role_method_reader=studio.method if studio else None,
                 role_method=studio.specialist_method([first_branch] if execution.mode in {'selected', 'single'} else []) if studio else None,
-                environment=environment, source_read_enabled=True, live_web_read_enabled=live_web, **specialist_data,
+                environment=environment, source_read_enabled=True, live_web_read_enabled=live_web, **intake_sources,
                 max_model_turns=specialist_limits["model_calls"], max_tool_actions=specialist_limits["tool_calls"],
                 research_question=(request["question"] + '\n用户指定的独立研究方向：' + branches[0]['objective']
                     if execution.mode == 'single' else request["question"]),
@@ -463,6 +511,7 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
                     from sec_agent.research_foundation.research_methods import get_research_method
                     professional = resolve_professional(task['professional'], reader=studio.method if studio else get_research_method) if task.get('professional') else None
                     with open_specialist_receipted_composition(run_id=research_id, run_invocation_id=invocation,
+                            reader_observation=reader_observation,
                             plan_invocation_id=plan_invocation_id,
                             branch_id=task_binding_branch(task, first_branch), turn_source="provider_model", model_turn=visible_turn(adapter.specialist_model_turn, task["owner_role"], task["task_id"]),
                             role_method_reader=studio.method if studio else None,
@@ -531,7 +580,8 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
                 yield artifacts, tools
 
     from sec_agent.research_foundation.project_asset_access import task_access_check
-    source_check = (lambda: organization.reader._after(organization.grant)) if organization is not None else task_access_check(environment)
+    source_check = ((lambda: organization.reader._after(organization.grant)) if organization is not None
+                    else personal_data.check if personal_data else task_access_check(environment))
     def source_access_check():
         if run_access_check:
             run_access_check()
@@ -576,6 +626,10 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
         progress_tool = StructuredTool.from_function(coroutine=report_progress, name="report_research_progress",
             description="Send a concise public progress update in the user's language (Chinese for a Chinese question) at a meaningful change of work. Do not expose private chain of thought, repeat every tool result, or claim unverified completion.", args_schema=ResearchProgress)
         tools = [*tools, progress_tool]
+        if organization is None and environment.get('FINSIGHT_TASK_ATTACHMENTS_ROOT'):
+            from sec_agent.research_foundation.task_asset_updates import task_asset_view
+            from .ongoing_research_tools import personal_tools
+            tools.extend(g.tool for g in personal_tools(task_asset_view(environment), thread_id))
         method_instructions += "\nUse report_research_progress to briefly tell the researcher your approach before substantial work, and significant findings or a changed plan. Keep it concise and public; do not narrate hidden reasoning or call it after every tool."
         model_profile, basis, limits = model_values(profile_role)
         if role == 'prepare':
@@ -614,7 +668,10 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
         summary = profile.get("context_summarization")
         if summary and summary["enabled"] and role != "quick_writer":
             from .model_context import RequestSummaryMiddleware
-            summary_profile = DeepSeekModelProfile.model_validate_json(json.dumps(summary["profile"]))
+            summary_config = summary["profile"]
+            if sponsored:
+                summary_config = dict(summary_config, model=sponsored.get('model', 'deepseek-flash'))
+            summary_profile = DeepSeekModelProfile.model_validate_json(json.dumps(summary_config))
             summary_basis = TokenBudgetBasis.model_validate_json(json.dumps(summary["budget"]))
             summary_model = case_chat_model(summary_profile, summary_basis, base, api_key)
             summary_audit = CaseModelAudit(actor="context_summary:" + audit.actor, profile=summary_profile,
@@ -724,6 +781,7 @@ def _create_bound_research_phases(*, root, settings, profile, case, run_id, thre
                     current, paper_id)
                 async def resume():
                     with open_specialist_receipted_composition(run_id=saved["run_id"], run_invocation_id=invocation,
+                            reader_observation=reader_observation,
                             plan_invocation_id=plan_invocation_id, branch_id=saved["task"]["branch_id"],
                             turn_source="provider_model", model_turn=visible_turn(adapter.specialist_model_turn, saved["agent_id"], assignment["task_id"]),
                             environment=environment, source_read_enabled=True, live_web_read_enabled=live_web, **specialist_data,
@@ -971,7 +1029,7 @@ async def research_session_graph(config: RunnableConfig, runtime: ServerRuntime)
         thread = await native.threads.get(thread_id)
         from .user_context import user_context_prompt
         metadata = thread.get('metadata', {})
-        current = user_context_prompt(metadata.get('owner_id','local-pilot'),thread_id)
+        current = user_context_prompt(metadata.get('owner_id','local-pilot'),thread_id) + desk_text
         from sec_agent.research_foundation.asset_workspace import asset_context_prompt
         assets = asset_update_prompt(asset_view) if asset_view and asset_view.binding else asset_context_prompt(metadata)
         return [*([{'message':assets}] if assets else []), *metadata.get("research_guidance", []), *([{'message':current}] if current else [])]
@@ -980,7 +1038,19 @@ async def research_session_graph(config: RunnableConfig, runtime: ServerRuntime)
         thread = await native.threads.get(thread_id)
         budget_scope = await asyncio.to_thread(budget_from_host, settings, thread_id=thread_id,
             metadata=thread.get('metadata', {}), environment=os.environ)
-        feedback_thread = await native.threads.get(thread_id)
+        feedback_thread = thread
+        exclude_history = initial_metadata.get('exclude_research_history', False)
+        if type(exclude_history) is not bool or thread.get('metadata', {}).get('exclude_research_history', False) is not exclude_history:
+            raise ValueError('research_history_scope_changed')
+        if not initial_metadata.get('owner_id') or thread.get('metadata', {}).get('owner_id') != initial_metadata['owner_id']:
+            raise ValueError('personal_research_owner_changed')
+        from .supervisor_context import supervisor_context
+        desk_text, correction_gate = await supervisor_context(
+            native, asset_view, thread_id, initial_metadata, run_id, public,
+            as_of=ids.get('finsight_research_as_of'))
+        if ids.get('finsight_desk'):
+            from sec_agent.research_foundation.research_desk import runtime_context
+            desk_text+=await runtime_context(native,asset_view,thread_id,initial_metadata,ids['finsight_desk'],public=public,run_id=run_id)
         saved = await native.threads.get_state(thread_id)
         saved_values = saved.get('values') or {}
         # Continue old checkpoints with their original identities. Fresh runs
@@ -988,8 +1058,23 @@ async def research_session_graph(config: RunnableConfig, runtime: ServerRuntime)
         contract_version = saved_values.get('runtime_contract_version') or (
             'legacy' if saved_values.get('initialized') or saved_values.get('research_tasks') else 'research_session.v2')
         from .personal_research_keys import personal_research_key, requires_personal_key
-        api_key = personal_research_key(initial_metadata)
-        personal_key = initial_metadata.get("personal_provider_key") or requires_personal_key(initial_metadata.get("owner_id", "local-pilot"))
+        from .research_budget import service_flash_key
+        from .model_choices import RATES
+        if execution.model in RATES and not initial_metadata.get('sponsorship'):
+            raise ValueError('responses_project_grant_required')
+        if initial_metadata.get('reasoning_effort') != thread['metadata'].get('reasoning_effort'):
+            raise ValueError('reasoning_effort_changed')
+        managed = service_flash_key(settings, os.environ, thread_id, initial_metadata, budget_scope, execution.model)
+        if initial_metadata.get('sponsorship'):
+            if not os.environ.get('FINSIGHT_RESEARCH_LIBRARY_PATH') and not settings.get('research_library'):
+                raise ValueError('private_project_library_required')
+            if (execution.mode != 'normal' or execution.runtime_profile or studio
+                    or initial_metadata['sponsorship'] != thread['metadata'].get('sponsorship')
+                    or ids.get('finsight_research_as_of') != initial_metadata.get('research_as_of')
+                    or (initial_metadata.get('research_as_of') or '')[:10] != initial_metadata['sponsorship']['as_of']):
+                raise ValueError('private_project_research_configuration_changed')
+        api_key = managed or personal_research_key(initial_metadata)
+        personal_key = managed is not None or initial_metadata.get("personal_provider_key") or requires_personal_key(initial_metadata.get("owner_id", "local-pilot"))
         if personal_key and load_deepseek_structured_agent_config(root / profile["model_config"]).base_url != "https://api.deepseek.com":
             raise ValueError("personal_key_requires_official_deepseek_endpoint")
         session_environment = dict(os.environ)
@@ -998,11 +1083,17 @@ async def research_session_graph(config: RunnableConfig, runtime: ServerRuntime)
             # never inherit a user's key or fall back to host image-model billing.
             session_environment.pop("DEEPSEEK_API_KEY", None)
 
+        # The first integrity scan can read several GB. Do not block the native event loop.
+        library_path = settings.get('research_library') or session_environment.get('FINSIGHT_RESEARCH_LIBRARY_PATH')
+        if library_path and contract_version == 'research_session.v2':
+            from sec_agent.research_foundation.research_library import open_library
+            await asyncio.to_thread(open_library, library_path)
         phases = create_research_phase_runnables(root=root, settings=settings, profile=profile, case=case,
-            contract_version=contract_version,
+            contract_version=contract_version, personal_sdk=native, exclude_history=exclude_history,
+            reasoning_effort=initial_metadata.get('reasoning_effort'),
             feedback_owner=feedback_thread.get('metadata', {}).get('owner_id', 'local-pilot'),
             thread_id=thread_id, run_id=run_id, api_key=api_key, personal_api_key=bool(personal_key), public_sink=public,
-            private_sink=private, read_guidance=read_guidance, studio=studio, execution=execution,
+            private_sink=private, run_access_check=correction_gate, read_guidance=read_guidance, studio=studio, execution=execution,
             blocked_model_inputs=tuple(ids.get('finsight_blocked_model_inputs', ())),
             plan_invocation_id=ids.get('finsight_plan_invocation_id'), budget_scope=budget_scope,
             environment={**session_environment, **({'FINSIGHT_RESEARCH_AS_OF': ids['finsight_research_as_of']}

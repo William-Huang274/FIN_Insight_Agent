@@ -14,15 +14,12 @@ from .conversation_agent import GrantedTool
 from .conversation_handoff import observed_sources, SURFACE
 
 
-def knowledge_tools(*, sdk, owner_id, thread_id):
+def knowledge_tools(*, sdk, owner_id, thread_id, attachments_root=None):
+    from .personal_history import PersonalSourceAccess
     namespace = ["finsight-knowledge", owner_id]
     thread_id = str(UUID(thread_id))
 
-    async def owned_source(source_thread):
-        source = await sdk.threads.get(source_thread)
-        metadata = source.get("metadata", {})
-        if metadata.get("surface") != SURFACE or metadata.get("owner_id", "local-pilot") != owner_id:
-            raise ToolException("该来源对话不在当前用户授权范围内")
+    access = PersonalSourceAccess(sdk, owner_id, thread_id, attachments_root, SURFACE)
 
     @tool
     async def save_sources_to_knowledge(source_ids: list[str], purpose: str, runtime: ToolRuntime):
@@ -40,7 +37,7 @@ def knowledge_tools(*, sdk, owner_id, thread_id):
         """
         if not 1 <= len(source_ids) <= 12 or len(set(source_ids)) != len(source_ids) or not 1 <= len(purpose.strip()) <= 500:
             raise ToolException("每次选择1至12条不重复的已读来源，并说明保存用途（最多500字）")
-        await owned_source(thread_id)
+        await access.require(thread_id)
         # Read the post-interrupt checkpoint, which still contains the original
         # successful reads. No model-provided path, thread or source body.
         state = await sdk.threads.get_state(thread_id)
@@ -76,7 +73,7 @@ def knowledge_tools(*, sdk, owner_id, thread_id):
         if offset < 0:
             raise ToolException("offset必须为非负整数")
         result = await sdk.store.search_items(namespace, limit=20, offset=offset)
-        return {"items": [{"knowledge_id": row["key"], **row["value"]} for row in result["items"]],
+        return {"items": [{"knowledge_id": row["key"], **row["value"]} for row in await access.visible(result["items"])],
                 "next_offset": offset+20 if len(result["items"]) == 20 else None}
 
     @tool(response_format="content_and_artifact")
@@ -89,9 +86,7 @@ def knowledge_tools(*, sdk, owner_id, thread_id):
         if not row:
             raise ToolException("当前用户没有这条已批准来源")
         ref = row["value"]
-        await owned_source(ref["source_thread"])
-        state = await sdk.threads.get_state(ref["source_thread"], checkpoint={
-            "checkpoint_id": ref["checkpoint_id"], "checkpoint_ns": ""})
+        state = await access.checkpoint(ref)
         item = observed_sources(state).get(ref["source_id"])
         if item is None:
             raise ToolException("原来源不可回读；未用摘要或模型答案替代")

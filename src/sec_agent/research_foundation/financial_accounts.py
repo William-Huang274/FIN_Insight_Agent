@@ -4,8 +4,11 @@ A concept may be disclosed in several statements/notes. This menu describes its
 economic subject; it does not recreate the issuer's presentation linkbase or sum
 its children. Unknown extensions remain visible and cannot enter calculations.
 """
-VERSION = 'financial_accounts.v2'
+VERSION = 'financial_accounts.v3'
 LABELS = {
+    'balance/reported':'资产负债表原表 · 含比较期',
+    'income/reported':'利润表原表 · 含比较期',
+    'cashflow/reported':'现金流量表原表 · 含比较期',
     'balance':'资产负债表', 'balance/assets':'资产',
     'balance/assets/current':'流动资产', 'balance/assets/noncurrent':'非流动资产',
     'balance/assets/total':'资产合计', 'balance/liabilities':'负债',
@@ -64,17 +67,25 @@ CONCEPTS = {concept:path for path,names in GROUPS.items() for concept in names.s
 SUPPORTED = {'us-gaap','ifrs-full','DART-IFRS','issuer-reported'}
 
 
+def _statement_path(statement, concept):
+    # A label can appear in multiple statements. An explicit source statement
+    # takes precedence over an economic classification in another statement.
+    mapped = CONCEPTS.get(concept, '')
+    if mapped and (not statement or mapped.startswith(statement + '/')):
+        return mapped
+    return statement or 'unclassified'
+
+
 def account_path(taxonomy, concept):
     if taxonomy=='DART-IFRS':
         raw,_,statement=concept.partition(':')
         # DART preserves its statement code in the wire identity. Only the
         # standard IFRS namespace may reuse an exact IFRS subject mapping.
-        if raw.startswith('ifrs-full_') and raw[10:] in CONCEPTS:
-            return CONCEPTS[raw[10:]]
-        return {'BS':'balance','IS':'income','CIS':'income','CF':'cashflow'}.get(statement,'unclassified')
+        root = {'BS':'balance','IS':'income','CIS':'income','CF':'cashflow'}.get(statement)
+        return _statement_path(root, raw[10:] if raw.startswith('ifrs-full_') else '')
     if taxonomy.startswith('FinMind:'):
-        if concept in CONCEPTS:return CONCEPTS[concept]
-        return {'FinMind:TaiwanStockBalanceSheet':'balance','FinMind:TaiwanStockCashFlowsStatement':'cashflow','FinMind:TaiwanStockFinancialStatements':'income'}.get(taxonomy,'unclassified')
+        root = {'FinMind:TaiwanStockBalanceSheet':'balance','FinMind:TaiwanStockCashFlowsStatement':'cashflow','FinMind:TaiwanStockFinancialStatements':'income'}.get(taxonomy)
+        return _statement_path(root, concept)
     if taxonomy=='dei' and concept=='EntityCommonStockSharesOutstanding':return 'balance/equity/capital'
     if concept=='LongTermDebtAndCapitalLeaseObligations':return 'unclassified'
     return CONCEPTS.get(concept,'unclassified') if taxonomy in SUPPORTED else 'unclassified'
@@ -89,9 +100,9 @@ def annotate(row):
     return row
 
 
-def tree(db, entity_id):
+def tree(db, entity_id, as_of='9999-12-31'):
     totals={}
-    for taxonomy,concept,override,count in db.execute("SELECT taxonomy,concept,json_extract(payload,'$.account_path'),count(*) FROM financial_points WHERE entity_id=? GROUP BY taxonomy,concept,3",(entity_id,)):
+    for taxonomy,concept,override,count in db.execute("SELECT taxonomy,concept,json_extract(payload,'$.account_path'),count(*) FROM financial_points WHERE entity_id=? AND filed_at<=? GROUP BY taxonomy,concept,3",(entity_id,as_of)):
         path=override if override in LABELS else account_path(taxonomy,concept)
         for i in range(1,len(path.split('/'))+1):
             parent='/'.join(path.split('/')[:i]);totals[parent]=totals.get(parent,0)+count

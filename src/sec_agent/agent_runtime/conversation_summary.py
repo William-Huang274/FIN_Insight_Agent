@@ -4,13 +4,20 @@ from types import SimpleNamespace
 from pydantic import SecretStr
 
 
-def summary_middleware(specification, *, api_key: SecretStr, public, private, access_check, budget_scope):
+def summary_middleware(specification, *, api_key: SecretStr, public, private, access_check, budget_scope, reasoning_effort=None):
     from .model_context import RequestSummaryMiddleware
     from .deepseek_structured_agents import DeepSeekModelProfile, TokenBudgetBasis
     from .case_review_agent import CaseModelAudit, case_chat_model
     spec = specification['summary']
-    profile = DeepSeekModelProfile.model_validate(spec['profile'])
-    basis = TokenBudgetBasis.model_validate_json(json.dumps(spec['budget']))
+    summary = spec['profile']
+    if getattr(budget_scope, 'sponsorship', None):
+        summary = dict(summary, model=budget_scope.sponsorship.get('model', 'deepseek-flash'))
+    from .model_choices import configure_node
+    node = dict(profile=summary, budget=dict(spec['budget']))
+    scope = getattr(budget_scope, 'sponsorship', None)
+    configure_node(node, (scope or {}).get('reasoning_effort', reasoning_effort))
+    profile = DeepSeekModelProfile.model_validate(node['profile'])
+    basis = TokenBudgetBasis.model_validate_json(json.dumps(node['budget']))
     audit = CaseModelAudit(actor='conversation_summary', profile=profile, basis=basis,
         public_sink=public, private_sink=private, source_access_check=access_check,
         dispatch_guard=budget_scope.guard('context_summary', profile) if budget_scope else None)
@@ -23,7 +30,8 @@ def summary_middleware(specification, *, api_key: SecretStr, public, private, ac
         # second navigation retirement or legacy release_history pass.
         context_editing={'policy': policy, 'trigger_tokens': None} if policy == 'continuous_surface' else None)
     return RequestSummaryMiddleware(model=model, audited_model=audit.model_runnable(model),
-        trigger_tokens=spec['trigger_tokens'], keep_tokens=spec['keep_tokens'], max_summaries=2,
+        trigger_tokens=spec['trigger_tokens'], keep_tokens=spec['keep_tokens'],
+        max_summaries=4 if policy == 'continuous_surface' and spec.get('per_user_turn') else 2,
         per_user_turn=spec.get('per_user_turn', False),
         context_policy=policy,
         segment_tokens=spec.get('segment_tokens', 32000),

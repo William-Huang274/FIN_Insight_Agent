@@ -7,6 +7,10 @@ import json
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import ToolException
 
+from sec_agent.research_foundation.organization_source_request import (
+    FIND_SOURCE_DOCUMENTS, ORGANIZATION_SOURCE_ACTIONS, READ_SOURCE_PASSAGES, SEARCH_SOURCE_CONTENT,
+)
+
 
 RESULT_REGIONS = {
     "read_market_expectations": ("sources", "市场预期与预测修订快照"),
@@ -17,12 +21,17 @@ RESULT_REGIONS = {
     "search_korean_disclosures": ("sources", "韩国官方申报目录与原件入口"),
     "read_legislation": ("sources", "官方法案记录与版本入口"),
     "read_market_prices": ("sources", "带时点的行情来源"),
+    "read_daily_market_observations": ("sources", "基金日频与 H.10 日度观测"),
+    "query_official_research_data": ("sources", "官方数据与档案回执"),
     "query_financial_data": ("numbers", "财务查询"),
     "calculate_research_metric": ("numbers", "来源绑定计算"),
     "read_public_source": ("sources", "网页原文"),
     "read_company_library": ("sources", "公共公司资料"),
     "read_task_material": ("sources", "任务资料原文"),
     "read_source_document": ("sources", "组织授权资料原文"),
+    FIND_SOURCE_DOCUMENTS: ("sources", "组织文件及版本"),
+    SEARCH_SOURCE_CONTENT: ("sources", "组织文件内的检索结果"),
+    READ_SOURCE_PASSAGES: ("sources", "组织文件的原文回读"),
     "read_research_source": ("sources", "已观察来源回读"),
     "read_handoff_material": ("sources", "交接资料原文"),
     "read_handoff_evidence": ("sources", "交接原始凭证"),
@@ -105,6 +114,16 @@ def checkpoint_index(messages, *, for_search=False):
                            "preview": json.dumps(arguments, ensure_ascii=False, default=str)[:480],
                            "read_tool": "read_saved_result" if m.status == "success" else None,
                            "notice": "原始参数用于定位；读取完整结果核对期间、单位、缺口和来源。"})
+            if m.name in ORGANIZATION_SOURCE_ACTIONS and isinstance(m.artifact, dict):
+                files = {}
+                for item in m.artifact.get('items', ()):
+                    if item.get('document_id'):
+                        metadata = item.get('organization_metadata') or {}
+                        files.setdefault(item['document_id'], {'document_id': item['document_id'],
+                            'title': item.get('title'), 'period_end': metadata.get('period_end', item.get('fiscal_period')),
+                            **{k: metadata[k] for k in ('company_name', 'issuer_aliases', 'form') if k in metadata}})
+                if files:
+                    result[-1]['files'] = list(files.values())
             if for_search:
                 # UI preview limits must not silently remove discoverable keys.
                 # Metadata only: never index financial values from assistant prose.

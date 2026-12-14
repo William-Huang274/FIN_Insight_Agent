@@ -26,6 +26,17 @@ async def owned_configuration(service, assistant_id):
 async def run_configuration(service, thread, execution=None):
     from sec_agent.agent_runtime.execution_options import ExecutionOptions
     selection = execution or thread.get("metadata", {}).get("execution")
+    if thread.get('metadata', {}).get('sponsorship'):
+        from ... import private_funding
+        await private_funding.ensure(thread)
+        selection = private_funding.funded_research(
+            selection, thread['metadata']['sponsorship'].get('model', private_funding.policy.FLASH))
+        if thread['metadata'].get('studio_assistant_id'):
+            raise HTTPException(409, '组织资助的个人研究仅支持普通模式。')
+    else:
+        from sec_agent.agent_runtime.model_choices import RATES
+        if (selection or {}).get('model') in RATES:
+            raise HTTPException(409, 'GPT 需使用组织资助的普通研究。')
     values = {"finsight_execution": ExecutionOptions.model_validate(selection or {}).model_dump()}
     if getattr(service, 'attachment_store', None):
         from sec_agent.research_foundation.task_asset_updates import TaskAssetUpdates

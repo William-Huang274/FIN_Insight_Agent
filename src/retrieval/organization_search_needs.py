@@ -26,12 +26,61 @@ GLOSSARY = (
     ('扩充', 'expansion expand'), ('制造', 'manufacturing'),
     ('研发', 'research development'), ('产能', 'production capacity'),
 )
+SCOPED_GLOSSARY = GLOSSARY + (
+    ('股份支付', 'stock-based compensation'), ('股权激励', 'stock-based compensation'),
+    ('资本化', 'capitalized capitalization'), ('存货拨备', 'inventory provisions'),
+    ('存货减值', 'inventory write-down'), ('预收收入', 'unearned revenue'), ('预收款', 'advance payments unearned revenue'),
+    ('剩余履约义务', 'remaining performance obligations'), ('采购承诺', 'purchase commitments purchase obligations'),
+    ('未履行的合同', 'remaining performance obligations'), ('没履行的合同', 'remaining performance obligations'),
+    ('无条件采购承诺', 'unconditional purchase obligations'), ('每股收益', 'earnings per share EPS'),
+    ('使用年限', 'useful lives'), ('折旧年限', 'useful lives depreciation'),
+    ('客户应收', 'customer receivables'), ('供应商应收', 'vendor receivables'),
+    ('业绩指引', 'outlook guidance'), ('收入指引', 'revenue guidance'), ('汇率影响', 'foreign exchange impact'),
+    ('外汇风险', 'foreign exchange risk'), ('利润率', 'profit margin'), ('同比', 'year-over-year'),
+    ('非GAAP', 'non-GAAP'), ('工作负载', 'workloads'), ('晶圆', 'wafer fabrication'), ('附件', 'exhibit'),
+    ('预付款', 'advance payment prepayment deposits'), ('积压订单', 'backlog orders'),
+    ('发货', 'shipment shipments shipping'), ('战略', 'strategy'),
+    ('续期', 'renewal extension extended'), ('可观察价格', 'observable price'),
+    ('出口管制', 'export controls'), ('带宽', 'bandwidth'), ('交付周期', 'lead times'),
+    ('供需错配', 'supply demand mismatch'), ('组网', 'networking'), ('网络设备', 'networking equipment'),
+    ('折旧', 'depreciation useful lives'), ('会计估计', 'accounting estimate'),
+    ('养老金', 'pension plans'), ('缴款', 'contribution contributions'),
+    ('回购授权', 'repurchase authorization'), ('运营费用', 'operating expenses'),
+    ('汇率逆风', 'unfavorable foreign exchange'), ('实体店', 'physical stores'),
+    ('财务总监', 'chief financial officer cfo'), ('发射', 'launch'),
+    ('价格上调', 'upward price adjustments'), ('私有公司投资', 'private investments'),
+    ('商业框架协议', 'commercial framework agreement'), ('每吉比特', 'per gigabit'),
+    ('开工不足', 'underutilization underutilized'), ('晶圆厂', 'fab fabrication'),
+    ('芯片', 'chip chips'), ('性能参数', 'performance parameters specifications characteristics'),
+    ('产品净收入', 'product net revenue'), ('能力', 'capability capabilities'),
+    ('补齐', 'adds adding expands strengthens enables'),
+)
+# Query phrases from the user's wording. The first surface can also be sent
+# to a translator as a glossary entry. Alternatives are search wording only.
+SCOPED_PHRASES = (
+    ('金融服务', ('financial services',)),
+    ('租赁期满', ('end of the lease term', 'lease expiration', 'end of a lease')),
+    ('资产支持融资额度', ('asset-based financing facility', 'asset-backed financing facility')),
+    ('担保债务', ('collateral', 'secured debt')),
+    ('经营活动现金流', ('cash flow from operating activities', 'cash provided by operating activities')),
+    ('经营现金流', ('operating cash flow', 'cash provided by operating activities')),
+    ('稀释每股收益', ('diluted earnings per share', 'diluted net EPS')),
+    ('营业利润率', ('operating margin', 'operating profit margin')),
+    ('营业利润', ('operating income', 'operating profit', 'earnings from operations')),
+    ('客户端解决方案集团', ('Client Solutions Group', 'CSG')),
+    ('未归属奖励', ('unvested awards',)),
+    ('未确认薪酬', ('unrecognized compensation',)),
+    ('加权平均', ('weighted-average', 'weighted average')),
+    ('数据中心收入', ('data center revenue',)),
+    ('提前偿还债务', ('debt prepayments', 'debt prepayment')),
+    ('网络分部', ('Networking segment',)),
+)
 STOP = set('the a an of to in on and or for from with both retrieve find preserve please '
            '请 同时 找出 分别 保留 原文 依据 如何 什么 不要 直接'.split())
 
 
-def lexical_surfaces(text):
-    matches = [(zh, en) for zh, en in GLOSSARY if zh in text]
+def lexical_surfaces(text, *, glossary=GLOSSARY):
+    matches = [(zh, en) for zh, en in glossary if zh in text]
     literal = list(dict.fromkeys(t for t in tokenize(text) if t not in STOP))
     # Keep proper names/periods, translate recognized financial concepts, and
     # keep a separate literal route for Chinese sources and unmapped words.
@@ -39,6 +88,20 @@ def lexical_surfaces(text):
                                    [t for _, en in matches for t in tokenize(en)]))
     routes = [translated, literal] if matches and translated else [literal]
     return [r for i,r in enumerate(routes) if r and r not in routes[:i]], matches
+
+
+def scoped_phrases(text):
+    """Match whole reviewed labels before shorter labels on the same span."""
+    matches = []
+    end = 0
+    hits = sorted((match.start(), -len(label), label, surfaces)
+                  for label, surfaces in SCOPED_PHRASES for match in re.finditer(label, text))
+    for start, _, label, surfaces in hits:
+        if start >= end:
+            if (label, surfaces) not in matches:
+                matches.append((label, surfaces))
+            end = start + len(label)
+    return matches
 
 
 def compile_needs(query, plan):

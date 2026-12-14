@@ -21,14 +21,14 @@ export function CapturedFinancialTable({rows}:{rows:CapturedFinancialRow[]}){
       {!!r.inputs?.length&&<details><summary>计算输入与公式</summary><code>{r.formula}</code>
         {r.inputs?.map((v,i)=><p key={v.id||i}>{v.display_label||v.role}：{v.value} {v.unit} · {v.period_start} — {v.period_end}</p>)}
       </details>}
-      {r.sources?.map(s=><p key={s.id}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> · {s.published_at}</p>)}
+      {r.sources?.map(s=><p key={s.id}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a> · {s.published_at}</p>)}
       <details><summary>记录与版本</summary><p>{r.id}</p><p>{r.formula_version||'原始披露'}</p></details>
     </section>)}
     {!!factRows.length&&<table><thead><tr><th>公司 / 指标</th><th>来源原值 / 单位</th><th>期间</th><th>披露与出处</th></tr></thead>
       <tbody>{factRows.map(r=>'selection_id' in r&&<tr key={r.selection_id}>
         <td>{r.ticker}<br/>{r.metric_id}</td><td>{r.value_decimal}<br/>{r.unit}</td>
         <td>{r.period_start||'时点'} — {r.period_end}<br/>FY{r.fiscal_year} {r.fiscal_period}</td>
-        <td>{r.filed_at}<br/><a href={r.citation_url} target="_blank" rel="noreferrer">原始披露 {r.form}</a></td>
+        <td>{r.filed_at}<br/><a href={r.citation_url} target="_blank" rel="noopener noreferrer">原始披露 {r.form}</a></td>
       </tr>)}</tbody>
     </table>}
   </div>;

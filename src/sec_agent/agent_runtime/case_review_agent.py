@@ -568,6 +568,7 @@ class CaseModelAudit(AgentMiddleware):
         self.activity_sink = public_sink
         self.dispatch_guard = dispatch_guard
         self.source_access_check = source_access_check
+        self.public_prose = None
         self.working_note_context = None
         self.context_summary = None
         self.review_execution_control = None
@@ -657,6 +658,11 @@ class CaseModelAudit(AgentMiddleware):
         return result
 
     async def awrap_model_call(self, request, handler):
+        from .response_stream import dispatch_connection
+        with dispatch_connection():
+            return await self._dispatch_model_call(request, handler)
+
+    async def _dispatch_model_call(self, request, handler):
         import asyncio
         from .user_workpaper_context import current_scope_revision_prompt
         guidance = await asyncio.to_thread(self.working_note_context or (lambda: current_scope_revision_prompt(self.actor)))
@@ -685,10 +691,43 @@ class CaseModelAudit(AgentMiddleware):
         size = len(json.dumps({"messages": context_view, "tools": [convert_to_openai_tool(t) for t in request.tools]}, ensure_ascii=False))
         character_basis = "unprojected_messages_and_tool_schemas_not_provider_tokens"
         from .deepseek_structured_agents import ReasoningPreservingChatDeepSeek
-        if isinstance(request.model, ReasoningPreservingChatDeepSeek):
-            payload = request.model._get_request_payload(messages, tools=[convert_to_openai_tool(t) for t in request.tools])
-            size = len(json.dumps(payload, ensure_ascii=False))
+        from .openai_research import ResearchResponses
+        if isinstance(request.model, (ReasoningPreservingChatDeepSeek, ResearchResponses)):
+            tools = [convert_to_openai_tool(t) for t in request.tools]
+
+            def measure(batch):
+                payload = request.model._get_request_payload(batch, tools=tools)
+                return len(json.dumps(payload, ensure_ascii=False))
+
+            size = measure(messages)
             character_basis = "projected_sdk_payload_including_tools_not_provider_tokens"
+            writing = not tools or [t.get("function",{}).get("name") for t in tools]==["SubmitTrackedAnswer"]
+            if self.actor == "conversation" and writing and size > self.basis.max_input_characters:
+                from .conversation_delivery import fit_answer
+                before = size
+                fitted, size, mode = fit_answer(messages, measure, self.basis.max_input_characters)
+                if mode == 'partial':
+                    request = request.override(messages=fitted[1:] if request.system_message else fitted)
+                    messages = fitted
+                    serialized = [m.model_dump(mode='json') for m in fitted]
+                    self.public_sink(dict(kind='stage',event='context',status='completed',actor=self.actor,
+                        recorded_at=datetime.now(timezone.utc).isoformat(),before_characters=before,
+                        input_characters=size,objective='本次成文仅带入部分记录。完整查阅结果和历史仍可回读。'))
+            if (self.actor == "conversation" and size > self.basis.max_input_characters
+                    and getattr(request, "tool_choice", None) != "none"
+                    and any(t.get("function", t).get("name") == "read_saved_result" for t in tools)):
+                from .conversation_delivery import fit_chat_receipts
+                before = size
+                view, size, indexed = fit_chat_receipts(messages, request.state.get("messages", []),
+                    measure=measure, limit=self.basis.max_input_characters, initial=before)
+                if size < before:
+                    request = request.override(messages=view[1:] if request.system_message else view)
+                    serialized = [m.model_dump(mode="json") for m in view]
+                    self.public_sink({"event": "context", "status": "completed", "actor": self.actor,
+                        "recorded_at": datetime.now(timezone.utc).isoformat(),
+                        "before_characters": before, "input_characters": size,
+                        "indexed_receipts": indexed, "provider_call_attempted": False,
+                        "objective": f"已精简查阅回执，{indexed} 份早前原文改为可回读的索引。原记录保留。"})
         call_id = str(uuid4())
         if size > self.basis.max_input_characters:
             self.public_sink({"event": "outcome", "status": "blocked_before_transport_input_limit",
@@ -705,7 +744,16 @@ class CaseModelAudit(AgentMiddleware):
             guard = self.dispatch_guard
             try:
                 prior = await asyncio.to_thread(guard.prepare, request, actor=self.actor, basis=self.basis, profile=self.profile)
-            except DispatchBlocked:
+            except DispatchBlocked as exc:
+                from .response_stream import ResponseFailure
+                if isinstance(exc, ResponseFailure):
+                    self.public_sink(dict(kind='stage', event='generation', actor=self.actor, call_id=call_id,
+                        sequence=1, status='failed', recorded_at=datetime.now(timezone.utc).isoformat(),
+                        **exc.public()))
+                    self.public_sink(dict(event='outcome', actor=self.actor, call_id=call_id,
+                        model=self.profile.model, status='blocked_before_transport_count',
+                        provider_call_attempted=False, recorded_at=datetime.now(timezone.utc).isoformat(),
+                        **exc.public()))
                 if self.review_execution_control:
                     self.review_execution_control.stop('review_dispatch_blocked_no_new_request', request.state)
                 raise
@@ -716,13 +764,23 @@ class CaseModelAudit(AgentMiddleware):
         return await self._execute_model_call(request, handler, serialized, size, character_basis, call_id)
 
     async def _execute_model_call(self, request, handler, serialized, size, character_basis, call_id, replayed=False):
+        from .openai_research import ResearchResponses
+        args = (request, handler, serialized, size, character_basis, call_id, replayed)
+        if not replayed and isinstance(request.model, ResearchResponses):
+            from .generation_activity import Generation
+            stream = Generation(self, call_id, request.state.get("request_summary"))
+            return await stream.execute(self._audit_model_call, *args)
+        return await self._audit_model_call(*args)
+
+    async def _audit_model_call(self, request, handler, serialized, size, character_basis, call_id, replayed):
         # Native LangChain metadata gives the cloud LLM span the same stable ID
         # as the local usage record; no backfill or mutation of historical runs.
         request = request.override(model=request.model.model_copy(update={"metadata": {
             **(request.model.metadata or {}), "fin_call_id": call_id, "fin_actor": self.actor}}))
+        from .model_choices import provider
         common = {"schema_version": "fin_ia_model_call_audit_event_v1_0", "call_id": call_id,
             "role": "specialist", "actor": self.actor, "model_purpose": self.actor,
-            "provider": "deepseek", "model": self.profile.model, "thinking": self.profile.thinking,
+            "provider": provider(self.profile.model), "model": self.profile.model, "thinking": self.profile.thinking,
             "reasoning_effort": self.profile.reasoning_effort if self.profile.thinking == "enabled" else None,
             "input_characters": size,
             "max_input_characters": self.basis.max_input_characters,
@@ -731,7 +789,9 @@ class CaseModelAudit(AgentMiddleware):
             "execution_source": "provider_model", "recorded_at": datetime.now(timezone.utc).isoformat()}
         # Replays still pass the same acceptance checks and output projection,
         # but do not emit a second billable usage/request record.
-        public = (lambda event: None) if replayed else self.public_sink
+        def public(event):
+            if not replayed:
+                self.public_sink({**event, 'recorded_at': datetime.now(timezone.utc).isoformat()})
         private = (lambda event: None) if replayed else self.private_sink
         public({**common, "event": "started", "max_output_tokens": self.basis.max_output_tokens})
         private({"event": "request", "call_id": call_id, "actor": self.actor, "messages": serialized,
@@ -742,11 +802,14 @@ class CaseModelAudit(AgentMiddleware):
         try:
             response = await handler(request)
         except BaseException as exc:
+            from .response_stream import ResponseFailure, classify
+            failure = exc.public() if isinstance(exc, ResponseFailure) else dict(
+                error_code=classify(getattr(exc, '__cause__', None) or exc), error_phase='model')
             private({'event':'provider_error','call_id':call_id,'actor':self.actor,
-                'error_type':type(exc).__name__,'body':getattr(exc,'body',None)})
+                'error_type':type(exc).__name__, **failure})
             public({**common, "event": "outcome", "status": "provider_failed",
                 "usage_reported": False, "error_type": type(exc).__name__,
-                "http_status_code": getattr(exc, "status_code", None), "elapsed_ms": round((perf_counter()-start)*1000, 3)})
+                "http_status_code": getattr(exc, "status_code", None), **failure, "elapsed_ms": round((perf_counter()-start)*1000, 3)})
             # User cancellation still propagates. Expected provider failures
             # have already been recorded by the dispatch guard as unknown.
             from openai import APIError
@@ -777,7 +840,8 @@ class CaseModelAudit(AgentMiddleware):
             from langgraph.config import get_stream_writer
             # Ordinary assistant text / explicit FIN submissions only. Provider
             # reasoning blocks and additional_kwargs never enter this projection.
-            texts = [raw.text] if raw.text.strip() else []
+            prose = self.public_prose(request, raw) if self.public_prose else raw.text
+            texts = [prose] if prose.strip() else []
             texts.extend(p for c in raw.tool_calls if (p := submitted_prose(c["name"], c["args"])))
             from .workpaper_delivery import decode_workpaper_arguments
             for call in raw.invalid_tool_calls:
@@ -792,14 +856,29 @@ class CaseModelAudit(AgentMiddleware):
                 self.activity_sink(event)
                 self.events.append(event)
                 get_stream_writer()(event)
+        if self.actor == 'conversation' and hasattr(request.model, '_get_request_payload') and not replayed:
+            # Audit only after a response and the second authorization check.
+            # Never turn a projection/logging failure into a repeat paid call.
+            try:
+                from .conversation_delivery import receipt_visibility
+                wire = request.model._get_request_payload(
+                    ([request.system_message] if request.system_message else []) + list(request.messages),
+                    tools=[convert_to_openai_tool(t) for t in request.tools])
+                common['receipt_visibility'] = receipt_visibility(request.state, wire, request.messages)
+                common['answer_only'] = not bool(request.tools)
+            except Exception:
+                common['visibility_unavailable'] = True
         public({**common, "event": "outcome", "status": "truncated" if truncated else "incomplete" if incomplete else "success",
             "valid_tool_call_count": len(raw.tool_calls), "invalid_tool_call_count": len(raw.invalid_tool_calls),
+            "max_output_tokens": self.basis.max_output_tokens,
+            **({"error_code": "max_output_tokens"} if truncated else {}),
             "success_scope": "provider_response_only_not_tool_or_task_acceptance",
             "elapsed_ms": round((perf_counter()-start)*1000, 3), **_usage_audit_fields(raw)})
         if truncated:
             if self.review_execution_control:
                 self.review_execution_control.stop('case_review_truncated_no_partial_acceptance', request.state, call_id=call_id, raw=raw, provider_call_attempted=True)
-            raise ValueError("case_review_truncated_no_partial_acceptance")
+            from .generation_activity import OutputLimitError
+            raise OutputLimitError(self.basis.max_output_tokens)
         if incomplete:
             if self.review_execution_control:
                 self.review_execution_control.stop('case_review_incomplete_provider_response', request.state, call_id=call_id, raw=raw, provider_call_attempted=True)
@@ -1605,6 +1684,9 @@ async def open_case_review_composition(*, authority, model_config, api_key, publ
 
 
 def case_chat_model(profile, basis, model_config, api_key, *, context_editing=None, streaming=False):
+    from . import openai_research, model_choices
+    if profile.model in model_choices.RATES:
+        return openai_research.create(profile, basis, api_key, context_editing)
     return ReasoningPreservingChatDeepSeek(model=profile.model, api_key=api_key,
         base_url=model_config.base_url, temperature=0, max_tokens=basis.max_output_tokens,
         timeout=basis.timeout_seconds, max_retries=0, streaming=streaming, stream_usage=streaming, use_responses_api=False,

@@ -21,6 +21,12 @@ class ContextEdit(BaseModel):
     version: int = Field(ge=0)
 
 
+class Decisions(BaseModel):
+    acknowledge: bool = False
+    model_config=ConfigDict(extra="forbid",strict=True)
+    choices:list[bool]=Field(min_length=1,max_length=200000)
+
+
 class WorkingNoteEdit(BaseModel):
     model_config = ConfigDict(extra='forbid')
     note_id: str = Field(min_length=1,max_length=64)
@@ -58,6 +64,7 @@ async def revise_working_note(service, thread_id, owner, body, *, personal_provi
         raise HTTPException(409,'底稿版本已变化，请读取最新版本后再提交意见')
     target = {k:note[k] for k in ('id','title','actor','version')}
     target['workspace'] = str(thread_id)
+    target['review'] = True
     binding = await conversation_key_binding({'owner_id': owner, 'harness': body.harness,
         'personal_provider_key': personal_provider_key}, owner)
     thread = await service.sdk.threads.create(metadata={'surface':SURFACE,'graph':GRAPH,'owner_id':owner, **binding,
@@ -69,7 +76,7 @@ async def revise_working_note(service, thread_id, owner, body, *, personal_provi
         metadata={'surface':SURFACE,'request_message':body.instruction,'model':body.model,
                   'permission_mode':'request_standard','working_note_target':target})
     return {'thread_id':thread['thread_id'],'run_id':run['run_id'],
-            'notice':'已交给该底稿的责任角色处理；修改保留版本，正式报告不会被直接覆盖。'}
+            'notice':'已交给该底稿的责任角色处理；请回到底稿刷新并审阅建议，确认前不改原稿。'}
 
 
 async def working_notes_view(thread_id, owner, *, query="", note_id=None, version=None, offset=0, download=False, checkpoint=None):
@@ -90,7 +97,7 @@ async def working_notes_view(thread_id, owner, *, query="", note_id=None, versio
         if note_id:
             return memory.read(note_id, version=version, offset=offset)
         from sec_agent.agent_runtime.working_memory_search import search_working_papers
-        return {"enabled": True, **search_working_papers(memory,query,offset=offset)}
+        return {"enabled": True, "proposals":memory.proposals(), **search_working_papers(memory,query,offset=offset)}
     try:
         value = await run_in_threadpool(read)
     except (OSError, sqlite3.Error):
@@ -136,3 +143,39 @@ def install_edit_routes(router, prefix, authorize, sdk):
             if parent.get('metadata',{}).get('owner_id','local-pilot')!=current_owner(request): raise HTTPException(404,'底稿不存在')
             thread_id=target['workspace']
         return await edit_working_note(thread_id,current_owner(request),body)
+
+
+    async def review_scope(thread_id,request,write=False):
+        thread=await writable(thread_id,request,during_run=True) if write else await authorize(thread_id,request)
+        owner=current_owner(request)
+        target=thread.get("metadata",{}).get("working_note_target")
+        if target:
+            parent=await sdk.threads.get(target["workspace"])
+            if parent.get("metadata",{}).get("owner_id","local-pilot")!=owner:
+                raise HTTPException(404,"底稿不存在")
+            thread_id=target["workspace"]
+        if not memory_enabled():
+            raise HTTPException(503,"持久底稿未启用")
+        return memory_for({},"reader",owner=owner,workspace=str(thread_id))
+
+    @router.get(prefix+"/{thread_id}/working-notes/proposals")
+    async def pending(thread_id:UUID,request:Request):
+        memory=await review_scope(thread_id,request)
+        rows=await run_in_threadpool(memory.proposals)
+        return {"proposals":[r for r in rows if r["decisions"] is None]}
+
+    @router.get(prefix+"/{thread_id}/working-notes/proposals/{pid}")
+    async def proposal(thread_id:UUID,pid:str,request:Request):
+        memory=await review_scope(thread_id,request)
+        rows=await run_in_threadpool(memory.proposals,pid)
+        if not rows:
+            raise HTTPException(404,"建议不可用")
+        return rows[0]
+
+    @router.post(prefix+"/{thread_id}/working-notes/proposals/{pid}")
+    async def decide(thread_id:UUID,pid:str,request:Request,body:Decisions):
+        memory=await review_scope(thread_id,request,True)
+        try:
+            return await run_in_threadpool(memory.decide,pid,body.choices,body.acknowledge)
+        except ValueError as exc:
+            raise HTTPException(409,str(exc)) from None

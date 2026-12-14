@@ -1,0 +1,151 @@
+.dc-tools {
+  margin: 12px 0 16px;
+}
+.dc-bar,
+.dc-dates,
+.dc-facets,
+.dc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.ff .dc-bar label {
+  flex: 1 1 270px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dc-bar svg {
+  width: 18px;
+  flex: none;
+}
+.dc-facets {
+  position: relative;
+}
+.ff .dc-menu {
+  margin: 0;
+  padding: 0;
+  position: static;
+  border: 0;
+}
+.dc-menu summary {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  padding: 7px 12px;
+  border-radius: 7px;
+}
+.dc-menu[open] summary {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.dc-menu > div {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 9;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(208px, 100%), 1fr));
+  gap: 8px;
+  padding: 16px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 32px #14284822;
+  max-height: min(42vh, 380px);
+  overflow: auto;
+  border-radius: 10px;
+}
+.dc-menu > div > input {
+  grid-column: 1/-1;
+}
+.ff .dc-menu label,
+.ff .dc-dates label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ff .dc-menu label input {
+  width: auto;
+  flex: none;
+  margin: 0;
+}
+.ff .dc-dates label input {
+  width: auto;
+  padding: 5px;
+  margin: 0;
+}
+.dc-meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 15px 24px;
+  line-height: 1.6;
+  margin: 24px 0;
+}
+.dc-meta dt {
+  opacity: 0.72;
+}
+.dc-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.dc-table {
+  overflow: auto;
+  max-height: 51vh;
+}
+.dc-table table {
+  border-collapse: collapse;
+  font-size: 14px;
+  width: 100%;
+}
+.dc-table td {
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  min-width: 60px;
+  white-space: pre-wrap;
+}
+.dc-table td:first-child {
+  min-width: 170px;
+}
+.dc-heading {
+  font-weight: 650;
+}
+.ff .ff-grid aside .dc-bar button {
+  width: auto;
+  display: inline-flex;
+  border: 1px solid var(--line);
+}
+.dc-table td.dc-space {
+  min-width: 0;
+  padding: 0;
+  border-color: transparent;
+}
+.dc-excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.dc-table td:not(.dc-space) {
+  vertical-align: top;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+@media (max-width: 640px) {
+  .dc-meta {
+    gap: 10px;
+  }
+  .dc-table td:first-child:not(.dc-space) {
+    min-width: 112px;
+  }
+  .dc-dates label {
+    justify-content: space-between;
+    width: 100%;
+  }
+}

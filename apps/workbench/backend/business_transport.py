@@ -5,10 +5,11 @@ The receiving service must still check current resource ownership.
 """
 import hashlib
 import json
+import logging
 import os
 import re
 import time
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 from sec_agent.adapters.delegated_http import delegated_ssl_context
@@ -16,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Request
 from starlette.responses import JSONResponse, Response
 
 INTERNAL = '/api/v1/internal-research/'
+_EXECUTION_LIST = re.compile(r'projects/[0-9a-fA-F-]{36}/research-executions')
 _PUBLIC = re.compile(r'(tasks|tasks/[0-9a-f-]{36}(?:/(?:prepare|start|reconcile))?)$')
 _SPACES = re.compile(r'workspaces(?:/(?:organizations|spaces|join)|/organizations/[0-9a-f-]{36}/(?:members|invites|remove-member)|/spaces/[0-9a-f-]{36}/(?:members|resources)|/resources/[0-9a-f-]{36}/revoke)?$')
 _ORG_PROJECTS = re.compile(r'workspaces/projects(?:/[0-9a-f-]{36}(?:/members|/resources(?:/[0-9a-f-]{36})?|/research-drafts(?:/[0-9a-f-]{36}(?:/topic)?)?)?)?$')
@@ -35,8 +37,15 @@ async def space_business_request(owner, method, suffix, body=None):
     base = local_url(os.environ['FINSIGHT_BUSINESS_API_URL'])
     path = '/v1/workspaces/' + suffix
     data = b'' if body is None else json.dumps(body, ensure_ascii=False, separators=(',', ':')).encode()
+    target = urlsplit(suffix)
+    # The authority checks every frozen input on these pages. Allow that
+    # specific read more time even on a cold database. Never retry a request.
+    bindings = (method == 'GET' and _EXECUTION_LIST.fullmatch(target.path) is not None
+                and parse_qs(target.query, keep_blank_values=True).get('include_read_bindings') == ['true'])
+    timeout = httpx.Timeout(15, connect=3, read=30 if bindings else 15)
+    started = time.monotonic()
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(15, connect=3), trust_env=False,
+        async with httpx.AsyncClient(timeout=timeout, trust_env=False,
                 transport=httpx.AsyncHTTPTransport(retries=0, trust_env=False,
                     verify=delegated_ssl_context()), follow_redirects=False) as client:
             response = await client.request(method, base + path, content=data,
@@ -45,7 +54,12 @@ async def space_business_request(owner, method, suffix, body=None):
         if not response.is_success:
             raise HTTPException(response.status_code, value.get('detail', '空间授权未通过'))
         return value
-    except (httpx.HTTPError, ValueError):
+    except (httpx.HTTPError, ValueError) as exc:
+        if bindings:
+            # Exception messages can contain private paths, queries or response bodies.
+            logging.getLogger(__name__).warning(
+                'execution_read_bindings failure=%s elapsed_ms=%d',
+                type(exc).__name__, round((time.monotonic() - started) * 1000))
         raise HTTPException(503, '空间服务不可用，请保留原发布标识并重新读取结果') from None
 
 

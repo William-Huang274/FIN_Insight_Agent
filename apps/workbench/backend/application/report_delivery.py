@@ -84,12 +84,14 @@ def readable_report(report):
     return text, references
 
 
-def markdown_blocks(text, charts=()):
+def markdown_blocks(text, charts=(), *, rich=None):
     from markdown_it import MarkdownIt
     from .report_flow import chart_tokens
-    tokens, placed = chart_tokens(MarkdownIt("commonmark").enable("table"), text, charts)
+    tokens, placed = chart_tokens(rich or MarkdownIt("commonmark").enable("table"), text, charts)
     blocks, index = [], 0
     def plain(token):
+        if rich is not None:
+            return token
         if not token.children:
             return token.content
         return "".join("\n" if t.type in {"softbreak", "hardbreak"} else t.content
@@ -184,7 +186,9 @@ def export_report(report, format, *, review_status="待人工审阅", public_bas
         return pdf_report(report, review_status), "application/pdf"
     text, references = readable_report(report)
     charts = report.get("charts", [])
-    blocks = markdown_blocks(text, charts)
+    from .report_links import portable_markdown, reader_markdown, word_inline, word_reference
+    identifiers = {}
+    blocks = markdown_blocks(text, charts, rich=reader_markdown(identifiers) if format == "docx" else None)
     title = report["title"]
     if format == "md":
         from markdown_it import MarkdownIt
@@ -202,7 +206,7 @@ def export_report(report, format, *, review_status="待人工审阅", public_bas
         body = f"# {title}\n\n{review_status}\n\n" + ''.join(''.join(insertions.get(i, [])) + (lines[i] if i < len(lines) else '') for i in range(len(lines)+1))
         body += ''.join(chart_markdown(chart) for i, chart in enumerate(charts) if i not in placed)
         body += "\n\n## 来源\n\n" + "\n\n".join(references)
-        return body.encode("utf-8"), "text/markdown; charset=utf-8"
+        return portable_markdown(body).encode("utf-8"), "text/markdown; charset=utf-8"
     if format == "docx":
         from docx import Document
         from docx.shared import Inches, Pt, RGBColor
@@ -251,7 +255,7 @@ def export_report(report, format, *, review_status="待人工审阅", public_bas
                     table_row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
                     cells = table_row.cells
                     for column, text in enumerate(row):
-                        cells[column].text = text
+                        word_inline(cells[column].paragraphs[0], text)
                     if index == 0:
                         repeat = OxmlElement("w:tblHeader")
                         table.rows[0]._tr.get_or_add_trPr().append(repeat)
@@ -263,10 +267,14 @@ def export_report(report, format, *, review_status="待人工审阅", public_bas
                             cell._tc.get_or_add_tcPr().append(shade)
                 document.add_paragraph()
             else:
-                document.add_paragraph(value, "Heading " + str(min(3, int(kind[1]))) if kind.startswith("h") else None)
+                paragraph = document.add_paragraph(style="Heading " + str(min(3, int(kind[1]))) if kind.startswith("h") else None)
+                word_inline(paragraph, value)
         document.add_heading("来源", 1)
+        for label, identifier in identifiers:
+            document.add_paragraph(f"{label} · {identifier}")
         for ref in references:
-            paragraph = document.add_paragraph(ref)
+            paragraph = document.add_paragraph()
+            word_reference(paragraph, ref)
             paragraph.paragraph_format.keep_together = True
             paragraph.paragraph_format.line_spacing = 1.1
             paragraph.paragraph_format.space_after = Pt(5)

@@ -51,7 +51,9 @@ def bind_report_charts(charts, source_lookup):
                         not point.source.quote or point.source.literal is None):
                     raise ValueError('prose_chart_point_requires_literal_and_exact_quote; '
                         'source_id alone suffices only for a structured numeric fact or saved calculation')
-                if item.get("result_state") == "numeric_fact" and item.get("unit") != chart.unit:
+                if item.get("project_input") and item["project_input"]["unit"] != chart.unit:
+                    raise ValueError("chart_unit_differs_from_project_input_use_scale_divisor")
+                if item.get("result_state") in ("numeric_fact","sec_observation") and item.get("unit") != chart.unit:
                     raise ValueError("chart_unit_differs_from_numeric_fact_use_scale_divisor")
                 if item.get("arithmetic_verified") is True and item.get("result_state") == "non_authoritative_metric":
                     value = Decimal(item["value_decimal"])

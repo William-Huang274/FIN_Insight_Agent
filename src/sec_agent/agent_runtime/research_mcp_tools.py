@@ -236,10 +236,22 @@ class MCPToolLaneAdapter(AbstractContextManager["MCPToolLaneAdapter"]):
         read_timeout_seconds: float = 60.0,
         source_read_enabled: bool = False,
         organization_sources_only: bool = False,
+        document_sources_only: bool = False,
+        question_lookup=None,
+        history_timeout_seconds: float | None = None,
+        web_timeout_seconds: float | None = None,
     ) -> None:
         self._server = server
+        if question_lookup and (organization_sources_only or not document_sources_only):
+            raise ValueError('question_lookup_requires_private_document_scope')
+        self._question_lookup = question_lookup
+        self._history_timeout = history_timeout_seconds
+        self._web_timeout = web_timeout_seconds
         self._source_read_enabled = source_read_enabled
         self._organization_sources_only = organization_sources_only
+        self._document_sources_only = document_sources_only
+        if document_sources_only and not source_read_enabled:
+            raise ValueError('document_reader_required')
         if organization_sources_only and (not source_read_enabled or run_binding.source_policy != 'organization_fixed_inputs_only'):
             raise ValueError('organization_source_adapter_scope_required')
         self._binding = run_binding
@@ -283,7 +295,7 @@ class MCPToolLaneAdapter(AbstractContextManager["MCPToolLaneAdapter"]):
                     )
                 )
                 required = _TOOLS | ({READ_SOURCE_DOCUMENT_TOOL} if self._source_read_enabled else set())
-                if self._organization_sources_only:
+                if self._organization_sources_only or self._document_sources_only:
                     required = {GET_RESEARCH_METHOD_TOOL, READ_SOURCE_DOCUMENT_TOOL, 'get_research_method', 'calculate_research_metric'}
                 missing = sorted(required.difference(row[0] for row in discovered))
                 if missing:
@@ -480,6 +492,42 @@ class MCPToolLaneAdapter(AbstractContextManager["MCPToolLaneAdapter"]):
             raise MCPToolAdapterError("mcp_method_run_scope_binding_mismatch")
         return scope
 
+    def _read_question_history(self, extra, selection, branch_id, scope, *,
+                               items, states, calls, recoverable_calls):
+        from sec_agent.research_foundation.source_document_navigation import (
+            SourceDocumentRequest, SourceDocumentResult,
+        )
+
+        # Keep the original library result and its immutable identity.
+        # The optional lookup has its own real MCP call and receipt.
+        query = SourceDocumentRequest.model_validate(extra)
+        if selection.source_space != 'library' or (query.source_space, query.operation,
+                query.history_kind) != ('history', 'search', 'related'):
+            raise MCPToolAdapterError('invalid_question_history_lookup')
+        prior = self._call(READ_SOURCE_DOCUMENT_TOOL, {
+            "request": query.model_dump(mode="json"),
+            "branch_id": branch_id,
+            "run_scope": scope.model_dump(mode="json"),
+        })
+        marker = dict(question_history_lookup=True, mcp_receipt_chain=[prior.receipt])
+        if prior.error or prior.content is None:
+            recoverable_calls.append(prior)
+            items.append(dict(result_state='typed_gap', **marker, navigation=dict(
+                notice='Earlier research could not be checked. Coverage unknown.',
+                public_information_gap_proved=False)))
+        else:
+            calls.append(prior)
+            history = SourceDocumentResult.model_validate(prior.content)
+            for row in history.items:
+                if (row.get('source_space') != 'history' or row.get('writer_citable') is not False
+                        or row.get('numeric_fact_authority') is not False):
+                    raise MCPToolAdapterError('question_history_requires_non_evidence')
+                items.append({**row, **marker, 'cell_binding_used': False})
+                states.add(str(row['result_state']))
+            items.append(dict(result_state='typed_gap', **marker, navigation=dict(
+                notice=history.notice, total_matches=history.total_matches,
+                public_information_gap_proved=False)))
+
     def _evidence(
         self,
         lane_task: ToolLaneTask,
@@ -498,6 +546,7 @@ class MCPToolLaneAdapter(AbstractContextManager["MCPToolLaneAdapter"]):
                     raise MCPToolAdapterError("source_document_read_not_authorized")
                 from sec_agent.research_foundation.source_document_navigation import SourceDocumentRequest
                 selection = SourceDocumentRequest.model_validate(raw_request["source_document"])
+                extra = self._question_lookup(selection) if self._question_lookup else None
                 call = self._call(READ_SOURCE_DOCUMENT_TOOL, {
                     "request": selection.model_dump(mode="json"),
                     "branch_id": lane_task.task.branch_id,
@@ -511,12 +560,19 @@ class MCPToolLaneAdapter(AbstractContextManager["MCPToolLaneAdapter"]):
                         items.append({**row, "mcp_receipt_chain": [call.receipt], "cell_binding_used": False})
                         states.add(str(row["result_state"]))
                     items.append({"result_state": "typed_gap", "navigation": {
+                        **({'question_scope': self._question_lookup.checkpoint()}
+                           if self._question_lookup and selection.source_space in {'library', 'history'} else {}),
                         "next_offset": result.next_offset, "total_matches": result.total_matches,
                         "notice": result.notice, "public_information_gap_proved": False,
                         **({'execution_receipt': result.execution_receipt.model_dump(mode='json')}
                            if result.execution_receipt is not None else {}),
                     }, "mcp_receipt_chain": [call.receipt]})
                     states.add("typed_gap")
+                    if extra:
+                        self._read_question_history(
+                            extra, selection, lane_task.task.branch_id, scope,
+                            items=items, states=states, calls=calls, recoverable_calls=recoverable_calls,
+                        )
                 continue
             if "intent" in raw_request or "minimum_route_obligation_id" in raw_request:
                 if self._source_family_compiler is None:
@@ -1183,17 +1239,26 @@ class MCPToolLaneAdapter(AbstractContextManager["MCPToolLaneAdapter"]):
             if "calculation" in request:
                 if set(request) != {"calculation"}:
                     raise MCPToolAdapterError("mcp_calculation_request_fields_invalid")
-                from sec_agent.research_foundation.source_bound_calculator import SourceBoundCalculation
-                calculation = SourceBoundCalculation.model_validate(request["calculation"])
+                from sec_agent.research_foundation.source_bound_calculator import parse_calculation, calculation_rows
+                calculation = parse_calculation(request["calculation"])
                 call = self._call("calculate_research_metric", {"request": calculation.model_dump(mode="json")})
                 calls.append(call)
                 if call.error or call.content is None:
                     continue
-                result = call.content
-                if (result.get("arithmetic_verified") is not True or result.get("numeric_fact_authority") is not False
-                        or result.get("result_state") != "non_authoritative_metric" or not result.get("calculation_id")):
-                    raise MCPToolAdapterError("mcp_calculation_response_invalid")
-                items.append({**result, "fact_id": result["calculation_id"], "mcp_receipt_chain": [call.receipt], "cell_binding_used": False})
+                try:
+                    computed = calculation_rows(call.content)
+                except ValueError as exc:
+                    raise MCPToolAdapterError("mcp_calculation_response_invalid") from exc
+                from sec_agent.research_foundation.period_calculations import public_summary
+                summary = public_summary(call.content)
+                for result in computed:
+                    if (result.get("arithmetic_verified") is not True or result.get("numeric_fact_authority") is not False
+                            or result.get("result_state") != "non_authoritative_metric" or not result.get("calculation_id")):
+                        raise MCPToolAdapterError("mcp_calculation_response_invalid")
+                    if summary:
+                        result = dict(result,table_summary=summary)
+                        summary = {}
+                    items.append({**result, "fact_id": result["calculation_id"], "mcp_receipt_chain": [call.receipt], "cell_binding_used": False})
                 states.add("deterministic_derived_metric")
                 continue
             self._keys(request, _FACT_KEYS, "mcp_fact_request")
@@ -1311,7 +1376,14 @@ class MCPToolLaneAdapter(AbstractContextManager["MCPToolLaneAdapter"]):
                 f"{self._call_sequence:05d}"
             )
         try:
-            result = self._portal.call(self._client.call_tool, name, args)
+            # Dated web discovery can include several sequential publisher lookups.
+            # Keep the ordinary timeout on all other tools and never replay a timed-out call.
+            space = (args.get('request') or {}).get('source_space') if name == READ_SOURCE_DOCUMENT_TOOL else None
+            timeout = {'history': self._history_timeout, 'web': self._web_timeout}.get(space)
+            if timeout:
+                result = self._portal.call(self._client.call_tool, name, args, timeout)
+            else:
+                result = self._portal.call(self._client.call_tool, name, args)
         except Exception as exc:
             diagnostic = {
                 "status": "tool_failure",

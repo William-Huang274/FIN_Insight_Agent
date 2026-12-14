@@ -5,19 +5,7 @@ import base64
 from html import escape
 import io
 import re
-from urllib.parse import urlsplit
-
-from markdown_it import MarkdownIt
-
-
-def safe_url(value):
-    if not isinstance(value, str):
-        return None
-    try:
-        parsed = urlsplit(value)
-        return value if parsed.scheme in {"https", "http"} and parsed.netloc else None
-    except ValueError:
-        return None
+from .report_links import reader_markdown, web_url as safe_url
 
 
 def citation_cards(report):
@@ -152,7 +140,8 @@ code{overflow-wrap:anywhere}footer{font-size:12px;color:var(--muted);padding:22p
 
 def html_report(report, review_status, download_links=None):
     from .report_delivery import chart_png, chart_display_unit, readable_report
-    md = MarkdownIt("commonmark", {"html": False}).enable("table")
+    identifiers = {}
+    md = reader_markdown(identifiers)
     cards = citation_cards(report)
     text, _ = readable_report(report)
     from .report_flow import chart_tokens
@@ -162,7 +151,7 @@ def html_report(report, review_status, download_links=None):
         if token.type == "heading_open":
             anchor = f"section-{len(toc) + 1}"
             token.attrSet("id", anchor)
-            toc.append((anchor, tokens[i+1].content))
+            toc.append((anchor, "".join(t.content for t in tokens[i+1].children or [])))
     # Replace only rendered text nodes, not attributes or code/link targets.
     def references_in_html(value):
         pieces = re.split(r"(<[^>]+>)", value)
@@ -206,6 +195,7 @@ def html_report(report, review_status, download_links=None):
         refs.append(f'<section class="ref" id="ref-{card["number"]}"><h3>[{card["number"]}] 引用依据</h3>'
             + (f'<p>{escape(card["statement"])}</p>' if card["statement"] else "")
             + "".join(sources) + ('<p class="meta">此项为研究说明，未绑定外部来源。</p>' if not sources else "") + "</section>")
+    refs.extend(f'<p class="meta">{escape(label)} · {escape(key)}</p>' for label, key in identifiers)
     navigation = "".join(f'<a href="#{anchor}">{escape(label)}</a>' for anchor, label in toc)
     if figures:
         navigation += '<a href="#report-chart-0">图表与出处</a>'
@@ -245,6 +235,8 @@ def pdf_report(report, review_status):
     from matplotlib import get_data_path
     from .report_delivery import readable_report, chart_png
     regular = Path("C:/Windows/Fonts/msyh.ttc")
+    if not regular.is_file():
+        regular = Path("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc")
     bold = Path("C:/Windows/Fonts/msyhbd.ttc")
     font = "FinCJK" if regular.is_file() else "STSong-Light"
     if font not in pdfmetrics.getRegisteredFontNames():
@@ -266,7 +258,8 @@ def pdf_report(report, review_status):
     heading = ParagraphStyle("Heading", parent=body_style, fontName=bold_font, fontSize=15, leading=23, spaceBefore=19, spaceAfter=12, keepWithNext=True)
     title_style = ParagraphStyle("Title", parent=heading, fontSize=23, leading=34, spaceBefore=0, spaceAfter=19)
     text, _ = readable_report(report)
-    md = MarkdownIt("commonmark", {"html": False}).enable("table")
+    identifiers = {}
+    md = reader_markdown(identifiers)
     def inline(token):
         out = []
         active_link = False
@@ -276,7 +269,11 @@ def pdf_report(report, review_status):
             elif child.type in {"softbreak", "hardbreak"}:
                 out.append("<br/>")
             elif child.type in {"strong_open", "strong_close"}:
-                out.append("<b>" if child.type.endswith("open") else "</b>")
+                if bold_font == font:
+                    # Some Linux CJK families ship only a regular face.
+                    out.append('<font color="#005d63" size="+1">' if child.type.endswith("open") else "</font>")
+                else:
+                    out.append("<b>" if child.type.endswith("open") else "</b>")
             elif child.type in {"em_open", "em_close"}:
                 out.append("<i>" if child.type.endswith("open") else "</i>")
             elif child.type == "link_open":
@@ -345,9 +342,11 @@ def pdf_report(report, review_status):
     for i, chart in enumerate(report.get("charts", []), 1):
         if i-1 not in placed_charts:add_chart(i-1)
     cards = citation_cards(report)
-    if cards:
+    if cards or identifiers:
         story.extend([PageBreak(), para("来源索引", heading),
             para("编号与正文对应；网页阅读版另提供本引用绑定的原文摘录。来源、期间及作者测算保留，导出不构成新的研究确认。", small)])
+    for label, identifier in identifiers:
+        story.append(para(f"{label} · {identifier}", small))
     for card in cards:
         title = "；".join(dict.fromkeys(s["title"] for s in card["sources"])) or "研究说明"
         story.append(para(f'[{card["number"]}] {title}', ParagraphStyle("RefHead",parent=small,fontName=bold_font,spaceBefore=8,keepWithNext=True)))

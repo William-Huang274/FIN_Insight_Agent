@@ -156,7 +156,9 @@ def plan_query(query, metadata, *, policy='conservative.v1'):
     elif forms:
         unresolved.append('multiple_forms_no_form_filter')
     kinds = set()
-    if re.search(r'\bannual\s+reports?\b|年报|年度报告', query, re.IGNORECASE):
+    if re.search(r'\b(?:half[- ]year(?:ly)?|semi[- ]annual|interim\s+reports?)\b|半年报|半年度报告|中期报告|半期報告書', query, re.I):
+        kinds.add('interim')
+    if re.search(r'(?<!semi-)(?<!semi )\bannual\s+reports?\b|(?<!半)年报|(?<!半)年度报告', query, re.IGNORECASE):
         kinds.add('annual')
     if re.search(r'\bquarterly\s+reports?\b|季报|季度报告', query, re.IGNORECASE):
         kinds.add('quarterly')
@@ -248,7 +250,7 @@ def select_planned(metadata, plan):
             if field in wanted:
                 checks.append(row.get(field) == wanted[field] if row.get(field) else None)
         if 'report_kind' in wanted:
-            kind = REPORT_KINDS.get(row.get('form'))
+            kind = REPORT_KINDS.get(row.get('form')) or row.get('report_kind')
             checks.append(kind == wanted['report_kind'] if kind else None)
         if 'annual_report_year' in wanted:
             year = row.get('calendar_annual_year')

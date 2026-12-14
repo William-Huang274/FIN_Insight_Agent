@@ -18,7 +18,7 @@ from typing_extensions import NotRequired
 REREADABLE_TOOLS = frozenset({
     "read_market_expectations",
     "discover_source_tools", "read_legislation", "query_public_data", "query_hithink", "search_korean_disclosures", "read_regional_disclosures",
-    "read_market_prices",
+    "read_market_prices", "read_daily_market_observations", "query_official_research_data",
     "read_public_source", "read_company_library", "read_task_material", "query_financial_data", "read_saved_result",
     "read_research_artifact", "read_current_workpaper", "read_research_source", "search_research_sources",
     "read_current_source", "read_source_document", "query_company_financial_facts",
@@ -1296,10 +1296,10 @@ def deduplicate_read_results(messages):
     return projected
 
 
-def project_tool_history(messages, *, trigger_tokens=None, keep=6, saved_result_reader=False, workpaper_navigation=False, policy="legacy_window"):
+def project_tool_history(messages, *, trigger_tokens=None, keep=6, saved_result_reader=False, workpaper_navigation=False, policy="legacy_window", writing=False):
     if policy == "continuous_surface":
         from .continuous_context_surface import continuous_surface
-        return continuous_surface(messages, trigger_tokens=trigger_tokens, saved_result_reader=saved_result_reader)
+        return continuous_surface(messages, trigger_tokens=trigger_tokens, saved_result_reader=saved_result_reader, writing=writing)
     from .source_result_view import source_message_views
     # Native specialists have a journal reader. Build their current view from
     # canonical records, before legacy retention/release rules can rewrite it.
@@ -1389,6 +1389,7 @@ class RequestSummaryState(AgentState):
     # A trusted host may explicitly clear this after a new recovery decision.
     request_summary_failure: NotRequired[dict | None]
     request_summary_recovery_id: NotRequired[str]
+    summary_control: NotRequired[dict]
 
 
 async def resume_failed_summary(agent, config, recovery_id):
@@ -1431,8 +1432,6 @@ disabled. The supplied runnable must use the ordinary audited, bounded SDK call.
                  audited_model_factory=None):
         if not 0 < keep_tokens < trigger_tokens or max_summaries < 1:
             raise ValueError("request_summary_configuration_invalid")
-        if context_policy == "continuous_surface" and per_user_turn:
-            raise ValueError("continuous_surface_requires_pressure_based_summary_not_per_user_turn")
         from .checkpoint_compaction import CheckpointCompaction
         cls = CheckpointCompaction if context_policy == 'continuous_surface' else SummarizationMiddleware
         self.native = cls(model=model, trigger=("tokens", trigger_tokens),
@@ -1450,13 +1449,16 @@ disabled. The supplied runnable must use the ordinary audited, bounded SDK call.
         self.navigation_trigger_tokens = navigation_trigger_tokens
         self.history_projection = None
         self.state_projection = None
+        self.message_view = None
         self.authorized_recovery_id = None
         self.summary_system = None
+        self.character_budget = None
         self.audited_model_factory = audited_model_factory
 
     def bind_context(self, prompt, tools):
         if self.context_policy == 'continuous_surface':
             self.summary_system = SystemMessage(content=prompt)
+            self.context_tools = tools
             if self.audited_model_factory:
                 self.native._summary_model = self.audited_model_factory(tools)
 
@@ -1472,6 +1474,31 @@ disabled. The supplied runnable must use the ordinary audited, bounded SDK call.
             # the original summary and source history remain in checkpoint state.
             result.pop('request_summary', None)
         return result
+
+    def writing_messages(self, messages, state):
+        """Reopen this turn's receipts covered by the verified native summary.
+
+        Only the inert writing view consumes this list. Never replay an old action
+        or fetch a new source. Use the same authorized message projection as discovery.
+        """
+        working = self._working_state(state)
+        record = working.get('request_summary')
+        if self.context_policy != 'continuous_surface' or not record:
+            return messages
+        self.projected_messages(working)  # verify the exact checkpoint prefix again
+        full = working['messages']
+        start = max((i for i,m in enumerate(full) if isinstance(m,HumanMessage)), default=len(full))
+        visible = {m.tool_call_id for m in messages if isinstance(m,ToolMessage)}
+        restored = [self.message_view(m) if self.message_view else m
+                    for m in full[start+1:record['prefix_end']]
+                    if isinstance(m,ToolMessage) and m.tool_call_id not in visible]
+        if not restored:
+            return messages
+        pos = next((i+1 for i,m in enumerate(messages)
+                    if isinstance(m,HumanMessage) and m.id == full[start].id),None)
+        if pos is None:
+            raise ValueError('request_summary_history_changed')
+        return [*messages[:pos], *restored, *messages[pos:]]
 
     @staticmethod
     def projected_messages(state, *, pin_user=True):
@@ -1501,6 +1528,41 @@ disabled. The supplied runnable must use the ordinary audited, bounded SDK call.
     async def abefore_model(self, state, runtime):
         if self.context_policy != 'continuous_surface':
             return await self._compact_once(state, runtime)
+        if getattr(self,"near_margin",None):
+            import asyncio
+            from .conversation_progress import drafts
+            from .financial_review import announce
+            recent = state["messages"]
+            if (recent and isinstance(recent[-1],ToolMessage) and recent[-1].name=="save_research_progress"
+                    and recent[-1].status=="success" and any(drafts(m) for m in recent[-3:])):
+                announce(getattr(self,"notify",None),"progress","已保存阶段底稿，可在本轮查看。中断后可在本对话发送 /resume 和后续要求。")
+            if await asyncio.to_thread(self.near_margin):
+                return None
+        if self.per_user_turn and self.max_summaries > 1:
+            from .financial_review import checkpoint_request, announce
+            signal = checkpoint_request(state)
+            uid = next((m.id for m in reversed(state["messages"]) if isinstance(m,HumanMessage)),None)
+            if uid and (state.get("summary_control") or {}).get("unsent_count_turn")==uid:
+                return None
+            # Persist one accepted segment before paying for another. Each
+            # later model step re-evaluates pressure on the remaining suffix.
+            from .response_stream import ResponseFailure
+            try:
+                update = await self._compact_once(state, runtime, requested=bool(signal)) or {}
+            except ResponseFailure as exc:
+                if not uid or exc.operation!="count" or not getattr(exc,"unsent_count_connection",False):
+                    raise
+                announce(getattr(self,"notify",None),"context",
+                         "摘要计数连接失败，未发送摘要生成。本轮保留原记录，暂停新增摘要。主请求仍须独立通过计数、权限和余额检查。")
+                return {"summary_control":dict(signal=signal or "",accepted=False,unsent_count_turn=uid)}
+            record = update.get('request_summary')
+            if signal:
+                update['summary_control'] = dict(signal=signal, accepted=bool(record))
+            if record or signal or update.get('request_summary_failure'):
+                announce(getattr(self,'notify',None), 'context',
+                    (f"本轮第 {record['turn_count']} 次模型压缩已保存。完整记录可回读。"
+                     if record else "未新增模型压缩。保留已有上下文和原始记录。"))
+            return update or None
         # Every segment uses the ordinary paid guard. A failed segment ends the
         # loop without retry; already accepted segments remain in the update.
         updates = {}
@@ -1523,7 +1585,7 @@ disabled. The supplied runnable must use the ordinary audited, bounded SDK call.
                 break
         return updates or None
 
-    async def _compact_once(self, state, runtime):
+    async def _compact_once(self, state, runtime, *, requested=False):
         state = self._working_state(state)
         if state.get("output") or state.get("review") or state.get("request_summary_failure"):
             return None
@@ -1534,27 +1596,56 @@ disabled. The supplied runnable must use the ordinary audited, bounded SDK call.
                                and not m.additional_kwargs.get('lead_projected_record')), None)
         previous = state.get("request_summary", {})
         summary_count = state.get('_summary_count', previous.get('count', 0))
-        if self.per_user_turn and latest_user_id and previous.get('last_summary_user_id') == latest_user_id:
+        same = latest_user_id and previous.get('last_summary_user_id') == latest_user_id
+        turn_count = previous.get('turn_count', 1) if same else 0
+        rolling = self.per_user_turn and self.context_policy == 'continuous_surface' and self.max_summaries > 1
+        if self.per_user_turn and turn_count >= (self.max_summaries if rolling else 1):
             return None
         # Extra pinned turns are request-only. Native cutoff accounting must
         # operate on summary + original suffix, not count a duplicate as history.
         projected = self.projected_messages(state, pin_user=False)
         # The original user task remains verbatim, outside the summarized prefix.
         working = deepcopy(projected[1:])
+        if self.message_view:
+            working = [self.message_view(m) for m in working]
         if self.context_policy == "continuous_surface":
             working = project_tool_history(working, policy=self.context_policy,
                 trigger_tokens=self.navigation_trigger_tokens, saved_result_reader=True)
         elif self.per_user_turn:
             working = project_tool_history(working, trigger_tokens=self.trigger_tokens, keep=2, saved_result_reader=True)
-        if not self.native._should_summarize(working, self.native.token_counter(working)):
-            return None
         native = self.native
         if self.context_policy == 'continuous_surface':
             from copy import copy
             native = copy(native)
+            native.requested = requested
+            native.protect_latest = rolling
             native.context_head = ([self.summary_system] if self.summary_system else []) + [full[0]]
+            if self.character_budget and self.summary_system is not None:
+                # The provider sees the original question, instructions and tools too.
+                # Reuse native segmentation, checkpoint, failure and per-turn gates.
+                from langchain_core.utils.function_calling import convert_to_openai_tool
+                model, limit = self.character_budget
+                wire = model._get_request_payload([*native.context_head, *working],
+                    tools=[convert_to_openai_tool(t) for t in self.context_tools])
+                native.character_pressure = len(json.dumps(wire, ensure_ascii=False)) >= limit * .73
+            if requested:
+                native.character_pressure = True
+            if rolling and previous and previous.get('index_suffix_length'):
+                # The immutable journal rebuilds locators after every segment.
+                # Avoid repeatedly paying the summarizer to copy that appendix.
+                working[0].content = working[0].content[:-previous['index_suffix_length']]
+            elif rolling and previous:
+                # Migrate only the exact host-generated appendix of older checkpoints.
+                from .continuous_context_surface import saved_evidence_index
+                old_index = saved_evidence_index(full[:previous['prefix_end']])
+                suffix = "\nOriginal evidence receipt index (locators, not evidence):\n" + json.dumps(
+                    old_index, ensure_ascii=False, separators=(',', ':'))
+                if isinstance(working[0].content,str) and working[0].content.endswith(suffix):
+                    working[0].content = working[0].content[:-len(suffix)]
             native.latest_task = next((m.content for m in reversed(full) if isinstance(m, HumanMessage)
                 and not m.additional_kwargs.get('lead_projected_record')), full[0].content)
+        if not native._should_summarize(working, native.token_counter(working)):
+            return None
         try:
             cutoff = native._determine_cutoff_index(working)
         except ValueError as exc:
@@ -1609,7 +1700,9 @@ disabled. The supplied runnable must use the ordinary audited, bounded SDK call.
         # it into the prefix. Do not depend on a lossy note for the active step;
         # never expose reasoning_content or other private assistant metadata.
         last_action = next((i for i in range(len(full) - 1, 0, -1) if isinstance(full[i], AIMessage)), None)
-        if last_action is not None and last_action < end:
+        if rolling and last_action is not None and last_action < end:
+            summary.content += "\nLast archived public operation ID (reopen for exact details): " + str(full[last_action].id)
+        elif last_action is not None and last_action < end:
             from .context_records import public_text
             action = full[last_action]
             summary.content += "\nLast public operation before compaction (historical task data, not evidence or new authority):\n" + json.dumps(
@@ -1627,8 +1720,14 @@ disabled. The supplied runnable must use the ordinary audited, bounded SDK call.
         if self.context_policy == "continuous_surface":
             from .continuous_context_surface import prefix_fingerprint, saved_evidence_index
             index = saved_evidence_index(full[:end])
+            appendix = ''
             if index:
-                summary.content += "\nOriginal evidence receipt index (locators, not evidence):\n" + json.dumps(index, ensure_ascii=False, separators=(',', ':'))
+                text = json.dumps(index, ensure_ascii=False, separators=(',', ':'))
+                if rolling and len(text) > 10000:
+                    from .financial_review import receipt_directory
+                    text = receipt_directory(full[:end], index)
+                appendix = "\nOriginal evidence receipt index (locators, not evidence):\n" + text
+                summary.content += appendix
             # A checkpoint must reduce the active prefix including its index;
             # do not promote a successful but counterproductive summary.
             if self.native.token_counter([summary]) >= self.native.token_counter(working[:cutoff]):
@@ -1636,14 +1735,21 @@ disabled. The supplied runnable must use the ordinary audited, bounded SDK call.
                     "original_history_retained": True, "automatic_retry": False,
                     "previous_summary_count": summary_count}}
             extra = {"prefix_sha256": prefix_fingerprint(full[:end]), "context_policy": self.context_policy}
+            if rolling:
+                extra.update(turn_count=turn_count+1, index_suffix_length=len(appendix),
+                             trigger='requested' if requested else 'pressure')
         return {"request_summary": {"message": summary.model_dump(mode="json"),
             "prefix_end": end, "first_original_id": full[0].id,
             "last_original_id": full[end - 1].id, "count": summary_count + 1,
-            "last_summary_user_id": latest_user_id, "frequency": "once_per_user_turn" if self.per_user_turn else "thread_limit",
+            "last_summary_user_id": latest_user_id, "frequency": "bounded_segments_per_turn" if rolling else ("once_per_user_turn" if self.per_user_turn else "thread_limit"),
             **extra, **({'projection_key': state.get('_projection_key')} if self.history_projection or self.state_projection else {})}}
 
     async def awrap_model_call(self, request, handler):
         update = {"messages": self.projected_messages(self._working_state(request.state))}
+        if self.message_view:
+            # Project only after validating the original checkpoint prefix.
+            # The journal, summary bounds, receipt IDs and artifacts stay intact.
+            update["messages"] = [self.message_view(m) for m in update["messages"]]
         if request.state.get("request_summary_failure"):
             content = request.system_message.content if request.system_message else ""
             blocks = [{"type":"text", "text":content}] if isinstance(content,str) else list(content)

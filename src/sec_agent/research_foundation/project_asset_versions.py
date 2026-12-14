@@ -16,7 +16,7 @@ class RevisionConflict(ValueError):
     pass
 
 
-def register_revision(db, scope, child, revision):
+def register_revision(db, scope, child, revision, *, research_edition=False):
     """Called inside the attachment insert transaction, so failure leaves no orphan."""
     parent = revision['parent']
     if revision['change_kind'] not in {'correction', 'new_period'} or len(revision.get('note', '')) > 500:
@@ -26,6 +26,8 @@ def register_revision(db, scope, child, revision):
         raise KeyError('资料不属于当前项目')
     require_active(access_state(db, scope, 'document', parent))
     origin = db.execute('SELECT origin FROM attachment_origins WHERE object_id=?', (parent,)).fetchone()
+    if origin and json.loads(origin[0]).get('ongoing_research') and not research_edition:
+        raise RevisionConflict('请从持续研究入口修改该版本，保留模型、来源和采纳记录。')
     if origin and json.loads(origin[0]).get('research_origin'):
         raise RevisionConflict('研究成果请在原任务修订后另存，保留原生报告版本记录。')
     captured = json.loads(origin[0]).get('asset_capture') if origin else None

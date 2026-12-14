@@ -2,6 +2,16 @@
 from datetime import date
 import json
 
+SCOPED_SEC_INSTRUCTION = (
+    'Rank excerpts by whether they directly and fully provide the requested evidence. '
+    'Verify the entity, business object, reporting period and accounting basis in the excerpt. '
+    'Distinguish actual results, forecasts, comparison periods, balances and changes. '
+    'When the question requests a specific reported amount, prefer the exact source value '
+    'with the matching label and unit over a rounded summary of the same measure. '
+    'Use document metadata to identify the filing; determine the fact period from the '
+    'statement, table headers or explicit note. A responsive table note can be direct evidence.'
+)
+
 
 def with_document_context(rows, metadata):
     """metadata must come from the verified, immutable source catalog."""

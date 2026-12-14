@@ -18,7 +18,7 @@ def original_filing_key(url):
             or parsed.username or parsed.password or parsed.query or parsed.fragment
             or parsed.netloc not in {'sec.gov', 'www.sec.gov'}):
         return None
-    if not re.fullmatch(r'/Archives/edgar/data/[0-9]+/[0-9]{18}/[A-Za-z0-9_.-]+\.html?', parsed.path):
+    if not re.fullmatch(r'/Archives/edgar/data/[0-9]+/[0-9]{18}/[A-Za-z0-9_.-]+\.(?i:html?|xml|pdf)', parsed.path):
         return None
     return 'https://www.sec.gov' + parsed.path
 

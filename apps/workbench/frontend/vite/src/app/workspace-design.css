@@ -129,3 +129,7 @@
 @media(max-width:760px){.fs-outline-grid .fs-tree-root{display:block;padding:18px}.fs-outline-grid .fs-tree-root p{margin:10px 0}.fs-outline-grid .fs-tree-guide{margin-top:12px}.fs-workspace .fs-outline-grid .fs-node-card{min-height:160px}}
 
 .fs-answer-exports{display:flex;gap:10px;margin-top:12px}.fs-answer-exports a{font-size:13px;padding:5px 12px;border:1px solid #d8deee;border-radius:8px;text-decoration:none;background:#fff}.fs-approval-jump{border:1px solid #aeb8ef;background:#eef0ff;color:#304abe;padding:8px 14px;border-radius:8px;margin-bottom:10px}.fs-assistant-approval article{background:white;border:1px solid #e1e5f0;border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+.session-budget{margin:9px 0;padding:9px 12px;border:1px solid var(--border,#dbe2ed);border-radius:8px;font-size:13px;line-height:1.6}
+.session-budget[data-ready=false]{border-left:3px solid #c58824}
+.session-budget[data-ready=true]{border-left:3px solid #2d9077}
+.fs-assistant-main .session-budget{grid-column:1/-1}

@@ -45,7 +45,10 @@ class ContextOrientationMiddleware(AgentMiddleware):
             notice+='\nHistory has a compressed request view. Reconcile current instructions and relevant original records before continuing.'
         content=request.system_message.content if request.system_message else ''
         blocks=[{'type':'text','text':content}] if isinstance(content,str) else list(content)
-        return request.override(system_message=SystemMessage(content=[*blocks,{'type':'text','text':notice}]))
+        block = {'type':'text','text':notice}
+        if getattr(getattr(request, "model", None), "model_name", None) in ("gpt-6.2-sol", "gpt-6.3-astra"):
+            block["fin_request_only"] = True
+        return request.override(system_message=SystemMessage(content=[*blocks,block]))
 
     def wrap_model_call(self,request,handler):
         return handler(self.orient(request))

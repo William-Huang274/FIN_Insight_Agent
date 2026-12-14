@@ -11,7 +11,7 @@ export default function MetricReviewPanel({reviews,onSource}:{reviews:MetricRevi
     <div className="mr-list">{reviews.map(r=><article key={r.id}>
       <header><strong>{r.field_label||r.field}</strong><span data-outcome={r.outcome}>{labels[r.outcome]||r.outcome}</span></header>
       <p>{r.reason}</p><dl><dt>使用规则</dt><dd>{r.comparison_rule}</dd><dt>后续处理</dt><dd>{r.next_action}</dd></dl>
-      <details><summary>核查依据 · {r.reviewed_materials.length} 份 · {r.reviewed_at}</summary><ul>{r.reviewed_materials.map((s,i)=><li key={s.url+i}>{s.source_id?<button onClick={()=>onSource(s.source_id!)}>{s.title} ↗</button>:<a href={s.url} target="_blank" rel="noreferrer">{s.title} ↗</a>}<small>{Array.isArray(s.sections)?s.sections.join('、'):s.sections}{s.periods?.length?' · '+s.periods.join('、'):''}</small></li>)}</ul></details>
+      <details><summary>核查依据 · {r.reviewed_materials.length} 份 · {r.reviewed_at}</summary><ul>{r.reviewed_materials.map((s,i)=><li key={s.url+i}>{s.source_id?<button onClick={()=>onSource(s.source_id!)}>{s.title} ↗</button>:<a href={s.url} target="_blank" rel="noopener noreferrer">{s.title} ↗</a>}<small>{Array.isArray(s.sections)?s.sections.join('、'):s.sections}{s.periods?.length?' · '+s.periods.join('、'):''}</small></li>)}</ul></details>
     </article>)}</div>
   </details>;
 }

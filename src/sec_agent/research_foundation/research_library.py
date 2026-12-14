@@ -3,17 +3,62 @@
 No model extraction or paid corpus rebuild. Edges are retrieval candidates, not
 proof of a causal/financial claim. Publication is explicit and never in-place.
 """
+from collections import Counter, deque
 from contextlib import closing
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 import sqlite3
 import os
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from threading import RLock
 
 from .research_snapshot import ResearchSnapshot, build_snapshot
 from .source_document_navigation import SourceDocumentResult, SourceExecutionReceipt
+
+
+def _match_span(body, query, width):
+    """Prefer a phrase, then the tightest cluster covering the most literal terms."""
+    terms = list(dict.fromkeys(word.strip('“”"') for word in query.split()))
+    terms = [word for word in terms if word]
+    if not terms:
+        return None
+    phrase = re.search(r'\s+'.join(map(re.escape, terms)), body, re.IGNORECASE)
+    if phrase:
+        return phrase.span()
+
+    # Retrieval can match only some terms, or return a semantic neighbour.
+    # Offsets come from the original Unicode text, even when case folding expands it.
+    pattern = '|'.join(re.escape(word) for word in sorted(terms, key=len, reverse=True))
+    window, counts, best, span = deque(), Counter(), (0, 0), None
+    for match in re.finditer(pattern, body, re.IGNORECASE):
+        term = match.group().casefold()
+        window.append((match.start(), term))
+        counts[term] += 1
+        while len(window) > 1 and (match.end() - window[0][0] > width or counts[window[0][1]] > 1):
+            _, first = window.popleft()
+            counts[first] -= 1
+            if not counts[first]:
+                del counts[first]
+        score = (len(counts), window[0][0] - match.end())
+        if score > best:
+            best, span = score, (window[0][0], match.end())
+    return span
+
+
+def _search_preview(node, query):
+    """A verbatim navigation excerpt. Only a subsequent eligible read can supply evidence."""
+    body, width = node['body'], 420
+    span = _match_span(body, query, width)
+    padding = max(0, width - (span[1] - span[0])) // 3 if span else 0
+    start = max(0, min(span[0] - padding if span else 0, len(body) - width))
+    end = min(len(body), start + width)
+    readback = dict(source_space='library', operation='read', document_id=node['source_id'], node_id=node['id'])
+    if len(body) > 24000:
+        readback['max_characters'] = min(80000, len(body))
+    return dict(preview=body[start:end], preview_start=start, preview_end=end,
+                match_offset=span[0] if span else None, readback=readback)
 
 
 def digest_file(path):
@@ -128,6 +173,29 @@ def publish_library(target, snapshot_paths, *, public_sources_confirmed=False, p
     return manifest
 
 
+def _preceding_grid(text):
+    """Return only the most recent adjacent duration/year header of a continued table."""
+    lines = text.splitlines()
+    for index in range(len(lines)-1, -1, -1):
+        line = lines[index].strip()
+        if not line:
+            continue
+        if "|" not in line or len(line) > 800:
+            return []
+        cells = [x.strip() for x in line.split("|") if x.strip()]
+        if cells and all(re.fullmatch(r"20\d{2}", x) for x in cells):
+            for prior in reversed(lines[max(0,index-4):index]):
+                if not prior.strip(" \t|"):
+                    continue
+                if re.search(r"months ended", prior, re.I) and len(prior) <= 240:
+                    return [prior.strip(),line]
+                break
+            return []
+        if re.search(r"months ended|years ended|unaudited|statements? of", line, re.I):
+            return []
+    return []
+
+
 class ResearchLibrary(ResearchSnapshot):
     required_state = 'published_public_library.v1'
 
@@ -151,7 +219,12 @@ class ResearchLibrary(ResearchSnapshot):
         if not self.has_retrieval_chunks:
             return super().search(terms,as_of,source_ids=source_ids,limit=limit)
         if not terms or not 1<=limit<=40:raise ValueError('empty_terms_or_invalid_limit')
-        eligible=[s['id'] for s in self.catalog(as_of) if s['eligible'] and (not source_ids or s['id'] in source_ids)]
+        if source_ids and len(source_ids) == 1:
+            # A version-bound lookup should not decode the entire source catalog.
+            rows = self._query('SELECT * FROM sources WHERE id=?', tuple(source_ids))
+            eligible = [r['id'] for r in rows if self._source(r, as_of)['eligible']]
+        else:
+            eligible=[s['id'] for s in self.catalog(as_of) if s['eligible'] and (not source_ids or s['id'] in source_ids)]
         if not eligible:return []
         expression=' OR '.join('"'+str(t).replace('"','""')+'"' for t in terms)
         return self.chunks_by_ids(self.search_chunk_ids(expression, eligible, limit=limit))
@@ -184,13 +257,81 @@ class ResearchLibrary(ResearchSnapshot):
                 'SELECT * FROM retrieval_chunks WHERE id IN (' + ','.join('?' for _ in batch) + ')', batch))
         return [found[cid] for cid in ids if cid in found]
 
+    def _document_hits(self, document_id, terms, as_of):
+        """Only after read() has admitted this document. Keep rank traversal local."""
+        if self.has_retrieval_chunks:
+            size, = self._query(
+                "SELECT count(*) AS n, sum(length(body)+length(context)) AS chars "
+                "FROM retrieval_chunks WHERE source_id=?", (document_id,))
+            if 0 < size["n"] <= 2000 and size["chars"] <= 4000000:
+                parts = self._query("SELECT id,context,body FROM retrieval_chunks "
+                                    "WHERE source_id=? ORDER BY rowid", (document_id,))
+                words = list(dict.fromkeys(t.replace('"', '""') for t in terms))
+                expr = ' OR '.join('"' + t + '"' for t in words)
+                with closing(sqlite3.connect(":memory:")) as local:
+                    local.execute("CREATE VIRTUAL TABLE hits USING fts5(id UNINDEXED,context,body)")
+                    local.executemany("INSERT INTO hits VALUES(?,?,?)",
+                                      ((p["id"], p["context"], p["body"]) for p in parts))
+                    ids = [row[0] for row in local.execute(
+                        "SELECT id FROM hits WHERE hits MATCH ? ORDER BY bm25(hits,0,0.3,1.0),rowid LIMIT 40",
+                        (expr,))]
+                return self.chunks_by_ids(ids)
+        return self.search(terms, as_of, source_ids=[document_id], limit=40)
+
+    def _next_fragment(self, chunk):
+        """Look across a split only with an unambiguous shared text boundary."""
+        if not chunk.get("parent_id") or not re.search(r"[^\W\d_]\s*$", chunk["body"]):
+            return None
+        parents = self._query("SELECT locator FROM passages WHERE id=? AND source_id=? AND length(body)=?",
+                              (chunk["parent_id"], chunk["source_id"], chunk["char_end"]))
+        part = parents and re.fullmatch(r"text-part:(\d+)", parents[0]["locator"] or "")
+        if not part:
+            return None
+        candidates = self._query(
+            "SELECT c.* FROM passages p JOIN retrieval_chunks c ON p.id=c.parent_id "
+            "AND c.source_id=p.source_id WHERE p.source_id=? AND p.locator=? "
+            "AND c.char_start=0 AND c.ordinal=0 LIMIT 2",
+            (chunk["source_id"], f"text-part:{int(part[1])+1}"))
+        if len(candidates) != 1:
+            return None
+        following = candidates[0]
+        left, right = chunk["body"], following["body"]
+        # A repeated heading alone cannot establish continuity. Keep both original IDs.
+        if any(left.endswith(right[:k]) and len(right[:k].strip()) >= 64
+               for k in range(min(len(left), len(right)-1, 1024), 63, -1)):
+            return following
+        return None
+
+    def _continued_headers(self, chunk):
+        # Read only within the eligible version. Never scan a neighboring company,
+        # filing or an unordered collection of parent passages.
+        if "|" not in chunk["body"][:400]:
+            return []
+        parent = self._query("SELECT locator, substr(body,1,?) AS fragment FROM passages "
+                             "WHERE id=? AND source_id=?",
+                             (chunk["char_start"], chunk["parent_id"], chunk["source_id"]))
+        if not parent:
+            return []
+        prefix = parent[0]["fragment"]
+        part = re.fullmatch(r"text-part:(\d+)", parent[0]["locator"] or "")
+        if part and int(part[1]) and len(prefix) < 12000:
+            prior = self._query("SELECT substr(body,-12000) AS tail FROM passages "
+                                "WHERE source_id=? AND locator=? LIMIT 2",
+                                (chunk["source_id"], f"text-part:{int(part[1])-1}"))
+            if len(prior) == 1:
+                prefix = prior[0]["tail"] + "\n" + prefix
+        return _preceding_grid(prefix[-12000:])
+
     def read(self, source_id, as_of, *, start=0, limit=8):
-        result=super().read(source_id,as_of,start=start,limit=limit)
-        if self.has_retrieval_chunks and result['status']=='readable':
-            rows=self._query('SELECT c.* FROM retrieval_chunks c JOIN passages p ON p.id=c.parent_id WHERE c.source_id=? ORDER BY p.rowid,c.ordinal LIMIT ? OFFSET ?',
-                            (source_id,limit+1,start))
-            result.update(items=rows[:limit],next_start=start+limit if len(rows)>limit else None)
-        return result
+        if not self.has_retrieval_chunks:
+            return super().read(source_id,as_of,start=start,limit=limit)
+        # Page identifiers first. Fetch bodies only for the selected window.
+        return self._read_window(source_id,as_of,start,limit,
+            'WITH page AS MATERIALIZED (SELECT c.rowid AS rid,p.rowid AS parent_order,c.ordinal '
+            'FROM retrieval_chunks c JOIN passages p ON p.id=c.parent_id WHERE c.source_id=? '
+            'ORDER BY p.rowid,c.ordinal LIMIT ? OFFSET ?) '
+            'SELECT c.* FROM page JOIN retrieval_chunks c ON c.rowid=page.rid '
+            'ORDER BY page.parent_order,page.ordinal')
 
     def graph_search(self, entity_id, as_of, *, depth=1, max_edges=80, predicates=(), direction='both', review='all'):
         if depth not in {1, 2}:
@@ -281,6 +422,50 @@ class ResearchLibrary(ResearchSnapshot):
             row.setdefault('readback', {'source_space':'library','operation':'read','document_id':row['source_id']})
         return {'status':'ok','edges':list(found.values()),'truncated':truncated}
 
+    @cached_property
+    def _filing_ids(self):
+        # Index identities once per immutable release. Never match by a similar
+        # company title, nearby date or the most recent filing instead.
+        result = {}
+        for row in self._query(
+                "SELECT id, json_extract(metadata, '$.accession') AS accession, "
+                "json_extract(metadata, '$.entity_id') AS issuer FROM sources "
+                "WHERE access_state='readable' AND json_valid(metadata) "
+                "AND json_extract(metadata, '$.category')='filing'"):
+            key = row['issuer'], row['accession']
+            if all(isinstance(part, str) and part for part in key):
+                result[key] = row['id'] if key not in result else None
+        return result
+
+    def _original_routes(self, rows, as_of, *, filings):
+        """Point to the exact document when known. A data row never counts as reading it."""
+        eligible = {}
+        for row in rows:
+            accession = row.get('accession')
+            if filings and (not accession or not row.get('entity_id')):
+                continue
+            doc = self._filing_ids.get((row.get('entity_id'), accession)) if filings else row.get('source_id')
+            if not doc:
+                continue
+            if doc not in eligible:
+                table = 'retrieval_chunks' if self.has_retrieval_chunks else 'passages'
+                source = self._query('SELECT * FROM sources WHERE id=?', (doc,))
+                eligible[doc] = bool(source and self._source(source[0], as_of)['eligible'] and
+                                     self._query(f'SELECT 1 FROM {table} WHERE source_id=? LIMIT 1', (doc,)))
+            if not eligible[doc]:
+                continue
+            term = row.get('business_scope') or row.get('raw_label') or row.get('label')
+            # A financial taxonomy label often never appears in the filing. A
+            # losslessly abbreviated amount is a search hint only. The original
+            # value, units, period and all authority flags remain unchanged.
+            amount = str(row.get('value', ''))
+            if filings and row.get('unit') == 'USD' and re.fullmatch(r'-?[1-9][0-9]{3,18}000000', amount):
+                term = format(abs(int(amount)) // 1_000_000, ',')
+            route = dict(source_space='library', document_id=doc, operation='outline', limit=4)
+            if isinstance(term, str) and 0 < len(term.strip()) <= 200:
+                route.update(operation='search', query=term.strip())
+            row['original_lookup'] = route
+
     def navigate(self, request, as_of):
         if _file_identity(self.path) != self._release_stat:
             raise ValueError('published_library_changed_during_run')
@@ -294,6 +479,21 @@ class ResearchLibrary(ResearchSnapshot):
             if not any(e['id']==request.entity_id for e in entities):
                 needle=request.entity_id.casefold().removeprefix('company::')
                 alias_ids={a['entity_id'] for a in self._query('SELECT alias,entity_id FROM aliases') if a['alias'].casefold()==needle}
+                # A full exchange symbol can select a single catalog entry only
+                # when both indexes agree. Never infer an identity from rank,
+                # a partial name, a translated label or an ambiguous symbol.
+                if (len(alias_ids) == 1 and request.entity_id.isascii()
+                        and request.entity_id == request.entity_id.upper()
+                        and self._query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='company_cards'")):
+                    cards = {c['entity_id'] for c in self._query(
+                        'SELECT entity_id FROM company_cards WHERE upper(ticker)=?', (request.entity_id,))}
+                    target = next(iter(alias_ids))
+                    if cards == alias_ids and any(e['id'] == target and e['kind'] == 'company' for e in entities):
+                        # Issue and retain the normal receipt for the canonical request.
+                        page = self.navigate(request.model_copy(update={'entity_id': target}), as_of)
+                        return page.model_copy(update={'notice': (
+                            f'Catalog ticker {request.entity_id} resolved to {target} in this release. '
+                            'Verify the issuer, period and reporting scope in the original. ' + page.notice)})
                 suggestions=[{'result_state':'retrieval_candidate','entity_id':e['id'],**e,'identity_match':'suggestion_only_copy_exact_id_then_retry'} for e in entities if e['id'] in alias_ids or needle in (e['name']+' '+e['id']).casefold()]
                 return self._result(request,suggestions[:request.limit],'unknown_entity_use_suggested_exact_id',total=len(suggestions),next_offset=None)
             if request.operation == 'company':
@@ -312,6 +512,8 @@ class ResearchLibrary(ResearchSnapshot):
                     period_kind=request.metric_period_kind,frequency=request.metric_frequency,alignment=request.metric_alignment,
                     date_start=request.date_start.isoformat() if request.date_start else '',date_end=request.date_end.isoformat() if request.date_end else '',
                     offset=request.offset,limit=request.limit)
+                page = {**page, 'items': [dict(row) for row in page.get('items', [])]}
+                self._original_routes(page['items'], as_of, filings=False)
                 return self._result(request,[{'result_state':'retrieval_candidate','dataset_kind':'metric_dataset','numeric_fact_authority':False,**page}],
                     'ok',total=page['total'],next_offset=page.get('next_offset'))
             if request.data_kind=='disclosures':
@@ -327,11 +529,16 @@ class ResearchLibrary(ResearchSnapshot):
                                date_start=request.date_start.isoformat() if request.date_start else '',date_end=request.date_end.isoformat() if request.date_end else '')
             if not page['items'] and request.query:
                 return self._result(request,[{'result_state':'typed_gap','query_contract':'literal substring, not natural language; dates and metric descriptions are not parsed','original_query':request.query,'retry_arguments':{'source_space':'library','operation':'data','entity_id':request.entity_id,'data_kind':request.data_kind,**({'data_group':request.data_group} if request.data_group else {}),**({'account_path':request.account_path} if request.account_path else {}),**({'fiscal_year':request.fiscal_year} if request.fiscal_year is not None else {}),**({'fiscal_period':request.fiscal_period} if request.fiscal_period else {}),**({'derived_view':request.derived_view,'date_start':request.date_start.isoformat() if request.date_start else None,'date_end':request.date_end.isoformat() if request.date_end else None} if request.data_kind=='derived' else {}),'query':'','limit':3},'public_information_gap_proved':False}],'filter_no_match',total=0,next_offset=None)
+            if request.data_kind == 'financial':
+                page = {**page, 'items': [dict(row) for row in page['items']]}
+                self._original_routes(page['items'], as_of, filings=True)
             return self._result(request,[{'result_state':'retrieval_candidate','numeric_fact_authority':False,**r} for r in page['items']],'ok',total=page['total'],next_offset=page['next_offset'])
         status = 'ok'
         if request.operation == 'catalog':
             rows = [{'result_state': 'retrieval_candidate', 'entity_id': e['id'], **e,
                 'entity_navigation': {
+                    **({'financial': {'source_space': 'library', 'operation': 'data', 'entity_id': e['id'],
+                                      'data_kind': 'financial', 'limit': 8}} if e['kind'] == 'company' else {}),
                     'related': {'source_space': 'library', 'operation': 'related', 'entity_id': e['id'],
                                 'graph_depth': 1, 'graph_review': 'reviewed', 'limit': 8},
                     'sources': {'source_space': 'library', 'operation': 'company', 'entity_id': e['id'],
@@ -377,7 +584,7 @@ class ResearchLibrary(ResearchSnapshot):
                 'publication_date': source_details[p['source_id']]['published_at'],
                 'source_vintage': source_details[p['source_id']]['vintage'],
                 'source_known_at': json.loads(source_details[p['source_id']]['metadata'] or '{}').get('known_at'),
-                'node_id': p['id'], 'preview': p['body'][:500], 'digest': p['digest'], 'retrieval':retrieval,
+                'node_id': p['id'], **_search_preview(p, request.query), 'digest': p['digest'], 'retrieval':retrieval,
                 **({'candidate_ranks':p['candidate_ranks'],'rerank_score':p.get('rerank_score')} if 'candidate_ranks' in p else {}),
                 **({'parent_node_id':p['parent_id'],'source_char_start':p['char_start'],'source_char_end':p['char_end'],
                     'context':p['context'],'chunk_kind':p['kind']} if p.get('parent_id') else {})}
@@ -407,10 +614,16 @@ class ResearchLibrary(ResearchSnapshot):
                 'readback':{'source_space':'library','operation':'read','document_id':o['source_id']}}
                 for o in self.observations(request.entity_id,as_of)]
         else:
-            result = self.read(request.document_id, as_of, start=request.offset, limit=request.limit)
+            focused = bool(request.query.strip() and not request.node_id and request.operation == "read")
+            result = self.read(request.document_id, as_of, start=0 if focused else request.offset,
+                               limit=1 if focused else request.limit)
             status = result['status']
             source = result.get('source', {})
             passages = result['items']
+            if focused and status == "readable":
+                hits = self._document_hits(request.document_id, request.query.split(), as_of)
+                hits = [p for p in hits if p["source_id"] == request.document_id]
+                passages = hits[request.offset:request.offset+request.limit]
             if request.node_id:
                 # Exact node lookup is independent of document pagination.
                 passages = self._query('SELECT * FROM passages WHERE id=? AND source_id=?', (request.node_id, request.document_id)) if status == 'readable' else []
@@ -424,6 +637,11 @@ class ResearchLibrary(ResearchSnapshot):
                             (request.node_id[len('PASSAGE::'):],request.document_id))
                 if not passages and status == 'readable':
                     status = 'unknown_node'
+            adjacent = None
+            if request.node_id and request.operation == "read" and len(passages) == 1:
+                adjacent = self._next_fragment(passages[0])
+                if adjacent and request.limit > 1:
+                    passages = [passages[0], adjacent]
             rows = []
             used = 0
             for p in passages:
@@ -438,6 +656,9 @@ class ResearchLibrary(ResearchSnapshot):
                         'node_id': p['id'], 'locator': p['locator'], 'source_url': source['url'], 'content_sha256': p['digest']},
                     'publication_date': source['published_at'], 'authority_note': 'Source text; preserve population, period, unit and qualifiers. Graph edges do not confer authority.'})
                 if p.get('parent_id'):
+                    headers = self._continued_headers(p)
+                    if headers:
+                        rows[-1]["statement_headers"] = headers
                     rows[-1].update(parent_node_id=p['parent_id'],source_char_start=p['char_start'],source_char_end=p['char_end'],
                         context=p['context'],chunk_kind=p['kind'],chunk_flags=json.loads(p['flags']),
                         parent_readback={'source_space':'library','operation':'read','document_id':p['source_id'],'node_id':p['parent_id']})
@@ -445,6 +666,11 @@ class ResearchLibrary(ResearchSnapshot):
                         (p['parent_id'],p['ordinal']-1,p['ordinal']+1))
                     rows[-1]['context_readbacks']=[{'direction':'previous' if n['ordinal']<p['ordinal'] else 'next',
                         'source_space':'library','operation':'read','document_id':p['source_id'],'node_id':n['id']} for n in neighbors]
+                    if adjacent and p["id"] != adjacent["id"]:
+                        rows[-1]["context_readbacks"].append(dict(direction="next",source_space="library",
+                            operation="read",document_id=p["source_id"],node_id=adjacent["id"]))
+                    elif adjacent:
+                        rows[-1]["continues_node"] = passages[0]["id"]
             if passages and not rows:
                 if self.has_retrieval_chunks and request.node_id and not passages[0].get('parent_id'):
                     children=self._query('SELECT id,source_id,parent_id,char_start,char_end,context,digest,body FROM retrieval_chunks WHERE parent_id=? ORDER BY ordinal LIMIT ? OFFSET ?',
@@ -457,22 +683,50 @@ class ResearchLibrary(ResearchSnapshot):
                             'readback':{'source_space':'library','operation':'read','document_id':c['source_id'],'node_id':c['id']}} for c in children],
                             'parent_exceeds_character_budget_use_child_readbacks',total=total,
                             next_offset=request.offset+len(children) if request.offset+len(children)<total else None)
-                status = 'block_exceeds_character_budget_increase_max_characters'
+                # Keep the caller's size limit. Give an exact same-source retry
+                # without turning an unread node into evidence or doing a new search.
+                first = passages[0]
+                needed = len(first['body'])
+                attempt = dict(required_characters=needed, requested_characters=request.max_characters)
+                if needed <= 80000:
+                    status = 'block_exceeds_character_budget_increase_max_characters'
+                    attempt['readback'] = dict(source_space='library', operation='read',
+                        document_id=request.document_id, node_id=first['id'], max_characters=needed)
+                    hint = (f' This exact node requires max_characters={needed}. Copy '
+                            'execution_receipt.attempts[0].readback with the same disclosure cutoff. '
+                            'No new search is needed.')
+                else:
+                    status = 'block_exceeds_maximum_read_size'
+                    hint = f' This node needs {needed} characters, above the 80000 limit. Seek a smaller source node.'
+                return self._result(request, [], status, total=0, next_offset=None,
+                                    attempts=(attempt,), hint=hint)
+            if focused and status == "readable":
+                following = request.offset + len(rows)
+                return self._result(request, rows, status, total=len(hits),
+                                    next_offset=following if following < len(hits) else None,
+                                    hint=" Ranked within this document only (up to 40 hits). "
+                                         "No match is not proof of absence. Keep query unchanged when paging.")
             table='retrieval_chunks' if self.has_retrieval_chunks else 'passages'
             total = self._query(f'SELECT COUNT(*) AS n FROM {table} WHERE source_id=?', (request.document_id,))[0]['n'] if status == 'readable' else 0
-            return self._result(request, rows, status, total=1 if request.node_id and total else total,
+            return self._result(request, rows, status, total=len(rows) if request.node_id else total,
                 next_offset=None if request.node_id or status != 'readable' or request.offset+len(rows)>=total else request.offset+len(rows))
         total = len(rows)
         return self._result(request, rows[request.offset:request.offset+request.limit], status, total=total,
             next_offset=request.offset+request.limit if request.offset+request.limit < total else None)
 
-    def _result(self, request, rows, status, *, total, next_offset):
+    def _result(self, request, rows, status, *, total, next_offset, attempts=(), hint=''):
         value = {'request': request.model_dump(mode='json'), 'status': status, 'items': rows, 'snapshot': self.manifest['sha256']}
         digest = sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        guidance = hint
+        if request.operation == 'search':
+            guidance = (' Previews are navigation only. Use the returned readback as the next request with '
+                        'the same disclosure cutoff to read the original before citing. Do not repeat a matching '
+                        'search to read text. preview_start, preview_end and match_offset are zero-based characters '
+                        'within the node, end exclusive. A null match_offset means no literal term was found.')
         receipt_status = 'ok' if rows else 'scope_ineligible' if status == 'ineligible_vintage_or_date' else 'coverage_boundary' if status not in {'ok', 'readable'} else 'zero_results'
         return SourceDocumentResult(operation=request.operation, items=tuple(rows), total_matches=total,
             next_offset=next_offset, source_snapshot_sha256=self.manifest['sha256'],
-            notice=f'Library status={status}; graph candidates are not causal facts. Indexed scope only, not exhaustive public availability. Follow readback or evidence source_id as document_id and evidence id as node_id to read originals. Search returns up to40 lexical candidates; graph expansion capped at80 edges and2 hops. Structured observations retain source/period/unit but are not S2 authority.',
+            notice=f'Library status={status}; graph candidates are not causal facts. Indexed scope only, not exhaustive public availability. Follow readback or evidence source_id as document_id and evidence id as node_id to read originals. Search returns up to40 lexical candidates; graph expansion capped at80 edges and2 hops. Structured observations retain source/period/unit but are not S2 authority.' + guidance,
             execution_receipt=SourceExecutionReceipt(receipt_id='EXEC::'+digest,
                 operation='read' if request.operation=='read' else 'search', status=receipt_status,
-                provider_receipt_digest=digest, document_id=request.document_id))
+                provider_receipt_digest=digest, document_id=request.document_id, attempts=attempts))

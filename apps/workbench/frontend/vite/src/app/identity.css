@@ -17,4 +17,9 @@
 .identity-account code { display: block; overflow-wrap: anywhere; padding: 10px; background: #f4f6fb; border-radius: 8px; font-size: 12px; }
 .identity-account button { margin-top: 18px; padding: 9px 16px; border: 1px solid #dce2f1; border-radius: 8px; color: #35459d; background: #fff; cursor: pointer; }
 .identity-signout { text-decoration: none; }
+.identity-wait { max-width:min(420px,90vw); padding:24px; border:1px solid #dce2f1; border-radius:16px; color:#26324a; background:white; font:16px/1.7 system-ui,sans-serif; }
+.identity-wait::backdrop { background:#f4f5f9; }
+.identity-wait h2 { margin:0; font-size:21px; }
+.identity-wait button,.identity-check { border:1px solid #bfc7e2; border-radius:8px; background:white; color:#35459d; padding:9px 16px; cursor:pointer; }
+.identity-check { margin:12px; }
 @media (max-width: 600px) { .identity-entry { margin: 12vh 20px; padding: 28px; } }

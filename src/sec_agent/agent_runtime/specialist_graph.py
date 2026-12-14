@@ -36,7 +36,7 @@ from .research_working_state import UpdateResearchStateAction, WORKING_STATE_GUI
 from .source_check_scope import RequiredSourceCheck, SOURCE_CHECK_GUIDANCE, source_check_progress, source_check_errors
 from .workpaper_revision_state import revision_state, revision_progress, revision_submission_issues
 from sec_agent.research_foundation.source_document_navigation import SourceDocumentRequest
-from sec_agent.research_foundation.source_bound_calculator import SourceBoundCalculation
+from sec_agent.research_foundation.source_bound_calculator import CalculationRequest
 from sec_agent.research_foundation.source_quotes import contains_source_quote
 from .research_graph_contracts import (
     BoundBranchTask,
@@ -253,7 +253,7 @@ class RequestCalculationAction(_StrictModel):
     action: Literal["request_calculation"]
     context_digest: str = Field(pattern=_DIGEST_PATTERN)
     reason_summary: str = Field(min_length=1, max_length=1_000)
-    request: SourceBoundCalculation
+    request: CalculationRequest
 
 
 class RequestResearchMethodAction(_StrictModel):
@@ -1291,6 +1291,7 @@ class SpecialistAgenticDependencies:
     restore_source_observations: Callable | None = None
     # Live shared-run allowance supplied by the scheduler, not a fresh node quota.
     remaining_model_requests: Callable[[], int] | None = None
+    reader_observation: Callable | None = None
 
 
 _ACTION_ADAPTER = TypeAdapter(SpecialistAction)
@@ -1385,6 +1386,9 @@ def _model_request(
     ]
     if state['task']['case_id'].startswith('research:'):
         allowed_actions.remove('request_evidence')
+        if not any(row.get('capability_ref') == 'capability:research:financial-fact-query'
+                   for row in l0.capability_summaries):
+            allowed_actions.remove('request_finance')
     if l0.source_read_enabled:
         allowed_actions.append("request_source")
     if any(row.get("capability_ref") == "capability:research:methods" for row in l0.capability_summaries):
@@ -3213,6 +3217,9 @@ def build_specialist_agentic_state_graph(
             working.update(update)
             after = _validate_model_json(SpecialistNotebook, working["notebook"], code="specialist_notebook_invalid")
             observations = after.observations[len(before.observations):]
+            if dependencies.reader_observation:
+                for observed in observations:
+                    dependencies.reader_observation(observed, call, before.task_id)
             feedback = [item.model_dump(mode="json") for item in after.feedback[len(before.feedback):]]
             if after.status == "human_review_required":
                 feedback.append(_feedback("tool_action_ceiling_reached_no_silent_completion",

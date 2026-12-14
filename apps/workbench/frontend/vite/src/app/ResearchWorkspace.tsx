@@ -522,7 +522,7 @@ function ProductReadinessPanel({ readiness }: { readiness: S1ProductReadinessVie
                       <small>当前问题：{item.issue_classes.map((issue) => candidateReviewIssueLabels[issue] ?? issue).join("；")}</small>
                       <footer>
                         <code title={item.source_lineage_digest}>{shortDigest(item.source_lineage_digest)}</code>
-                        {item.source.source_url ? <a href={item.source.source_url} target="_blank" rel="noreferrer">官方来源 <ExternalLink size={11} /></a> : null}
+                        {item.source.source_url ? <a href={item.source.source_url} target="_blank" rel="noopener noreferrer">官方来源 <ExternalLink size={11} /></a> : null}
                       </footer>
                     </section>
                   ))}
@@ -589,7 +589,7 @@ function EvidenceCard({ item, compact = false }: { item: EvidenceItem; compact?:
       {primarySlot?.claim_boundary_zh ? <div className="research-workspace__claim-boundary">边界：{primarySlot.claim_boundary_zh}</div> : null}
       <footer>
         <span>{item.source.source_tier} · {item.source.source_type}</span>
-        <a href={item.source.source_url} target="_blank" rel="noreferrer">查看来源 <ExternalLink size={12} /></a>
+        <a href={item.source.source_url} target="_blank" rel="noopener noreferrer">查看来源 <ExternalLink size={12} /></a>
       </footer>
     </article>
   );

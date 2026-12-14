@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import {sourceLabel} from './researchActivity';
 
 type Activity = {id: string; label: string; text: string};
 type Props = {base: string; run?: string | null; busy: boolean; verifyAccess: () => Promise<boolean>};
@@ -13,7 +14,7 @@ function activity(value: Record<string, unknown>, eventId: string): Activity | n
   if (value.event === 'assistant_message' && typeof value.objective === 'string')
     return {id, label: '研究助手', text: value.objective};
   if (value.event === 'tool_activity' && typeof value.status === 'string' && toolStates[value.status])
-    return {id, label: typeof value.tool === 'string' ? value.tool : '研究工具', text: toolStates[value.status]};
+    return {id, label: typeof value.tool === 'string' ? sourceLabel(value.tool)||value.tool : '研究工具', text: toolStates[value.status]};
   const text = typeof value.objective === 'string' ? value.objective : value.event;
   return typeof text === 'string' ? {id, label: typeof value.actor === 'string' ? value.actor : '运行', text} : null;
 }
@@ -42,7 +43,7 @@ export function OrganizationResearchEvents({base, run, busy, verifyAccess}: Prop
         const value = JSON.parse(raw.data);
         const items = history ? value : [value];
         if (!Array.isArray(items)) return;
-        const additions = items.map(item => activity(item, raw.lastEventId)).filter((row): row is Activity => !!row);
+        const additions = items.map((item,i) => activity(item, history ? [raw.lastEventId,i,item?.recorded_at,item?.event,item?.call_id].join('/') : raw.lastEventId)).filter((row): row is Activity => !!row);
         setEvents(rows => [...new Map([...rows, ...additions].map(row => [row.id, row])).values()].slice(-80));
       } catch { /* Ignore malformed transport frames. */ }
     };

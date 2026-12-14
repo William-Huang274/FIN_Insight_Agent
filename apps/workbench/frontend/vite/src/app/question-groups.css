@@ -1,0 +1,88 @@
+.qg-controls,.qg-switch,.qg-filters,.qg-tools,.qg-meta,.qg-summary,.qg-summary>span,.qg-tools a,.qg-bar,.qg-options a,.qg-notice {
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.qg-controls {justify-content:space-between;margin:0 0 14px}
+.qg-switch {border:1px solid var(--line);background:var(--surface);padding:3px;border-radius:9px;gap:2px}
+.ri-list .qg-switch button {padding:6px 16px;border:0;font-weight:600}
+.ri-list .qg-switch button[aria-pressed=true],.ri-list .qg-primary {background:#4055c9;color:#fff;border-color:#4055c9}
+.ri-list .qg-filters button {font-size:13px;padding:5px 11px;border-radius:20px}
+.qg-filters b {font-variant-numeric:tabular-nums}
+.qg-totals {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;margin:0 0 12px}
+.ri-list .qg-totals p {margin:0}
+.ri-list .qg-totals .ri-clear {margin-left:auto}
+.qg-original {margin-top:14px}
+.qg-original summary {color:var(--accent);cursor:pointer}
+.ri-list .qg-original p {white-space:pre-wrap;max-height:16em;overflow:auto;color:var(--ink)}
+.qg-question {border-bottom:1px solid var(--line);padding:20px 22px;overflow-wrap:anywhere}
+.qg-question:last-child {border-bottom:0}
+.qg-meta,.qg-summary,.qg-latest,.qg-subtitle,.qg-tools>span {font-size:13px;color:var(--muted)}
+.qg-meta>span:first-child {color:var(--accent);font-weight:600}
+.qg-time,.ri-list .qg-toggle {margin-left:auto}
+.qg-question h2 {font-size:18px;line-height:1.55;letter-spacing:0;margin:7px 0 3px}
+.qg-question h2 a,.qg-subtitle {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:inherit}
+.qg-question h2 a:hover,.qg-question a:focus-visible {color:var(--accent);text-decoration:underline}
+.qg-question .qg-subtitle {color:var(--muted);font-size:14px}
+.qg-summary {gap:9px 16px;margin:10px 0 14px}
+.qg-summary .qg-flag {padding:1px 8px;background:var(--soft);border-radius:6px;font-weight:600}
+.qg-summary .qg-attention {background:#fff1d4;color:#824a00}
+.qg-summary .qg-unknown {background:var(--soft);color:var(--ink)}
+.ri-list .qg-tools :is(a,button) {padding:6px 10px;border-radius:7px;line-height:1.45;font-size:13px}
+.ri-list .qg-tools .qg-open {background:var(--soft);font-weight:600;border:1px solid var(--line)}
+.ri-list .qg-toggle {border-color:transparent;color:var(--accent);padding-inline:2px}
+.qg-toggle[aria-expanded=true] svg {transform:rotate(180deg)}
+.qg-latest,.qg-hits {margin-top:12px}
+.qg-latest a {color:inherit;text-decoration:underline;text-underline-offset:3px}
+.qg-hits {display:grid;gap:4px;justify-items:start;padding:10px 14px;background:var(--soft);border-radius:7px}
+.ri-list .qg-hits button {font-size:13px;padding:3px 8px}
+.qg-timeline {margin:20px 0 4px 5px;padding-left:20px;border-left:2px solid var(--line)}
+.qg-edition {position:relative;margin-top:20px}
+.qg-edition:before {content:'';position:absolute;left:-26px;top:7px;width:10px;height:10px;background:var(--accent);border:2px solid var(--surface);border-radius:50%}
+.qg-edition h3 {font-size:16px;margin:0 0 9px}
+.qg-edition h3 small,.qg-opening-title small {margin-left:10px;font-weight:400}
+.qg-opening {border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.qg-opening-title {font-weight:600;padding:10px 14px;background:var(--soft)}
+.ri-list .qg-opening p {margin:12px 14px;white-space:pre-wrap}
+.ri-list .qg-opening article {padding:9px 14px;gap:12px;display:flex;flex-wrap:wrap}
+.ri-list .qg-opening article>a {min-width:min(195px,100%);gap:10px}
+.ri-list .qg-opening article strong {display:inline;font-size:14px;margin-right:12px}
+.ri-list .qg-opening article>a:hover strong {text-decoration:underline}
+.ri-list article.qg-match {box-shadow:inset 3px 0 var(--accent)}
+.ri-list article>div {flex-wrap:wrap;max-width:100%}
+.ri-list .qg-notice {background:var(--soft);color:var(--ink);border-radius:8px;padding:10px 14px;overflow-wrap:anywhere}
+.ri-list button:disabled {opacity:.6;cursor:default}
+.ri-list :is(button,a):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.ri-list button:enabled:hover,.qg-options a:hover {border-color:var(--accent)}
+.qg-dialog {box-sizing:border-box;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain;
+  padding:22px 24px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:0 18px 60px #101b352e;overflow-wrap:anywhere}
+.qg-dialog::backdrop {background:#1018316b}
+.qg-bar {justify-content:space-between}
+.qg-bar h2 {font-size:21px;margin:0}
+.qg-selection {display:grid;gap:3px;background:var(--soft);padding:12px 15px;border-radius:9px;margin:15px 0}
+.qg-selection strong {white-space:pre-wrap;max-height:10em;overflow:auto}
+.qg-options,.qg-create,.qg-confirm,.qg-choices {display:grid;gap:10px}
+.ri-list .qg-options :is(a,button) {padding:12px 14px;text-align:left;border:1px solid var(--line);border-radius:8px}
+.ri-list .qg-options :is(a,button):hover {border-color:var(--accent);color:var(--accent)}
+.qg-options a svg:last-child {margin-left:auto}
+.ri-list .qg-create label:has(textarea) {display:grid;font-weight:600}
+.qg-create textarea,.qg-find {width:100%;box-sizing:border-box;min-width:0;padding:10px;border:1px solid var(--line);border-radius:7px;color:inherit;background:var(--surface);font:inherit;font-weight:400;resize:vertical}
+.qg-find input {min-width:0;flex:1;border:0;background:transparent;color:inherit;font:inherit}
+.qg-choices {max-height:30vh;overflow:auto;margin:12px 0;overscroll-behavior:contain}
+.ri-list .qg-choices label {padding:10px;cursor:pointer;border-radius:7px;border:1px solid var(--line);overflow-wrap:anywhere}
+.qg-choices label:has(input:checked) {background:var(--soft);border-color:var(--accent)}
+.qg-choices small {display:block}
+.qg-confirm {margin-top:14px}
+.ri-list .qg-primary {justify-content:center;font-weight:600}
+.ri-list .qg-back {margin-top:12px}
+@media(max-width:660px) {
+  .qg-question {padding:15px 13px}
+  .qg-question h2 {font-size:16px}
+  .qg-time,.ri-list .qg-toggle {margin-left:0}
+  .qg-timeline {padding-left:12px}
+  .qg-edition:before {left:-18px}
+  .ri-list .qg-opening article {padding:10px}
+  .ri-list .qg-opening article>a>svg {display:none}
+  .ri-list article>div {justify-content:start}
+  .qg-dialog {padding:16px}
+  .qg-filters,.qg-summary {gap:6px}
+  .ri-list .qg-filters button {padding:5px 9px}
+}

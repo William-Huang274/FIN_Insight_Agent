@@ -1,0 +1,94 @@
+.sv-review {
+  margin: 14px 0;
+  padding: 12px 0;
+  border-block: 1px solid #8993a44d;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.sv-review header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sv-review p {
+  white-space: pre-wrap;
+  margin: 0.45em 0;
+}
+.sv-review article,
+.sv-editor {
+  padding: 16px 0;
+  border-top: 1px solid #8993a44d;
+  margin-top: 12px;
+}
+.sv-review button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #8993a460;
+  border-radius: 8px;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+.sv-review header button:first-child {
+  border: 0;
+  padding-left: 0;
+  font-weight: 600;
+}
+.sv-review button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sv-opinion {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 12px;
+}
+.sv-editor,
+.sv-editor label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.sv-editor {
+  max-width: 760px;
+  gap: 14px;
+}
+.sv-editor textarea,
+.sv-editor select {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  color: inherit;
+  font: inherit;
+  padding: 9px;
+  border-radius: 8px;
+  border: 1px solid #8993a477;
+  background: transparent;
+}
+.sv-editor option {
+  background: Canvas;
+  color: CanvasText;
+}
+.sv-editor textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+.sv-editor label.sv-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0;
+}
+.sv-check input {
+  width: auto;
+}
+.sv-history {
+  border-left: 2px solid #8993a455;
+  padding-left: 18px;
+}
+.sv-editor > div:last-child > button:first-child {
+  background: #4051ba;
+  color: white;
+}

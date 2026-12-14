@@ -146,7 +146,8 @@ async def organization_graph(config, native, thread):
     root = Path(os.environ['FIN_REPO_ROOT'])
     settings = json.loads(Path(os.environ['FINSIGHT_REPORT_SESSION_SETTINGS']).read_text(encoding='utf-8'))
     profile, case = host.load_research_runtime_profile(root)
-    studio, execution = host.configuration_from_native(config), host.execution_from_config(config)
+    studio, admitted_execution = host.configuration_from_native(config), host.execution_from_config(config)
+    execution = admitted_execution
     cutoff = grant[kind + '_request']['research_as_of']
     foundation = current_foundation(thread_id=thread_id,
         profile=studio.apply_case(case) if studio else case, research_as_of=cutoff)
@@ -181,9 +182,21 @@ async def organization_graph(config, native, thread):
         elif thread_id in settings.get("organization_profile_bindings", {}):
             raise ValueError("organization_reserved_profile_required")
         harness_selected = continuous and thread_id in settings.get('harness_execution_bindings', {})
+        api_key = None
+        if not harness_selected:
+            key = environment.get('DEEPSEEK_API_KEY')
+            if continuous and not key:
+                from .organization_flash_credential import bound_flash_key
+                key = await asyncio.to_thread(bound_flash_key, settings, environment, grant, thread_id,
+                    execution, budget)
+                if key and execution.model == 'default':
+                    execution = execution.model_copy(update={'model': 'deepseek-flash'})
+            if not key:
+                raise ValueError('organization_default_model_credentials_unavailable')
+            api_key = SecretStr(key)
         phase_arguments = dict(root=root, settings=settings, profile=profile, case=case,
             thread_id=thread_id, run_id=run_id,
-            api_key=None if harness_selected else SecretStr(os.environ['DEEPSEEK_API_KEY']),
+            api_key=api_key,
             public_sink=public, private_sink=private, studio=studio, execution=execution,
             budget_scope=budget, organization_data_factory=organization, run_access_check=check,
             environment={**environment, 'FINSIGHT_RESEARCH_AS_OF':cutoff})
@@ -196,6 +209,7 @@ async def organization_graph(config, native, thread):
                 from .organization_harness_session import organization_harness_session as work_session
             else:
                 from .organization_work_session import organization_work_session as work_session
+                phase_arguments['admitted_execution'] = admitted_execution
             async with work_session(native=native, resources=resources, authority=authority,
                     check=check, organization=organization, phase_arguments=phase_arguments, config=config,
                     grant=grant, expected_input=(None if reporting else run_request(thread, grant)['input']), environment=environment) as graph:

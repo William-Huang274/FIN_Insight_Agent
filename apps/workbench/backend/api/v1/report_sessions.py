@@ -11,15 +11,19 @@ import os
 import re
 from difflib import unified_diff
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit, unquote, quote
-from uuid import UUID
+from uuid import UUID, uuid4
 from sec_agent.research_foundation.task_asset_updates import AssetUpdateRequest
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from ...application.research_history import personal_page, merge_activity
+from ... import generation_view
+from ...application import question_directory
+from sec_agent.research_foundation.research_questions import question_digest
 from fastapi.responses import StreamingResponse, Response
 from starlette.concurrency import run_in_threadpool
 from langgraph_sdk.client import LangGraphClient
@@ -67,11 +71,11 @@ class WorkpaperRecovery(BaseModel):
     confirmed: bool
     original_tool_arguments: str | None = Field(default=None, max_length=200000)
 
-PUBLIC_EVENT_FIELDS = frozenset({"kind", "actor", "event", "status", "call_id", "tool", "recorded_at",
+PUBLIC_EVENT_FIELDS = frozenset({"sequence", "error_code", "error_phase", "estimated_time", "kind", "actor", "event", "status", "call_id", "tool", "recorded_at",
     "model", "thinking", "reasoning_effort", "elapsed_ms", "input_tokens", "output_tokens", "total_tokens",
     "cache_hit_tokens", "cache_miss_tokens", "reasoning_tokens", "usage_reported", "error_type", "http_status_code",
     "max_output_tokens", "valid_tool_call_count", "invalid_tool_call_count", "success_scope", "run_id",
-    "task_id", "objective", "activity_index", "responsible_author_count", "correction_round", "paper_id", "input_characters", "max_input_characters", "provider_call_attempted"})
+    "task_id", "objective", "activity_index", "responsible_author_count", "correction_round", "paper_id", "input_characters", "max_input_characters", "provider_call_attempted", "execution_source"})
 
 
 def public_run_usage(audit_root, thread_id, run_id):
@@ -89,10 +93,12 @@ def public_run_usage(audit_root, thread_id, run_id):
     if not path.is_file():
         return [], None  # unavailable is not a measured zero
     events, partial = [], False
-    for line in path.read_text(encoding="utf-8").splitlines():
+    with path.open('rb') as stream:
+        lines = stream.readlines()
+    for line in lines:
         try:
             raw = json.loads(line)
-        except json.JSONDecodeError:
+        except (ValueError, UnicodeError):
             partial = True  # append in progress/corruption; do not claim complete usage
             continue
         if not isinstance(raw, dict):
@@ -112,7 +118,7 @@ def public_run_usage(audit_root, thread_id, run_id):
     possible_calls = ids - not_attempted
     totals = {key: sum(e[key] for e in outcomes.values() if isinstance(e.get(key), (int, float)) and not isinstance(e.get(key), bool))
               for key in ("input_tokens", "output_tokens", "total_tokens", "cache_hit_tokens", "cache_miss_tokens", "elapsed_ms")}
-    return events, {"recorded_requests": len(ids), "reported_requests": sum(isinstance(e.get("total_tokens"), int) for e in outcomes.values()),
+    return generation_view.compact(events), {"recorded_requests": len(ids), "reported_requests": sum(isinstance(e.get("total_tokens"), int) for e in outcomes.values()),
         "not_attempted_requests": len(not_attempted),
         "unknown_or_pending_requests": sum(not isinstance(outcomes.get(i, {}).get("total_tokens"), int) for i in possible_calls),
         "unknown_cache_requests": sum(not all(isinstance(outcomes.get(i, {}).get(k), int) for k in ("cache_hit_tokens", "cache_miss_tokens")) for i in possible_calls),
@@ -124,6 +130,11 @@ def public_event(value):
     if not isinstance(value, dict):
         return None
     result = {k: v for k, v in value.items() if k in PUBLIC_EVENT_FIELDS and isinstance(v, (str, int, float, bool, type(None)))}
+    # Only the configuration flag is public. Never pass arbitrary thinking text.
+    if result.get('thinking') not in (None, True, False, 'enabled', 'disabled', 'auto'):
+        result.pop('thinking', None)
+    if result.get('execution_source') not in ('native_checkpoint', 'provider_model', 'tool_execution'):
+        result.pop('execution_source', None)
     if result.get("kind") == "task":
         result["dependency_ids"] = [v for v in value.get("dependency_ids", []) if isinstance(v, str)][:24]
         from sec_agent.agent_runtime.task_outcome import public_task_outcome
@@ -134,6 +145,27 @@ def public_event(value):
         result["responsible_paper_ids"] = [v for v in value.get("responsible_paper_ids", [])
             if isinstance(v, str) and re.fullmatch(r"P\d{2}", v)][:24]
     return result if result.get("kind") in {"model", "tool", "stage", "task"} else None
+
+
+def public_activity(audit_root, thread_id, run_id):
+    """Only the separately persisted public progress log, never raw ACP messages."""
+    if not audit_root:
+        return []
+    root = Path(audit_root).resolve()
+    path = (root / str(UUID(str(thread_id))) / str(UUID(str(run_id))) / 'research-activity.jsonl').resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        return []
+    rows = []
+    with path.open('rb') as stream:
+        for line in stream:
+            try:
+                event = public_event(json.loads(line))
+            except (ValueError, UnicodeError):
+                continue
+            if (event and event.get('actor') == 'research_partner'
+                    and event.get('event') in ('assistant_message', 'tool_activity')):
+                rows.append({**event, 'run_id': str(run_id)})
+    return rows
 
 
 def public_native_failures(state, run):
@@ -319,7 +351,23 @@ class ProjectMaterials(BaseModel):
         return self
 
 
+from sec_agent.agent_runtime.model_choices import Effort, RATES
+from sec_agent.agent_runtime.project_sponsorship import SponsorshipRequest, public_scope
+from ... import private_funding
+from . import project_work, research_desk as desk
+
+
+class DeskAction(ReviewAction):
+    desk_refs: desk.Refs | None = None
+
+
 class NewSession(BaseModel):
+    desk_refs: desk.Refs | None = None
+    personal_project_id: UUID | None = None
+    research_as_of: str | None = Field(None, strict=True, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+    exclude_research_history: bool = Field(False, strict=True)
+    reasoning_effort: Effort | None = None
+    sponsorship: SponsorshipRequest | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     title: str = Field(default="新研究任务", min_length=1, max_length=120)
     mode: Literal["review", "research"] = "review"
@@ -332,6 +380,10 @@ class NewSession(BaseModel):
 
     @model_validator(mode='after')
     def supported_delivery(self):
+        if self.research_as_of is not None:
+            if self.mode != 'research' or self.asset_context_id or self.studio_assistant_id:
+                raise ValueError("仅新建个人研究可指定资料截止日，交接和自定义配置沿用原有规则")
+            date.fromisoformat(self.research_as_of)
         if self.execution is not None:
             if self.execution.runtime_profile:
                 raise ValueError("organization_profile_requires_organization_project")
@@ -339,9 +391,48 @@ class NewSession(BaseModel):
         return self
 
 
+def research_cutoff(day: str | None, now: datetime) -> str:
+    """Use the existing UTC instant contract throughout the life of the research."""
+    if day is not None:
+        selected = date.fromisoformat(day)
+        if selected > now.date():
+            raise HTTPException(422, '资料截止日不能晚于今天（UTC）。')
+        if selected < now.date():
+            now = datetime.combine(selected, time.max, tzinfo=timezone.utc)
+    return now.isoformat().replace('+00:00', 'Z')
+
+
 class ResearchGuidance(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     message: str = Field(min_length=1, max_length=4000)
+
+
+def check_history_scope(body: NewSession, intake):
+    if not body.exclude_research_history:
+        return
+    if (body.mode != 'research' or intake or body.asset_context_id or body.studio_assistant_id
+            or (body.sponsorship and body.sponsorship.preferred_execution_id)
+            or (body.execution and body.execution.mode != 'normal')):
+        raise HTTPException(409, '不查历史研究时，请从空白的普通研究开始，不带入前题、交接或自定义配置。')
+
+
+def check_fresh_material(row):
+    origin = row.get('project_origin') or {}
+    if (origin.get('source_role') in ('project_research_artifact', 'project_source_snapshot_with_user_note', 'research_record')
+            or any(k in origin for k in ('research_origin', 'asset_capture', 'ongoing_research'))
+            or row.get('name', '').startswith('【历史题目】')):
+        raise HTTPException(409, '本次已关闭历史研究。请移除旧研究、历史题目或收藏，再保存或开始。普通附件仍可使用。')
+
+
+def check_material_family(library, scope, document_id):
+    from sec_agent.research_foundation.project_asset_versions import document_versions
+
+    # A renamed revision can still belong to an archived question.
+    version, = document_versions(library.documents, scope, ids=[document_id])
+    check_fresh_material(version)
+    if version['version_info']['parent']:
+        root = version['version_info']['family']
+        check_fresh_material(library.documents.get(scope, root))
 
 
 def graph_for_thread(thread):
@@ -448,6 +539,8 @@ def build_report_sessions_router(service):
                 await require_binding(service, intake['binding'])
 
     router = APIRouter(dependencies=[Depends(protect_archive)])
+    from ...application.reader_evidence import install, authorize
+    install(router, service, chat=False, owned=service.owned_thread)
 
     @router.get('/research-sessions/{thread_id}/asset-updates')
     async def asset_updates(thread_id: UUID, response: Response):
@@ -467,6 +560,14 @@ def build_report_sessions_router(service):
             raise HTTPException(409, '仅当前研究任务可采用新版项目资料')
         if thread.get('metadata', {}).get('project_materials_status') not in (None, 'ready'):
             raise HTTPException(409, '原始任务资料尚未准备完成')
+        if thread['metadata'].get('exclude_research_history') and body.ref.kind == 'document':
+            from sec_agent.research_foundation.project_library import ProjectLibrary
+            library = ProjectLibrary(service.attachment_store.root.parent / 'project-library')
+            try:
+                scope = await run_in_threadpool(library.scope, service_owner(), body.ref.project_id)
+                await run_in_threadpool(check_material_family, library, scope, body.ref.version_id)
+            except (KeyError, ValueError, ProjectAssetUnavailable):
+                raise HTTPException(409, '不能确认所选资料的来源，请保留原版本。') from None
         try:
             result = await run_in_threadpool(TaskAssetUpdates(service.attachment_store.root).prepare,
                 service_owner(), thread_id, thread.get('metadata', {}), body)
@@ -501,30 +602,31 @@ def build_report_sessions_router(service):
             if origin not in allowed:
                 raise HTTPException(403, "拒绝跨站点执行请求")
 
+    from ...model_access import router_for
+    router.include_router(router_for(service, browser_write))
+    question_directory.install_personal(router, service, SURFACE, service_owner, browser_write)
+
     @router.get("/research-sessions")
-    async def sessions():
+    async def sessions(response: Response, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
+        response.headers['Cache-Control'] = 'private, no-store'
         owner = service_owner()
-        threads = await service.sdk.threads.search(metadata={"surface": SURFACE,
-            **({'owner_id': owner} if owner != 'local-pilot' else {})}, limit=50)
-        threads = [t for t in threads if t.get('metadata', {}).get('owner_id', 'local-pilot') == owner]
-        return [{"thread_id": t["thread_id"], "status": t["status"], "updated_at": t["updated_at"],
-            "title": t.get("metadata", {}).get("title", "研究任务"),
-            "phase": (t.get("values") or {}).get("phase"),
-            "human_edit_count": len((t.get('values') or {}).get('human_edits', [])),
-            "studio_assistant_id": t.get("metadata", {}).get("studio_assistant_id"),
-            "business_task_id": t.get('metadata', {}).get('business_intake', {}).get('task_id')} for t in threads]
+        directory = await run_in_threadpool(question_directory.Directory, service, owner, personal=True)
+        return await personal_page(service.sdk, SURFACE, owner, offset, limit, directory=directory)
 
     from sec_agent.agent_runtime.personal_research_keys import ResearchKeys, requires_personal_key
 
     def personal_enabled():
         return os.getenv('FINSIGHT_ON_DEMAND_ENABLED') != '1' or os.getenv('FINSIGHT_PERSONAL_RESEARCH_ENABLED') == '1'
 
+    from sec_agent.agent_runtime.research_budget import personal_budget_status
+
     @router.get("/personal-research-key")
     async def personal_key_status(request: Request, response: Response):
         response.headers["Cache-Control"] = "private, no-store"
         owner = current_owner(request)
         store = ResearchKeys.configured()
-        return {"personal_keys_enabled": store is not None, "personal_key_required": requires_personal_key(owner),
+        return {"personal_budget": await run_in_threadpool(personal_budget_status, owner, os.environ),
+            "personal_keys_enabled": store is not None, "personal_key_required": requires_personal_key(owner),
             "personal_key_configured": bool(store and await run_in_threadpool(store.contains, owner))}
 
     @router.put("/personal-research-key")
@@ -555,11 +657,17 @@ def build_report_sessions_router(service):
         profile = getattr(service, "research_profile", None)
         store = ResearchKeys.configured()
         owner = service_owner()
-        return {"personal_keys_enabled": store is not None,
+        review_copy = (os.environ.get("FINSIGHT_WORKBENCH_REVIEW_COPY") == "1"
+                       and os.environ.get("FINSIGHT_AUTH_MODE", "local") == "local"
+                       and not profile and not service.artifacts and not getattr(service, "intake_enabled", False))
+        return {**({"review_copy": True} if review_copy else {}), "personal_keys_enabled": store is not None,
+            "personal_budget": await run_in_threadpool(personal_budget_status, owner, os.environ),
             "personal_key_required": requires_personal_key(owner),
             "personal_key_configured": bool(store and await run_in_threadpool(store.contains, owner)),
             "fresh_research_enabled": profile is not None and personal_enabled(), "legacy_review_enabled": service.artifacts is not None,
-            **(deepcopy(profile) if profile else {})}
+            **(deepcopy(profile) if profile else {}),
+            "supports_research_as_of": profile is not None and personal_enabled(),
+            "research_today": datetime.now(timezone.utc).date().isoformat()}
 
     @router.get("/research-studio")
     async def research_studio():
@@ -643,6 +751,7 @@ def build_report_sessions_router(service):
         if not personal_enabled():
             raise HTTPException(409, '新研究请使用项目的按需任务入口；历史记录仍可读取和接续')
         browser_write(request)
+        check_history_scope(body, request.scope.get('finsight_intake_context'))
         asset_context = None
         if body.asset_context_id:
             if body.mode != 'research' or not body.defer_start or body.project_materials or body.question:
@@ -650,6 +759,9 @@ def build_report_sessions_router(service):
             from ...application.asset_handoff import load_asset_context, context_materials
             asset_context = await run_in_threadpool(load_asset_context, service, service_owner(), body.asset_context_id)
             body = body.model_copy(update={'question': asset_context['question'], 'project_materials': ProjectMaterials.model_validate(context_materials(asset_context))})
+        await project_work.validate_target(service,service_owner(),body.personal_project_id,
+            other=body.project_materials.project_id if body.project_materials else None,
+            supported=not request.scope.get('finsight_intake_context'))
         project_library = None
         project_rows = []
         if body.project_materials:
@@ -666,6 +778,8 @@ def build_report_sessions_router(service):
                 scope = await run_in_threadpool(project_library.scope, service_owner(), selection.project_id)
                 for document_id in selection.document_ids:
                     project_rows.append(await run_in_threadpool(project_library.documents.get, scope, document_id))
+                    if body.exclude_research_history:
+                        await run_in_threadpool(check_material_family, project_library, scope, document_id)
                 if selection.sec_version:
                     from sec_agent.research_foundation.project_sec_sources import ProjectSecSources
                     project_sec = ProjectSecSources(project_library)
@@ -692,7 +806,15 @@ def build_report_sessions_router(service):
         if body.defer_start and body.mode != "research":
             raise HTTPException(422, "只有新研究支持先上传资料")
         metadata = {"surface": SURFACE, "title": body.title, "graph": graph, "mode": body.mode, 'owner_id': service_owner()}
+        if body.exclude_research_history:
+            metadata['exclude_research_history'] = True
+            if body.execution is None:
+                metadata['execution'] = ExecutionOptions(mode='normal').model_dump()
         intake = request.scope.get('finsight_intake_context')
+        if intake and body.research_as_of is not None:
+            raise HTTPException(422, '组织任务的资料截止日由原任务确定。')
+        if body.sponsorship and (intake or graph != RESEARCH_GRAPH or body.studio_assistant_id):
+            raise HTTPException(409, '组织资助只支持本人的普通研究。')
         if intake:
             metadata['business_intake'] = intake
             metadata['business_prepared'] = False
@@ -701,15 +823,15 @@ def build_report_sessions_router(service):
         if graph == RESEARCH_GRAPH:
             store = ResearchKeys.configured()
             personal = bool(store and await run_in_threadpool(store.contains, service_owner()))
-            if personal or requires_personal_key(service_owner()):
+            if not body.sponsorship and (personal or requires_personal_key(service_owner())):
                 metadata["personal_provider_key"] = True
             if metadata.get("personal_provider_key") and not personal and not body.defer_start:
                 raise HTTPException(409, "请先保存当前账户的 DeepSeek API Key")
             # Freeze new research at creation time; continuations retain it.
             # Existing tasks without this field keep their historical binding.
-            metadata['research_as_of'] = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
-            if intake:
-                metadata['research_as_of'] = intake['binding']['research_as_of']
+            metadata['original_question_digest'] = question_digest(payload['question'])
+            metadata['research_as_of'] = (intake['binding']['research_as_of'] if intake else
+                                          research_cutoff(body.research_as_of, datetime.now(timezone.utc)))
         if body.execution:
             if graph != RESEARCH_GRAPH:
                 raise HTTPException(422, "运行模式选择仅适用于研究任务")
@@ -728,7 +850,27 @@ def build_report_sessions_router(service):
             metadata["pending_question"] = payload["question"]
         if body.project_materials:
             metadata['project_materials_status'] = 'preparing'
-        thread = await service.sdk.threads.create(metadata=metadata, **({'thread_id': intake['task_id']} if intake else {}))
+        private_funding.bind_effort(metadata, body, supported=graph == RESEARCH_GRAPH and not intake)
+        if body.execution and body.execution.model in RATES and (
+                not body.sponsorship or body.sponsorship.model != body.execution.model):
+            raise HTTPException(409, 'GPT 需要选择对应的组织资助模型。')
+        creation = {'thread_id': intake['task_id']} if intake else {}
+        if body.sponsorship:
+            creation = await private_funding.bind(metadata, body.sponsorship, draft=body.defer_start)
+        if body.desk_refs:
+            if intake or graph!=RESEARCH_GRAPH:
+                raise HTTPException(409,'只有普通个人研究支持工作台选择。')
+            metadata['desk_selection']=await desk.selection(service,service_owner(),body.personal_project_id,metadata,body.desk_refs)
+        thread = await service.sdk.threads.create(metadata=metadata, **creation)
+        desk.require_created(thread,metadata)
+        private_funding.verify_selection(metadata, thread)
+        if (body.research_as_of is not None and
+                thread.get('metadata', {}).get('research_as_of') != metadata['research_as_of']):
+            raise HTTPException(409, '未能核实保存的资料截止日，未启动研究。请核对新记录。')
+        if body.exclude_research_history and thread.get('metadata', {}).get('exclude_research_history') is not True:
+            raise HTTPException(409, '无法确认新研究的历史限制，未启动模型。请勿继续使用该草稿。')
+        if not body.project_materials:
+            await project_work.bind(service,service_owner(),body.personal_project_id,thread['thread_id'])
         if body.project_materials:
             try:
                 if project_rows:
@@ -749,9 +891,11 @@ def build_report_sessions_router(service):
             return {"thread_id": thread["thread_id"], "run_id": None, "status": "draft"}
         await require_project_access(thread["thread_id"])
         run_config = await run_configuration(service, thread)
+        chosen=await desk.verified(service,thread,thread.get('metadata',{}).get('desk_selection'))
+        desk_metadata=desk.bind(run_config,chosen)
         run = await service.sdk.runs.create(thread["thread_id"], graph, input=payload, stream_mode="custom",
             config=run_config,
-            stream_subgraphs=True, stream_resumable=True, multitask_strategy="reject", metadata={"surface": SURFACE, "human_action": body.mode, "execution": run_config["configurable"]["finsight_execution"], "request_message": payload.get("question")})
+            stream_subgraphs=True, stream_resumable=True, multitask_strategy="reject", metadata={"surface": SURFACE, "human_action": body.mode,"request_turn":1, **desk_metadata, "execution": run_config["configurable"]["finsight_execution"], "request_message": payload.get("question")})
         return {"thread_id": thread["thread_id"], "run_id": run["run_id"], "status": run["status"]}
 
     @router.post("/research-sessions/{thread_id}/start")
@@ -766,7 +910,8 @@ def build_report_sessions_router(service):
             raise HTTPException(409, '项目资料准备未完成，不能启动研究；请检查原草稿')
         if graph_for_thread(thread) != RESEARCH_GRAPH or not service.research_profile or not question:
             raise HTTPException(409, "这不是待启动的新研究任务")
-        if requires_personal_key(service_owner()) or thread.get("metadata", {}).get("personal_provider_key"):
+        if not thread.get('metadata', {}).get('sponsorship') and (
+                requires_personal_key(service_owner()) or thread.get("metadata", {}).get("personal_provider_key")):
             store = ResearchKeys.configured()
             if store is None or not await run_in_threadpool(store.contains, service_owner()):
                 raise HTTPException(409, "请先保存当前账户的 DeepSeek API Key")
@@ -774,10 +919,12 @@ def build_report_sessions_router(service):
             raise HTTPException(409, "本任务已有启动记录，请查看状态；不会重复启动付费研究")
         from sec_agent.agent_runtime.research_session import ResearchRequest
         run_config = await run_configuration(service, thread)
+        chosen=await desk.verified(service,thread,thread.get('metadata',{}).get('desk_selection'))
+        desk_metadata=desk.bind(run_config,chosen)
         run = await service.sdk.runs.create(str(thread_id), RESEARCH_GRAPH,
             config=run_config,
             input=ResearchRequest(question=question).model_dump(mode="json"), stream_mode="custom", stream_subgraphs=True,
-            stream_resumable=True, multitask_strategy="reject", metadata={"surface": SURFACE, "human_action": "research", "execution": run_config["configurable"]["finsight_execution"], "request_message": question,
+            stream_resumable=True, multitask_strategy="reject", metadata={"surface": SURFACE, "human_action": "research","request_turn":1, **desk_metadata, "execution": run_config["configurable"]["finsight_execution"], "request_message": question,
                 **({'business_operation_id': request.scope['finsight_intake_start']} if request.scope.get('finsight_intake_start') else {})})
         return {"thread_id": str(thread_id), "run_id": run["run_id"], "status": run["status"]}
 
@@ -828,10 +975,12 @@ def build_report_sessions_router(service):
         last_runs = await service.sdk.runs.list(str(thread_id), limit=1)
         previous = last_runs[0] if last_runs else None
         config = await run_configuration(service, thread, continuation_execution(thread, previous))
+        chosen=await desk.verified(service,thread,((previous or {}).get('metadata') or {}).get('desk_selection'))
         config.setdefault('configurable', {})['manual_review_owner'] = current_owner(request)
+        desk_metadata=desk.bind(config,chosen)
         run = await service.sdk.runs.create(str(thread_id), RESEARCH_GRAPH,
             command={'resume': decision}, config=config, multitask_strategy='reject',
-            metadata={'surface': SURFACE, 'human_action': 'recover_workpaper',
+            metadata={'surface': SURFACE, 'human_action': 'recover_workpaper',**desk_metadata,
                 'execution': config['configurable']['finsight_execution'],
                 **({'continued_from_run_id': previous['run_id']} if previous else {})})
         return {'run_id': run['run_id'], 'notice': '保存人工修正并接续下游；原始失败和其他角色底稿保留。'}
@@ -865,10 +1014,12 @@ def build_report_sessions_router(service):
         invocation = {"input": None} if known_failure else {"command": {"resume": {"action": "continue_remaining"}}}
         previous = last_runs[0] if last_runs else None
         run_config = await run_configuration(service, thread, continuation_execution(thread, previous))
+        chosen=await desk.verified(service,thread,((previous or {}).get('metadata') or {}).get('desk_selection'))
+        desk_metadata=desk.bind(run_config,chosen)
         run = await service.sdk.runs.create(str(thread_id), RESEARCH_GRAPH, **invocation,
             config=run_config,
             stream_mode="custom", stream_subgraphs=True, stream_resumable=True, multitask_strategy="reject",
-            metadata={"surface": SURFACE, "human_action": "continue_remaining", "execution": run_config["configurable"]["finsight_execution"],
+            metadata={"surface": SURFACE, "human_action": "continue_remaining",**desk_metadata, "execution": run_config["configurable"]["finsight_execution"],
                 **({'continued_from_run_id': previous['run_id']} if previous else {})})
         return {"run_id": run["run_id"], "status": run["status"], "notice": "沿用上次运行的执行选择开启一次接续额度；旧记录无快照时沿用会话配置。原任务、候选与累计用量保留，不重发未知请求。"}
 
@@ -920,7 +1071,8 @@ def build_report_sessions_router(service):
             "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
 
     @router.get("/research-sessions/{thread_id}")
-    async def snapshot(thread_id: UUID):
+    async def snapshot(thread_id: UUID, response: Response):
+        response.headers['Cache-Control'] = 'private, no-store'
         thread = await service.owned_thread(thread_id)
         state = await service.sdk.threads.get_state(str(thread_id))
         runs = await service.all_runs(thread_id)
@@ -933,14 +1085,22 @@ def build_report_sessions_router(service):
                               archive_notice='旧版只读研究档案：报告、来源和原始运行记录保留。继续工作请新建研究；旧执行器不会重新调用模型。')
         if not runs and thread.get("metadata", {}).get("pending_question"):
             projection.update(question=thread["metadata"]["pending_question"], phase="draft", case_profile="general_research")
-        public_runs = []
+        public_runs, activity = [], []
+        turns=desk.turns(state)
+        checkpoint_events = list(projection['model_events'])
         for run in runs:
-            events, usage = public_run_usage(service.audit_root, thread_id, run["run_id"])
+            events, usage = await run_in_threadpool(public_run_usage, service.audit_root, thread_id, run["run_id"])
             if run is runs[0] and thread.get("status") == "error" and run.get("status") == "error":
                 events.extend(public_native_failures(state, run))
             projection["model_events"].extend(events)
+            activity.extend(events)
+            activity.extend(await run_in_threadpool(public_activity, service.audit_root, thread_id, run['run_id']))
             public_runs.append({**{k: run.get(k) for k in ("run_id", "status", "created_at")},
                 "revision_target": run.get("metadata", {}).get("revision_target"),
+                "desk_refs":run.get("metadata",{}).get("desk_refs",[]),
+                "request_message_id":run.get("metadata",{}).get("request_message_id"),
+                "request_turn":turns.get(run.get("metadata",{}).get("request_message_id"),run.get("metadata",{}).get("request_turn")),
+                "continued_from_run_id":run.get("metadata",{}).get("continued_from_run_id"),
                 "human_action": run.get("metadata", {}).get("human_action"),
                 "request_message": run.get("metadata", {}).get("request_message"),
                 "execution": run.get("metadata", {}).get("execution"),
@@ -976,8 +1136,21 @@ def build_report_sessions_router(service):
                     financial_data = chosen[1] if chosen else None
             except (ValueError, OSError):
                 pass  # Preserve public history; project_access_error disables new work.
+        directory = await run_in_threadpool(question_directory.Directory, service, service_owner(), personal=True)
+        navigation = question_directory.detail_fields(
+            directory, thread, state, draft=bool(thread.get("metadata", {}).get("pending_question")) and not runs)
+        merged = merge_activity(checkpoint_events, activity)
+        await generation_view.details(service, thread_id, thread, runs, merged)
+        desk.order(merged)
         return {"thread_id": str(thread_id), "status": thread["status"], "title": thread.get("metadata", {}).get("title"),
+            "checkpoint_id": (state.get("checkpoint") or {}).get("checkpoint_id"),
             **projection, "execution": thread.get("metadata", {}).get("execution"), "studio_assistant_id": thread.get('metadata', {}).get('studio_assistant_id'), "can_abandon_question": bool(can_abandon_question(thread, state, runs[0] if runs else None)),
+            "reasoning_effort": private_funding.effort(thread.get('metadata', {})),
+            "sponsorship": public_scope(thread.get("metadata", {})),
+            "exclude_research_history": thread.get('metadata', {}).get('exclude_research_history') is True,
+            "desk_refs":(thread.get("metadata",{}).get("desk_selection") or {}).get("refs",[]),
+            "personal_project_id":await project_work.current(service,service_owner(),thread_id),
+            "business_task_id":(thread.get('metadata',{}).get('business_intake') or {}).get('task_id'),
             "is_draft": bool(thread.get("metadata", {}).get("pending_question")) and not runs,
             "project_materials_ready": thread.get('metadata', {}).get('project_materials_status') in (None, 'ready'),
             "project_financial_data": financial_data,
@@ -987,7 +1160,8 @@ def build_report_sessions_router(service):
             "research_guidance": deepcopy(thread.get("metadata", {}).get("research_guidance", [])),
             "project_access_error": await run_in_threadpool(project_access_error, thread_id),
             "attachments": asset_view.list(thread_id) if asset_view else [],
-            "runs": public_runs, "cumulative_usage": cumulative}
+            "activity_events": merged,
+            "runs": public_runs, "cumulative_usage": cumulative, **navigation}
 
     @router.post("/research-sessions/{thread_id}/abandon-question")
     async def abandon_question(thread_id: UUID, request: Request):
@@ -1010,7 +1184,7 @@ def build_report_sessions_router(service):
         return {"run_id": run["run_id"], "status": run["status"], "model_retry_requested": False}
 
     @router.post("/research-sessions/{thread_id}/actions")
-    async def action(thread_id: UUID, body: ReviewAction, request: Request):
+    async def action(thread_id: UUID, body: DeskAction, request: Request):
         browser_write(request)
         if body.target:
             await service.owned_thread(thread_id)
@@ -1023,6 +1197,7 @@ def build_report_sessions_router(service):
                     if requested_execution is not None:
                         requested_execution = ExecutionOptions.model_validate(requested_execution).model_dump()
                     if (meta["revision_target"] != body.target.model_dump(mode="json")
+                            or meta.get("desk_refs",[]) != desk.refs(body.desk_refs)
                             or meta.get("revision_feedback_digest") != report_digest(body.message)
                             or requested_execution != (body.execution.model_dump() if body.execution else None)):
                         raise HTTPException(409, "相同请求标识不能提交不同修订内容")
@@ -1060,14 +1235,22 @@ def build_report_sessions_router(service):
                 raise HTTPException(422, str(exc)) from exc
         if body.action not in {'accept', 'manual_complete'}:
             await require_project_access(thread_id)
+        if body.desk_refs and (body.action not in ('ask','revise') or graph_for_thread(thread)!=RESEARCH_GRAPH):
+            raise HTTPException(409,'仅普通研究追问和修订支持工作台选择。')
+        chosen=await desk.selection(service,service_owner(),None,thread.get('metadata',{}),body.desk_refs,thread_id)
         action_config = await run_configuration(service, thread, body.execution.model_dump() if body.execution else None)
         if body.action == 'manual_complete':
             from ...authentication import current_owner
             action_config.setdefault('configurable', {})['manual_review_owner'] = current_owner(request)
-        run = await service.sdk.runs.create(str(thread_id), graph_for_thread(thread), command={"resume": body.model_dump(mode="json", exclude_none=True)},
+        desk_metadata=desk.bind(action_config,chosen,clear=True)
+        if body.action in ('ask','revise'):
+            message_id=str(uuid4())
+            action_config['configurable']['finsight_request_message_id']=message_id
+            desk_metadata['request_message_id']=message_id
+        run = await service.sdk.runs.create(str(thread_id), graph_for_thread(thread), command={"resume": body.model_dump(mode="json", exclude_none=True,exclude={"desk_refs"})},
             config=action_config,
             stream_mode="custom", stream_subgraphs=True, stream_resumable=True, multitask_strategy="reject",
-            metadata={"surface": SURFACE, "human_action": body.action, "answer_mode": body.answer_mode, "request_message": body.message,
+            metadata={"surface": SURFACE, "human_action": body.action, **desk_metadata, "answer_mode": body.answer_mode, "request_message": body.message,
                 **({'model_calls_requested': 0} if body.action == 'manual_complete' else {}),
                 "execution": action_config["configurable"]["finsight_execution"],
                 "request_execution": body.execution.model_dump() if body.execution else None,
@@ -1127,6 +1310,7 @@ def build_report_sessions_router(service):
 
     @router.get("/research-sessions/{thread_id}/source")
     async def source(thread_id: UUID, source_id: str, offset: int = 0, checkpoint_id: UUID | None = None):
+        await authorize(service, await service.owned_thread(thread_id))
         state = await service.report_state(thread_id, checkpoint_id) if checkpoint_id else await service.state(thread_id)
         values = state.get("values", {})
         citations = [values.get("report", {}).get("citations", {})]
@@ -1193,7 +1377,7 @@ def build_report_sessions_router(service):
     # generic native endpoints remain unexposed by this BFF.
     @router.get("/agent/threads/{thread_id}/runs/{run_id}/stream")
     async def stream(thread_id: UUID, run_id: UUID, request: Request):
-        await service.owned_thread(thread_id)
+        thread = await service.owned_thread(thread_id)
         # These runs are created with stream_resumable=True. Replay retained
         # events on initial attach/refresh; never restart the model run.
         last_id = request.headers.get("last-event-id") or "0-0"
@@ -1206,6 +1390,8 @@ def build_report_sessions_router(service):
                 data = public_event(part.data)
                 if data is None:
                     continue
+                await generation_view.live(service, thread_id, run_id, data,
+                                           owner=(thread or {}).get("metadata", {}).get("owner_id"))
                 prefix = f"id: {part.id}\n" if part.id and re.fullmatch(r"[0-9]+-[0-9]+", part.id) else ""
                 yield prefix + "event: custom\ndata: " + json.dumps(data, ensure_ascii=False) + "\n\n"
         return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
@@ -1216,6 +1402,8 @@ def build_report_sessions_router(service):
     async def revise_note(thread_id: UUID, body: WorkingNoteRevision, request: Request):
         browser_write(request)
         thread = await service.owned_thread(thread_id)
+        if thread.get('metadata', {}).get('sponsorship'):
+            raise HTTPException(409, '独立修订会另开个人付费对话。请在原会话内说明修改意见，沿用当前资助。')
         if thread.get('status') == 'busy':
             raise HTTPException(409,'当前运行尚未完成，请等待或停止后再修订底稿')
         from ...authentication import current_owner
@@ -1247,7 +1435,7 @@ def build_report_sessions_router(service):
         from ...organization_native_drafts import install_organization_native_routes
         install_organization_native_routes(router, service)
         from ...organization_research_reads import install_organization_read_routes
-        install_organization_read_routes(router, service)
+        install_organization_read_routes(router, service, browser_write)
         from ...organization_research_commands import install_organization_command_routes
         install_organization_command_routes(router, service, browser_write)
     return router

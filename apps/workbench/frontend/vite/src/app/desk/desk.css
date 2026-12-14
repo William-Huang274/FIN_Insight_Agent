@@ -1,0 +1,157 @@
+/* Geometry is local to a project, including native pages used as split views. */
+.adk {
+  --desk-ink:#182940;--desk-muted:#64748b;--desk-sub:#455977;
+  --desk-accent:#3455bc;--desk-bg:#f5f7fb;--desk-panel:#fff;--desk-line:#dfe5ee;
+  --dk-soft:#eef2fc;--dk-hover:#f2f5fb;--dk-faint:#edf0f5;--dk-gap:18px;
+  --dk-radius:9px;--dk-control:32px;--dk-ui:14px;--dk-small:13px;
+  accent-color:var(--desk-accent);color-scheme:light;
+  color:var(--desk-ink);font:var(--dk-ui)/1.55 var(--desk-font);
+  font-variant-numeric:tabular-nums;letter-spacing:0;text-align:left;
+  -webkit-font-smoothing:antialiased;
+}
+.adk,.adk *, .adk *::before,.adk *::after{box-sizing:border-box}
+.adk-shell{position:relative;display:flex;flex-direction:column;height:100dvh;min-width:0;overflow:hidden;background:var(--desk-bg)}
+.adk :is(.adk-window,.adk-assistant)[hidden]{display:none!important}
+.adk :where(.adk-page,.adk-filebar,.adk-menu,.adk-header,.adk-chathead,.adk-controls,.adk-foottools,.adk-tabbar,.adk-minihead,.adk-dialog,.adk-problem),
+.adk-dialog{font:inherit;color:inherit}
+.adk :where(.adk-page,.adk-controls,.adk-header,.adk-filebar,.adk-menu,.adk-dialog) :is(h1,h2,h3,p,ul,dl),
+.adk-dialog :is(h1,h2,h3,p,ul,dl){margin:0}
+.adk :where(.adk-page,.adk-filebar,.adk-menu,.adk-header,.adk-tabstrip,.adk-dialog,.adk-controls) button,
+.adk-dialog button,.adk button.adk-btn{border:none;min-width:0;background:transparent;color:inherit;cursor:pointer;padding:0;line-height:1.45;font:inherit;text-align:inherit}
+.adk :is(.adk-page,.adk-dialog) :where(a),.adk-dialog :where(a){color:var(--desk-accent);text-underline-offset:3px}
+.adk :where(.adk-page,.adk-header,.adk-tabbar,.adk-controls,.adk-chathead,.adk-filebar) small,
+.adk small.adk-subtle,.adk-dialog small,.adk .adk-subtle,.adk .adk-save-state{font-size:var(--dk-small);color:var(--desk-muted);font-weight:450}
+.adk :is(.adk-btn,.adk-line,.adk-start,.adk-tab,.adk-header,.adk-filebar,.adk-minihead,.adk-chathead,.adk-search,.adk-menu,.adk-panel>header,.adk-callout,.adk-focus-top,.adk-empty,.adk-info,.adk-dialog-head,.adk-problem) svg{width:16px;height:16px;flex:none;stroke-width:1.8}
+.adk :is(.adk-btn,.adk-line,.adk-input,.adk-plain,.adk-start,.adk-tab button,.adk-menu button,.adk-search,.adk-popup,.adk-subject-body,.adk-divider):focus-visible{outline:2px solid #6889dc;outline-offset:1px}
+.adk :is(.adk-btn,.adk-line,.adk-menu button,.adk-check,.adk-start,.adk-input):disabled{opacity:.52;cursor:not-allowed}
+.adk :is(.adk-btn,.adk-headlinks button,.adk-menu button,.adk-menu a),.adk button.adk-btn,.adk-dialog button.adk-btn {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--dk-control);padding:5px 10px;
+  color:var(--desk-sub);background:transparent;font-size:var(--dk-ui);font-weight:550;line-height:1.35;
+  border:1px solid transparent;border-radius:6px;text-decoration:none;cursor:pointer;white-space:nowrap;user-select:none;
+}
+.adk :is(.adk-btn,.adk-headlinks button,.adk-menu button,.adk-menu a):not(:disabled):hover{background:var(--dk-hover);color:var(--desk-accent)}
+.adk .adk-btn.adk-icon{padding:4px;flex:none;min-width:29px;min-height:29px}
+.adk .adk-btn.adk-border{border:1px solid #d3dbe8;background:var(--desk-panel);color:#30445f;box-shadow:0 1px 1px #20355b06}
+.adk .adk-btn.adk-primary{background:var(--desk-accent);color:white;border-color:var(--desk-accent);font-weight:600;padding-inline:14px}
+.adk .adk-btn.adk-primary:not(:disabled):hover{color:white;background:#25449f}
+.adk .adk-btn.adk-quiet{font-size:var(--dk-small);font-weight:500;color:var(--desk-muted);padding:3px 4px;gap:2px;min-height:25px}
+.adk .adk-btn.adk-picked,.adk .adk-pop[open]>.adk-btn{background:#eaf0ff;color:#244fbb}
+.adk .adk-btn kbd{font:12px/1.3 var(--desk-font);color:var(--desk-muted);background:#f3f5f9;padding:2px 4px;border-radius:3px;margin-left:5px}
+.adk .adk-grow{flex:1 1 auto;min-width:0}
+.adk-row,.adk-tags{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.adk-tags{gap:5px}
+.adk-ellipsis,.adk-label{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.adk-maintext{min-width:0;flex:1;display:grid;align-content:center;text-align:left}
+.adk-maintext>small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.adk .adk-pop{position:relative;min-width:0;margin:0}
+.adk .adk-pop>summary{list-style:none}
+.adk-pop>summary::-webkit-details-marker{display:none}
+.adk-pop>.adk-menu{
+  position:absolute;z-index:34;display:grid;align-content:start;min-width:175px;max-width:min(430px,calc(100vw - 28px));width:max-content;
+  max-height:min(65dvh,570px);background:var(--desk-panel);padding:5px;border:1px solid #dce2ed;border-radius:9px;
+  box-shadow:0 10px 28px #1124451f,0 2px 6px #0a1d3910;overflow:auto;top:calc(100% + 4px)
+}
+.adk-pop>.adk-menu.adk-right{right:0}
+.adk-pop>.adk-menu.adk-left{left:0}
+.adk .adk-menu :is(button,a){justify-content:flex-start;text-align:left;font-weight:500;min-width:0;white-space:normal;max-width:100%}
+.adk .adk-menu :is(hr,.adk-menu-group+.adk-menu-group){width:100%;border:0;border-top:1px solid var(--desk-line);margin:4px 0 0;padding-top:4px}
+.adk .adk-menu :is(p,small){padding:6px 10px;color:var(--desk-muted);font-size:var(--dk-small)}
+.adk-menu .adk-menu-group{display:grid;grid-template-columns:repeat(2,1fr)}
+.adk-menu .adk-peer{display:grid;grid-template-columns:minmax(140px,230px) 36px 36px;align-items:center}
+.adk-menu .adk-peer button{padding:6px}
+.adk .adk-header,.adk-filebar,.adk-tabbar,.adk-minihead,.adk-chathead,.adk-foottools{display:flex;align-items:center;min-width:0;gap:6px;background:var(--desk-panel);border-bottom:1px solid var(--desk-line);flex:none}
+.adk .adk-header{position:relative;z-index:10;padding:8px 16px 8px 12px;min-height:52px}
+.adk .adk-header .adk-project{max-width:min(28vw,315px);font-size:15px;color:var(--desk-ink);gap:8px}
+.adk .adk-project strong{font-weight:650}
+.adk .adk-project svg:first-child{color:#4f6381}
+.adk-headlinks{display:flex;align-items:center;border-left:1px solid var(--desk-line);padding-left:9px;gap:1px;margin-left:7px}
+.adk .adk-btn.adk-ai-toggle{background:var(--dk-soft);color:var(--desk-accent);font-weight:650;padding-inline:12px}
+.adk-ai-toggle i{width:7px;height:7px;display:block;background:#16896c;border-radius:100%}
+.adk-workbench{display:grid;flex:1 1 0;min-height:0;position:relative;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.adk-workbench.adk-ai-open{grid-template-columns:minmax(0,1fr) 6px clamp(338px,var(--side),max(360px,65%))}
+.adk-window-stack{display:flex;min-height:0;min-width:0;flex-direction:column}
+.adk-tabbar{position:relative;background:#edf1f7;gap:1px;padding:0 9px;min-height:39px}
+.adk-tabstrip{position:relative;flex:1;display:flex;align-items:end;min-width:0;gap:2px;overflow:auto;padding-top:4px;scrollbar-width:none}
+.adk-tab{position:relative;display:flex;align-items:center;min-width:min(106px,50%);width:max-content;max-width:min(244px,56%);height:34px;border-top-left-radius:7px;border-top-right-radius:7px;background:transparent;color:var(--desk-sub);flex:none}
+.adk .adk-tab button{display:flex;align-items:center;gap:7px;min-width:0;font-weight:500;font-size:var(--dk-small);line-height:1.4}
+.adk .adk-tab button:first-child{flex:1;height:100%;padding:0 8px 0 12px}
+.adk .adk-tab button:last-child:not(:first-child){padding:4px;border-radius:5px;margin-right:6px;color:var(--desk-muted)}
+.adk-tab button:last-child:not(:first-child) svg{width:13px;height:13px}
+.adk-tab:hover{background:#f8fafe}
+.adk .adk-tab button:last-child:not(:first-child):hover{background:#e0e7f0}
+.adk-tab.adk-current{background:var(--desk-panel);box-shadow:inset 0 2px var(--desk-accent);color:var(--desk-accent)}
+.adk-tab.adk-current button:first-child{font-weight:650}
+.adk-tab.adk-reference{background:#f6f9fc;box-shadow:inset 0 2px #83acbd}
+.adk-panels{min-height:0;min-width:0;flex:1;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+.adk-panels.adk-split-y{grid-template-rows:minmax(0,calc(var(--ratio) - 3px)) 6px minmax(0,1fr)}
+.adk-panels.adk-split-x{grid-template-columns:minmax(0,calc(var(--ratio) - 3px)) 6px minmax(0,1fr)}
+.adk-window{min-width:0;min-height:0;position:relative;container:desk / inline-size;display:flex;flex-direction:column;overflow:hidden;background:var(--desk-bg)}
+.adk-first{grid-area:1 / 1}
+.adk-split-x>.adk-second{grid-area:1 / 3}
+.adk-split-y>.adk-second{grid-area:3 / 1}
+.adk-minihead{padding:1px 8px 1px 13px;background:#f9fbfd;font-size:var(--dk-small);color:var(--desk-muted)}
+.adk-window[data-focused=true]>.adk-minihead{color:var(--desk-accent);background:#f1f5ff}
+.adk-divider{position:relative;min-width:0;min-height:0;z-index:3;background:#e2e8f0;touch-action:none;user-select:none;outline-offset:-1px}
+.adk-divider::before,.adk-divider::after{content:"";position:absolute;inset:-2px}
+.adk-divider::after{margin:auto;background:#9caec5;border-radius:4px;inset:0}
+.adk-divider.adk-vertical{cursor:col-resize}
+.adk-vertical::after{width:3px;height:36px}
+.adk-divider.adk-horizontal{cursor:row-resize}
+.adk-horizontal::after{width:36px;height:3px}
+.adk-divider:is(:focus-visible,:hover,:active){background:#b2c5ef}
+.adk-open{display:flex;flex:1;min-height:0;min-width:0;flex-direction:column}
+.adk-filebar{padding:6px 13px 6px 17px;position:relative;z-index:7;gap:6px}
+.adk-filebar h1{max-width:58%;margin:0;font-size:15px;line-height:1.5;font-weight:650;min-width:60px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adk-filebar>.adk-btn{font-size:var(--dk-small);padding-inline:7px}
+.adk-filebar .adk-save-state{white-space:nowrap;font-size:12px}
+.adk-office{display:flex;min-width:0;min-height:0;flex:1;overflow:hidden;background:#fff}
+.adk-office>:first-child{min-width:0;max-width:100%;max-height:100%;flex:1}
+.adk .adk-native.fs-workspace.pw-shell.studio-shell{display:flex;flex:1 1 0;min-height:0;max-height:100%;min-width:0;background:#fff;overflow:hidden}
+.adk .adk-native>.studio-page{flex:1 1 0;min-width:0;min-height:0;padding:10px clamp(10px,1.8cqw,24px) 16px;overflow:auto}
+.adk .adk-native .studio-sections{min-width:0}
+.adk-shell .adk-native .studio-sections a{min-height:32px;padding:6px 11px;font-size:14px}
+.adk-loading{position:absolute;top:0;left:0;background:var(--desk-accent);pointer-events:none;height:2px;width:22%;animation:adk-slide 1.7s both infinite ease-in-out;z-index:30}
+@keyframes adk-slide{0%{transform:translateX(-100%)}100%{transform:translateX(520%)}}
+.adk-toast{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:92%;padding:8px 10px 8px 16px;background:#182940;color:white;z-index:36;border-radius:9px;box-shadow:0 6px 22px #142c4d25}
+.adk .adk-toast .adk-btn{color:white}
+.adk .adk-toast .adk-btn:hover{background:#34465d}
+@media(min-width:761px){
+  body .fin-frame:has(.adk-compact){grid-template-columns:0 minmax(0,1fr)}
+  body .fin-frame:has(.adk-compact)>:is(.fin-rail,.rail-grip){display:none}
+  body .fin-frame:has(.adk-compact)>.fin-body{grid-column:2}
+}
+@media(max-width:1250px){.adk-headlinks button:nth-child(2){display:none}}
+@media(max-width:1110px){.adk-headlinks{display:none}}
+@media(max-width:960px){
+  .adk .adk-header{padding-inline:8px;gap:3px}
+  .adk .adk-header .adk-btn{padding-inline:7px}
+  .adk .adk-header .adk-project{max-width:21vw}
+  .adk .adk-ai-toggle span{display:none}
+  .adk .adk-header .adk-menu.adk-left{max-width:min(290px,90vw)}
+}
+@media(max-width:760px){
+  .adk .adk-header .adk-collapse{display:none}
+  .adk-shell{height:calc(100dvh - 57px)}
+  .adk-workbench.adk-ai-open{grid-template-columns:minmax(0,1fr)}
+  .adk-workbench.adk-ai-open>.adk-divider{display:none}
+  .adk-workbench.adk-ai-open>.adk-assistant{position:absolute;inset:0;z-index:9}
+  .adk .adk-header .adk-btn span{display:none}
+}
+@media(max-width:520px){
+  .adk .adk-header .adk-project{max-width:29vw}
+  .adk .adk-header .adk-project>svg:first-child{display:none}
+  .adk .adk-header .adk-btn{font-size:13px;padding-inline:5px}
+}
+@container desk (max-width:700px){
+  .adk .adk-filebar{gap:3px;padding:5px 8px;flex-wrap:wrap}
+  .adk-filebar>.adk-tag,.adk-filebar>.adk-status,.adk-filebar>.adk-btn span{display:none}
+  .adk .adk-filebar h1{max-width:min(48%,200px);font-size:14px;flex:1}
+  .adk .adk-filebar>.adk-btn{padding-inline:4px}
+}
+
+/* Focus keeps the active editor mounted so selection and unsaved work survive. */
+.adk-shell:has(>.adk-header[data-full=true]){position:fixed;inset:0;z-index:44;height:100dvh}
+.adk-shell:has(>.adk-header[data-full=true]) .adk-collapse{display:none}
+body .fin-frame:has(.adk-header[data-full=true])>:is(.fin-rail,.rail-grip){display:none}
+.adk-header[data-full=true] .adk-full{color:var(--desk-accent);background:var(--dk-hover)}
+@media(max-width:520px){.adk .adk-header button.adk-full{display:none}}

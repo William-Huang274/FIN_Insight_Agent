@@ -78,7 +78,18 @@ async def harness_local_services(*, business, dispatch, transport, token, readin
 
     @app.post('/context/accepted-results')
     async def accepted_results(body: ProjectionRequest):
-        return await context_projection(body.candidates) if context_projection else {'replacements': []}
+        result = await context_projection(body.candidates) if context_projection else {'replacements': []}
+        if 'read_saved_result' in business.tools:
+            from .continuous_context_surface import consumed_source_searches
+            existing = {row['receipt_id'] for row in result['replacements']}
+            visible_ids = {row['receipt_id'] for row in body.candidates
+                           if row.get('source_search') is True and isinstance(row.get('receipt_id'), str)
+                           and not row.get('retired')} - existing
+            if visible_ids:
+                await asyncio.to_thread(business.access)
+                state = await business.state()
+                result['replacements'].extend(consumed_source_searches(state.get('messages', ()), visible_ids))
+        return result
     sock = socket.socket()
     sock.bind(('127.0.0.1', 0))
     server = uvicorn.Server(uvicorn.Config(app, log_level='error', lifespan='off'))

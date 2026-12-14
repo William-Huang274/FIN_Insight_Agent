@@ -9,7 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 METRIC_LABELS = {'revenue':'营业收入','operating_cash_flow':'经营现金流 CFO','capital_expenditures':'资本开支 Capex',
     'net_income':'净利润','operating_income':'营业利润','gross_profit':'毛利润','cash_and_equivalents':'现金及现金等价物',
-    'accounts_payable':'应付账款','accounts_receivable':'应收账款','inventory':'存货','diluted_eps':'稀释每股收益 EPS','shares_outstanding':'流通股数'}
+    'accounts_payable':'应付账款','accounts_receivable':'应收账款','inventory':'存货','diluted_eps':'稀释每股收益 EPS','shares_outstanding':'流通股数',
+    'operating_lease_liability_noncurrent':'非流动经营租赁负债'}
 
 
 def content_digest(value):

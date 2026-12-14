@@ -1,0 +1,203 @@
+[
+  {
+    "capability": "research.dispatch_connection",
+    "invariant": "同一派发计数至生成可复用连接，仅凭明确未发送事件有限重连，不重发已开始发送的生成请求。",
+    "sources": ["src/sec_agent/agent_runtime/response_stream.py","src/sec_agent/agent_runtime/case_review_agent.py","src/sec_agent/agent_runtime/generation_activity.py"],
+    "checks": ["tests/test_response_stream.py::test_single_dispatch_transport_reuse","tests/test_response_stream.py::test_failure_type_and_no_retry","tests/test_response_stream.py::test_tls_reconnect_boundary","tests/test_financial_review.py::test_reconnect_only_before_submission"]
+  },
+  {
+    "capability": "research.cache_layout",
+    "invariant": "Sol 和 Astra 保持原始对话与工具配对，动态提示纳入计量，未核实的索引不获得开发者权限。",
+    "sources": [
+      "src/sec_agent/agent_runtime/openai_research.py",
+      "src/sec_agent/agent_runtime/context_navigation.py",
+      "src/sec_agent/agent_runtime/conversation_progress.py",
+      "src/sec_agent/agent_runtime/financial_review.py"
+    ],
+    "checks": ["tests/test_model_effort.py::test_cache_layout_preserves_prefix_and_counts_dynamic_guidance"]
+  },
+  {
+    "capability": "research.optional",
+    "invariant": "按实际注入的资料端口签发目录，未配置的查询和捕获均不可见。",
+    "sources": ["src/sec_agent/research_foundation/mcp_server.py"],
+    "tools": [
+      "src/sec_agent/research_foundation/mcp_server.py::search_local_knowledge",
+      "src/sec_agent/research_foundation/mcp_server.py::search_reviewed_evidence",
+      "src/sec_agent/research_foundation/mcp_server.py::read_reviewed_evidence",
+      "src/sec_agent/research_foundation/mcp_server.py::query_company_financial_facts",
+      "src/sec_agent/research_foundation/mcp_server.py::search_external_sources",
+      "src/sec_agent/research_foundation/mcp_server.py::capture_external_source"
+    ],
+    "checks": ["tests/test_tool_delivery.py::test_optional_mcp_catalog_follows_each_injected_port"]
+  },
+  {
+    "capability": "external.catalog.schema",
+    "invariant": "启用和关闭可选服务时，模型目录、实际授权的入口与参数定义一致。仅登记不证明可取数。",
+    "sources": ["src/sec_agent/agent_runtime/source_toolkit.py", "src/sec_agent/agent_runtime/conversation_runtime.py",
+                "src/sec_agent/agent_runtime/conversation_agent.py", "src/sec_agent/agent_runtime/conversation_web.py",
+                "src/sec_agent/agent_runtime/official_research.py", "src/sec_agent/agent_runtime/filing_scope.py",
+                "src/sec_agent/research_foundation/regulatory_annual_reports.py", "src/sec_agent/research_foundation/public_series.py",
+                "src/sec_agent/research_foundation/public_report_downloads.py",
+                "src/sec_agent/research_foundation/edinet_public_directory.py",
+                "src/sec_agent/research_foundation/edinet_public_pdf.py"],
+    "tools": ["src/sec_agent/agent_runtime/source_toolkit.py::discover_source_tools"],
+    "checks": ["tests/test_official_research_tool.py::test_source_catalog_matches_bound_tools_and_wire_schemas",
+               "tests/test_official_research_tool.py::test_sponsored_public_scope_and_discovery",
+               "tests/test_official_research_tool.py::test_public_reads_only_retry_pre_response_connections",
+               "tests/test_official_research_tool.py::test_manager_and_held_issuer_have_distinct_roles",
+               "tests/test_official_research_tool.py::test_sec_13f_reads_raw_information_table_and_filters_cusip",
+               "tests/test_technical_sources.py::test_github_shared_number_preserves_record_type_and_repository",
+               "tests/test_official_research_tool.py::test_github_closure_requires_an_event_or_native_timestamp",
+               "tests/test_official_research_tool.py::test_esef_index_keeps_version_date_and_package_separate",
+               "tests/test_official_research_tool.py::test_interim_period_names_cover_and_year_without_guessing_fiscal_label",
+               "tests/test_official_research_tool.py::test_edinet_link_cache_requires_live_row_and_version",
+               "tests/test_official_research_tool.py::test_public_report_route_failover_resumes_and_does_not_store_url",
+               "tests/test_official_research_tool.py::test_report_progress_and_operator_catalog_recovery",
+               "tests/test_official_research_tool.py::test_public_attachment_checks_method_without_retrying_denial",
+               "tests/test_official_research_tool.py::test_regulator_file_rechecks_identity_and_bytes",
+               "tests/test_official_research_tool.py::test_regulator_pending_restores_exact_grant_and_exposes_no_unverified_text",
+               "tests/test_official_research_tool.py::test_public_package_resume_checks_range_and_digest",
+               "tests/test_official_research_tool.py::test_public_package_shared_worker_outlives_waiter",
+               "tests/test_official_research_tool.py::test_esef_background_resume_binds_full_text_and_respects_grant",
+               "tests/test_official_research_tool.py::test_auction_reopenings_page_by_auction_date",
+               "tests/test_public_pdf_daily_market.py::test_h10_quotes_keep_reported_direction_and_verified_units",
+               "tests/test_public_pdf_daily_market.py::test_h10_checks_release_cutoff_before_transport_and_keeps_date_roles",
+               "tests/test_public_pdf_daily_market.py::test_h10_calendar_requires_one_eligible_release",
+               "tests/test_technical_sources.py::test_terminal_window_retains_scope_and_allows_other_searches",
+               "tests/test_technical_sources.py::test_native_release_preview_hands_full_body_to_authorized_reader"]
+  },
+  {
+    "capability": "external.dart",
+    "invariant": "披露目录和报表分别核对发行人、报告期、附件和截止日。",
+    "sources": [
+      "src/sec_agent/agent_runtime/korean_disclosures.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/korean_disclosures.py::search_korean_disclosures",
+      "src/sec_agent/agent_runtime/korean_disclosures.py::read_korean_financial_statements"
+    ],
+    "checks": [
+      "tests/test_official_research_tool.py::test_opendart_archive_enumerates_and_reopens_exact_attachment",
+      "tests/test_official_research_tool.py::test_opendart_numbers_keep_scope_values_and_cutoff",
+      "tests/test_official_research_tool.py::test_opendart_uses_verified_hynix_company_code_and_reports_unknown_directory_timeout"
+    ]
+  },
+  {
+    "capability": "external.delivery",
+    "invariant": "直接传入的覆盖标记保留，Agent 仅绑定本轮问题。转载须匹配署名和版本。",
+    "sources": [
+      "src/sec_agent/agent_runtime/conversation_web.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/conversation_web.py::read_public_source"
+    ],
+    "checks": [
+      "tests/test_public_news_copies.py",
+      "tests/test_public_source_recovery.py",
+      "tests/test_official_research_tool.py::test_sedar_archive_original_is_bound_to_official_document_and_pdf_page"
+    ]
+  },
+  {
+    "capability": "SEC.project",
+    "invariant": "披露概念查数沿用原件和截止日。",
+    "sources": [
+      "src/sec_agent/agent_runtime/project_sec_read.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/project_sec_read.py::read_sec_facts"
+    ],
+    "checks": [
+      "tests/test_research_archive.py::test_sponsored_sec_tool_preserves_verified_source_and_cutoff"
+    ]
+  },
+  {
+    "capability": "conversation.progress",
+    "invariant": "保留证据和进度，按原会话续查，财务行在预算内可翻页。",
+    "sources": [
+      "src/sec_agent/agent_runtime/conversation_progress.py",
+      "src/sec_agent/agent_runtime/financial_review.py",
+      "src/sec_agent/agent_runtime/conversation_tools.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/conversation_progress.py::save_research_progress",
+      "src/sec_agent/agent_runtime/financial_review.py::compact_context",
+      "src/sec_agent/agent_runtime/conversation_tools.py::read_statement_rows"
+    ],
+    "checks": [
+      "tests/test_conversation_progress.py",
+      "tests/test_financial_review.py"
+    ]
+  },
+  {
+    "capability": "project.review",
+    "invariant": "资产修改与提案按版本控制。",
+    "sources": [
+      "src/sec_agent/agent_runtime/ongoing_research_tools.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/ongoing_research_tools.py::inspect_research_asset",
+      "src/sec_agent/agent_runtime/ongoing_research_tools.py::propose_research_change"
+    ],
+    "checks": [
+      "tests/test_ongoing_research.py::test_question_model_cross_thread_and_partial_choice",
+      "tests/test_ongoing_research.py::test_conflicts_and_invalid_partial_decision_roll_back"
+    ]
+  },
+  {
+    "capability": "history.window",
+    "invariant": "发现目录不计入已读，底稿只回传已打开的历史窗。",
+    "sources": [
+      "src/sec_agent/agent_runtime/related_research.py",
+      "src/sec_agent/agent_runtime/sponsored_sources.py",
+      "src/sec_agent/agent_runtime/report_synthesis_agent.py",
+      "src/sec_agent/agent_runtime/conversation_tools.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/related_research.py::find_related_research",
+      "src/sec_agent/agent_runtime/sponsored_sources.py::read_project_history",
+      "src/sec_agent/agent_runtime/report_synthesis_agent.py::read_current_workpaper",
+      "src/sec_agent/agent_runtime/conversation_tools.py::read_company_library",
+      "src/sec_agent/agent_runtime/conversation_tools.py::read_research_history"
+    ],
+    "checks": [
+      "tests/test_related_research.py",
+      "tests/test_personal_research_sources.py::test_history_navigation_is_explicit",
+      "tests/test_conversation_library_projection.py::test_directory_compaction_is_reversible_at_original_call_id"
+    ]
+  },
+  {
+    "capability": "calculation.source",
+    "invariant": "计算输入对应原件，保持期间和单位。错列提示须可用于修正，推算期间不得冒充披露。",
+    "sources": [
+      "src/sec_agent/agent_runtime/conversation_tools.py",
+      "src/sec_agent/research_foundation/mcp_server.py",
+      "src/sec_agent/research_foundation/organization_source_navigation.py",
+      "src/sec_agent/research_foundation/source_bound_calculator.py",
+      "src/sec_agent/agent_runtime/statement_rows.py",
+      "src/sec_agent/agent_runtime/filing_scope.py",
+      "src/sec_agent/research_foundation/research_library.py",
+      "src/sec_agent/agent_runtime/conversation_agent.py",
+      "src/sec_agent/research_foundation/period_calculations.py"
+    ],
+    "tools": [
+      "src/sec_agent/agent_runtime/conversation_tools.py::calculate_research_metric",
+      "src/sec_agent/research_foundation/mcp_server.py::read_source_document",
+      "src/sec_agent/research_foundation/organization_source_navigation.py::calculate",
+      "src/sec_agent/research_foundation/source_bound_calculator.py::calculate"
+    ],
+    "checks": [
+      "tests/test_period_calculations.py",
+      "tests/test_financial_review.py::test_observed_row_repair_through_registered_calculator",
+      "tests/test_financial_review.py::test_single_filing_turn_blocks_new_report_and_derived_leaks",
+      "tests/test_financial_review.py::test_rolling_year_never_suggested_as_fiscal_label",
+      "tests/test_financial_review.py::test_automatic_period_selection_and_exact_document_aliases",
+      "tests/test_financial_review.py::test_document_operand_requires_one_verified_match",
+      "tests/test_financial_review.py::test_repeat_windows_preserve_receipt_and_check_rights_each_time",
+      "tests/test_financial_review.py::test_row_lookup_only_after_admitted_read",
+      "tests/test_financial_review.py::test_inner_disclosure_cutoff_is_checked_before_reading",
+      "tests/test_financial_review.py::test_independent_final_view_preserves_rows_and_saved_draft",
+      "tests/test_library_search_navigation.py::test_document_read_keeps_verified_continuation_separate",
+      "tests/test_library_search_navigation.py::test_search_finds_late_disclosure_and_readback_rechecks_cutoff"
+    ]
+  }
+]

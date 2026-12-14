@@ -1,0 +1,11 @@
+.history-activity{margin:14px 0;padding:12px 14px;text-align:left;border:1px solid var(--line,#dde3ee);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#172438);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.history-activity ul{margin:6px 0;padding:0;list-style:none}
+.history-activity>small{display:block;margin-top:4px}
+.history-activity li{display:flex;align-items:baseline;gap:7px;margin:4px 0}
+.history-activity li svg{flex:none;align-self:flex-start;margin-top:3px;color:var(--accent,#4459cd)}
+.history-activity li small{flex:none;color:var(--muted,#556585)}
+.history-activity small,.history-activity summary{font-size:12px;color:var(--muted,#556585)}
+.history-activity summary{cursor:pointer;margin:6px 0}
+.fs-chat-failure{margin:12px 0;padding:10px 14px;border-left:3px solid #bd7832;background:var(--soft,#f7f8fc);font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.fs-chat-failure p{margin:4px 0}
+.fs-chat-failure small{color:var(--muted,#556585)}

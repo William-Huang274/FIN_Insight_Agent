@@ -14,10 +14,22 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: npm ci && npm run build
+      - run: npm ci && npm run build && npm run build:workbook
         working-directory: apps/workbench/frontend
       - uses: astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57
-      - run: uv sync --locked --python 3.11 --extra agent-runtime --extra workbench-delivery
+      - run: uv sync --locked --python 3.11 --extra agent-runtime --extra workbench-delivery --extra external-search
+      - name: Check paired forecasts against the workbook engine
+        run: uv run --no-sync python examples/amazon-cash/replay.py --workbook
+      - name: Check tool and data contracts
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
+            git fetch --no-tags --depth=1 origin "$BASE"
+            uv run --no-sync python -m scripts.dev.verify_public_checkout --contracts --base "$BASE"
+          else
+            uv run --no-sync python -m scripts.dev.verify_public_checkout --contracts
+          fi
       - run: uv run --no-sync python -m scripts.dev.verify_public_checkout
   business-service:
     runs-on: ubuntu-latest

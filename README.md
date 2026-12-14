@@ -4,6 +4,18 @@ FinSight 是一个可自部署的金融研究工作台。把两季财报放进�
 
 [English](README.en.md) · [中文使用指南](docs/public/quickstart.zh-CN.md) · [系统架构](docs/public/architecture.zh-CN.md) · [研究方法示例](examples/skills/source-comparison/SKILL.md)
 
+## 三分钟复算一个真实问题
+
+[Amazon 现金流回测 · 代码、数据与可编辑工作簿](examples/amazon-cash/README.md)
+
+一次公式调整让平均绝对误差下降了 **3.2%**，但最差季度的误差却扩大了 **6.725 亿美元**。如果基金经理最担心大额资金缺口，还要保留这个改动吗？
+
+在仓库根目录运行以下命令即可看到七季结果。只需 Python 3.10 以上，无需 API 密钥。案例还提供产品公式引擎交叉验证、Excel 导入和研究过程中调整判断标准的操作说明。
+
+```sh
+python examples/amazon-cash/replay.py
+```
+
 ![工作台里的示例银行报告，展示息差、资产规模和利息收入之间的关系](docs/public/images/report-preview.png)
 
 *截图来自当前工作台。银行、披露、数值和研究配置均用于演示。*

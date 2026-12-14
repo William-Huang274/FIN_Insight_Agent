@@ -58,6 +58,7 @@ class ModelDispatchStore:
         with self.connection() as db:
             db.execute(sql.read_text(encoding='utf-8'))
             db.execute(sql.with_name('005_model_budget_credit_v1.sql').read_text(encoding='utf-8'))
+            db.execute(sql.with_name('006_model_access.sql').read_text(encoding='utf-8'))
 
     def create_budget(self, owner, budget, currency, limit, delivery_floor):
         if not all(isinstance(v, str) and v.strip() for v in (owner, budget, currency)):
@@ -143,6 +144,8 @@ class ModelDispatchStore:
                     raise DispatchBlocked('prior_dispatch_unresolved_no_retry')
                 return prior
             totals = self._totals(db, owner, budget)
+            if basis.get('require_settled_budget') and totals['unsettled']:
+                raise DispatchBlocked('budget_has_unsettled_dispatch')
             if execution_scope is not None:
                 if basis.get('harness_execution_scope') != execution_scope:
                     raise DispatchBlocked('dispatch_execution_scope_mismatch')
@@ -163,6 +166,9 @@ class ModelDispatchStore:
             authorized = self._authorized(db, owner, budget, envelope)
             if totals['known'] + totals['held'] + reserved + floor > authorized['authorized_micros']:
                 raise DispatchBlocked('research_budget_exhausted_delivery_reserve_preserved')
+            if 'sponsored_usage' in basis:
+                from .model_controls import admit
+                admit(self, db, owner, budget, envelope, basis['sponsored_usage'], reserved, delivery)
             call_id = uuid4()
             db.execute('''INSERT INTO fin_model_dispatch
                 (owner_id,budget_id,call_key,call_id,fingerprint,reserved_micros,status,basis)

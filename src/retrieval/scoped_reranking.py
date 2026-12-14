@@ -15,7 +15,8 @@ class ScopedReranker:
     def __init__(self, path, api):
         self.path, self.api = path, api
 
-    def rank(self, query, candidates, *, scope, index_digest, check_access, instruct=None):
+    def rank(self, query, candidates, *, scope, index_digest, check_access, instruct=None,
+             include_projection_context=True):
         if (not isinstance(scope, str) or not scope or len(scope)>256
                 or len(index_digest)!=64 or any(c not in '0123456789abcdef' for c in index_digest)):
             raise ValueError('rerank_requires_fixed_server_scope')
@@ -32,8 +33,10 @@ class ScopedReranker:
             body=row['content']
             if sha256(body.encode()).hexdigest()!=row['content_sha256']:
                 raise ValueError('rerank_candidate_body_mismatch')
-            # Fixed original context, no gold labels, generated hints or answers.
-            text=(row.get('embedding_context','')+'\n'+body).strip()
+            # Scoped SEC reranking supplies a verified catalog and the exact
+            # body. Archived embedding prefixes can carry a stale heading.
+            prefix = row.get('embedding_context', '') if include_projection_context else ''
+            text=(prefix+'\n'+body).strip()
             if row.get('rerank_document_metadata'):
                 from .rerank_document_context import document_context_text
                 text=document_context_text(row['rerank_document_metadata'])+'\n\n'+text

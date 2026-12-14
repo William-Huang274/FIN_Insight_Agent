@@ -1,0 +1,60 @@
+.adk-trial{padding:18px;line-height:1.7}
+.adk-drivers{padding:20px;line-height:1.65;overflow:auto}
+.adk-driver-grid{overflow:auto;margin:14px 0}
+.adk-driver-grid table{min-width:770px;width:100%;font-size:14px;border-spacing:4px;text-align:left}
+.adk-driver-grid td{font-variant-numeric:tabular-nums;white-space:nowrap}
+.adk-driver-grid td:nth-child(n+3){text-align:right}
+.adk-driver-grid td input.adk-input{min-width:78px;width:100%;text-align:right}
+.adk-driver-grid td:nth-child(2) input.adk-input{min-width:120px;text-align:left}
+.adk-drivers [role=status]{padding:14px 18px;margin:14px 0;background:#f2f6fd;color:#214579;border-radius:9px;font-variant-numeric:tabular-nums}
+.adk-drivers textarea.adk-input{width:100%;margin:6px 0 16px;min-height:88px}
+.adk-trial summary{cursor:pointer;font-weight:650;color:#294d80}
+.adk-trial .adk-input{width:75px}
+.adk-trial .adk-row{margin-top:8px;gap:20px}
+.adk-series-choice,.adk-cycle-tools label{display:flex;align-items:center;gap:10px;color:var(--desk-sub)}
+.adk-series-choice .adk-input{min-width:0;flex:1;text-overflow:ellipsis}
+.adk-cycle-tools{margin:12px 0 16px}
+.adk-cycle-tools input[type=date]{width:144px;font-variant-numeric:tabular-nums}
+.adk-series{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);align-items:start;gap:var(--dk-gap)}
+.adk-series>*{min-width:0}
+.adk-period-stats{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px}
+.adk-period-stats>div{flex:1 0 auto;min-width:108px;border-left:1px solid var(--desk-line);padding-left:14px}
+.adk-period-stats>div:first-child{border:none;padding-left:0}
+.adk-period-stats b{display:block;font-size:21px;line-height:1.45;overflow-wrap:anywhere}
+.adk .adk-page button.adk-peak{display:flex;align-items:center;text-align:left;gap:12px;border-radius:6px;background:#eff4fd;color:#294b91;font-size:var(--dk-small);padding:8px 12px;width:100%}
+.adk .adk-page button.adk-peak:hover{background:#e6edfb}
+.adk-peak b{margin-left:auto}
+.adk-period-grid{overflow:auto;scrollbar-width:thin;max-height:55dvh;margin:12px 0}
+.adk-period-grid table{border-collapse:separate;border-spacing:0;width:100%;font:inherit;color:inherit}
+.adk-period-grid th,.adk-period-grid td{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;padding:10px 12px;border-bottom:1px solid var(--dk-faint);background:var(--desk-panel)}
+.adk-period-grid th{font-weight:600;color:var(--desk-sub)}
+.adk-period-grid th:first-child{text-align:left;position:sticky;left:0;z-index:1}
+.adk-period-grid thead th{position:sticky;top:0;background:var(--desk-bg);font-size:var(--dk-small);z-index:2}
+.adk-period-grid thead th:first-child{z-index:3}
+.adk-period-grid tbody tr{cursor:pointer}
+.adk-period-grid tbody th button{text-align:left;font-weight:600}
+.adk-period-grid tbody th small{display:block;color:var(--desk-muted);font-size:12px}
+.adk-period-grid tbody tr:hover>*{background:var(--dk-hover)}
+.adk-period-grid tr[data-pick=true]>*{background:#eef3ff;color:#2146a4}
+.adk-period-grid tr[data-pick=true]>th{box-shadow:inset 3px 0 var(--desk-accent)}
+.adk-zero{position:relative;height:5px;margin-top:4px;border-radius:2px;background-color:#e4e9f1}
+.adk-zero::after{content:'';position:absolute;left:50%;width:1px;top:-2px;height:9px;background:#93a4bd}
+.adk-zero i{position:absolute;top:0;bottom:0;border-radius:2px}
+.adk .adk-period-info h2{margin:7px 0}
+.adk .adk-page .adk-period-info button.adk-period-heading{font-weight:650;font-size:17px;text-align:left;overflow-wrap:anywhere}
+.adk .adk-period-info button.adk-period-heading:hover{color:var(--desk-accent)}
+.adk .adk-page .adk-period-info h3{margin:15px 0 4px}
+.adk .adk-page .adk-period-info p{white-space:pre-wrap;color:var(--desk-sub)}
+.adk .adk-period-info .adk-row:last-child{padding-top:12px;border-top:1px solid var(--desk-line);margin-top:16px}
+.adk-period-info .adk-linkrow{min-width:0}
+.adk .adk-page .adk-period-watch{background:#fff7e7;padding:8px 12px;color:#7c4b14;border-radius:6px;margin:9px 0}
+.adk .adk-page .adk-cycle-help{margin-top:16px}
+@container desk (max-width:1000px){.adk-series{grid-template-columns:minmax(0,1fr)}}
+@container desk (max-width:650px){
+  .adk-period-stats{display:grid;grid-template-columns:1fr 1fr}
+  .adk-period-stats>div:nth-child(odd){border:none;padding-left:0}
+  .adk-period-stats b{font-size:18px}
+  .adk-cycle-tools label{flex:1;justify-content:space-between}
+  .adk-cycle-tools input[type=date]{width:136px}
+  .adk-period-grid th,.adk-period-grid td{padding:9px}
+}

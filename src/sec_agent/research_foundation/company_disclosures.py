@@ -2,12 +2,16 @@
 
 import asyncio
 import calendar
+from functools import lru_cache
 import json
+import os
 import re
 from html import escape
 from io import BytesIO
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from pathlib import Path
 from urllib.parse import urlencode, urljoin, urlsplit
+from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 from connectors.sec_edgar_connector import SecEdgarConnector, SecEdgarConnectorError
@@ -17,6 +21,54 @@ from .external_sources import (
     ProviderHit,
     _host_in_domains,
 )
+
+
+def cninfo_announcement_id(url):
+    parsed = urlsplit(url)
+    if parsed.scheme != 'https' or parsed.netloc != 'static.cninfo.com.cn' or parsed.query:
+        return None
+    match = re.fullmatch(r'/finalpage/\d{4}-\d{2}-\d{2}/(\d{6,20})\.pdf', parsed.path, re.I)
+    return match[1] if match else None
+
+
+def cninfo_announcement_metadata(payload, pdf_url):
+    """Require the publisher's announcement record to name the exact PDF."""
+    identifier = cninfo_announcement_id(pdf_url)
+    try:
+        row = payload['announcement']
+        published = row['announcementTime']
+        title = row['announcementTitle'].strip()
+        if (not identifier or str(row['announcementId']) != identifier
+                or '/' + row['adjunctUrl'] != urlsplit(pdf_url).path
+                or not title or '\ufffd' in title or type(published) is not int or published <= 0):
+            raise ValueError('announcement identity')
+        return datetime.fromtimestamp(published/1000, ZoneInfo('Asia/Shanghai')).date(), title
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, OverflowError) as exc:
+        raise ExternalSourceError('cninfo_announcement_identity_unconfirmed') from exc
+
+
+async def cninfo_publication_for_pdf(pdf_url, guard):
+    """Use the public viewer's read-only metadata request for an exact announcement ID."""
+    import httpx
+    from .public_network import http_options
+    identifier = cninfo_announcement_id(pdf_url)
+    endpoint = await asyncio.to_thread(guard.validate,
+        'https://www.cninfo.com.cn/new/announcement/bulletin_detail')
+    try:
+        async with asyncio.timeout(10), httpx.AsyncClient(timeout=8, **http_options()) as client:
+            async with client.stream('POST', endpoint, params={'announceId':identifier,'flag':'true'},
+                    follow_redirects=False, headers={'Origin':'https://www.cninfo.com.cn',
+                    'Referer':'https://www.cninfo.com.cn/new/disclosure/detail?announcementId='+identifier}) as response:
+                if response.status_code != 200 or 'application/json' not in response.headers.get('Content-Type',''):
+                    raise ExternalSourceError('cninfo_announcement_metadata_unavailable')
+                data = bytearray()
+                async for chunk in response.aiter_bytes():
+                    data.extend(chunk)
+                    if len(data) > 128_000:
+                        raise ExternalSourceError('cninfo_announcement_metadata_too_large')
+        return cninfo_announcement_metadata(json.loads(data), pdf_url)
+    except (TimeoutError, httpx.HTTPError, UnicodeError, ValueError) as exc:
+        raise ExternalSourceError('cninfo_announcement_metadata_unavailable') from exc
 
 # Navigation roots, not evidence. Keep dated releases and accession IDs out of this directory.
 # Other issuers are resolved from the SEC ticker file and their submissions metadata.
@@ -60,9 +112,9 @@ def explicit_forms(query, available):
     """Match actual SEC form labels; retain amendments as separate documents."""
     known = set(available) | _PERIODIC | _CURRENT | {
         "S-1", "S-3", "S-4", "S-8", "F-1", "F-3", "F-4", "F-6",
-        "DEF 14A", "DEFA14A", "SC 13D", "SC 13G", "13F-HR", "424B4",
+        "DEF 14A", "DEFA14A", "SC 13D", "SC 13G", "13F-HR", "NPORT-P", "NPORT-NP", "424B4",
     }
-    matched = set()
+    matched = ({'NPORT-P', 'NPORT-NP'} if re.search(r'\bN-PORT\b(?!/A)', query, re.I) else set())
     for form in known:
         if form_base(form).isdigit() and not re.search(r'\bform\s+' + re.escape(form) + r'(?![A-Za-z0-9/])', query, re.I):
             continue
@@ -76,6 +128,27 @@ def explicit_forms(query, available):
         if re.search(r"(?<![A-Za-z0-9/-])" + re.escape(form_base(form)) + r"/A(?![A-Za-z0-9/-])", query, re.I):
             matched.add(form_base(form) + "/A")
     return matched
+
+
+def main_filing_selector(request):
+    """Narrow to an explicit periodic main statement and one reporting period."""
+    query = request.query
+    if (_WEB.search(query) or re.search(r'\b(?:exhibits?|attachments?|appendix|filing index|filing date|filed)\b|'
+            r'\bEX[- ]\d|(?:附件|附录|申报日期|提交日期)', query, re.I)
+            or (request.include_domains and not _host_in_domains('www.sec.gov', request.include_domains))):
+        return None
+    forms = explicit_forms(query, ())
+    if len(forms) != 1 or form_base(form := next(iter(forms))) not in _PERIODIC:
+        return None
+    years = set(re.findall(r'(?<!\d)(20\d{2})(?!\d)', query))
+    dates = set(re.findall(r'(?<!\d)20\d{2}-\d{2}-\d{2}(?!\d)', query))
+    if len(years) != 1 or len(dates) > 1 or (not dates and form_base(form) not in _ANNUAL):
+        return None
+    try:
+        period = date.fromisoformat(next(iter(dates))) if dates else None
+    except ValueError:
+        return None
+    return form, int(next(iter(years))), period
 
 
 def words(text):
@@ -101,8 +174,46 @@ def issuer_names(title):
     return names
 
 
-def issuer_match(rows, query):
-    normalized = " " + issuer_words(query) + " "
+@lru_cache(maxsize=4)
+def _cached_sec_issuer_rows(path, _version):
+    try:
+        rows = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(rows, dict):
+        return {}
+    listed = {}
+    for row in rows.values():
+        if not isinstance(row, dict):
+            continue
+        cik, ticker, name = str(row.get('cik_str', '')), row.get('ticker'), row.get('title')
+        if (not cik.isascii() or not cik.isdecimal() or len(cik) > 10 or int(cik) <= 0 or
+                not isinstance(ticker, str) or not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', ticker) or
+                not isinstance(name, str) or not name.strip()):
+            continue
+        listed.setdefault(str(int(cik)), set()).add((name, ticker))
+    return listed
+
+
+def cached_sec_issuer_names(cik):
+    """Read the existing EDGAR directory cache without network or writes."""
+    path = Path(os.getenv('FINSIGHT_SEC_CACHE_DIR', 'data/raw_private/sec')) / '_reference' / 'company_tickers.json'
+    try:
+        stat = path.stat()
+    except OSError:
+        return ()
+    return tuple(sorted(_cached_sec_issuer_rows(path.resolve(), (stat.st_mtime_ns, stat.st_size)).get(cik, ())))
+
+
+def issuer_matches(rows, query):
+    # A bare ticker must immediately qualify a disclosure subject. Include
+    # questions that start with a filing date, while excluding common acronyms.
+    ticker_query = re.sub(r'\b(?:N-PORT|NPORT-P|NPORT-NP|13F-HR|13F-NT)(?:/A)?\b', ' ', query, flags=re.I)
+    subject_tickers = {
+        token[0] for token in re.finditer(r'(?<![A-Za-z0-9])[A-Z][A-Z0-9.]{1,9}(?![A-Za-z0-9.])', ticker_query)
+        if _TICKER_SUBJECT.match(ticker_query[token.end():])
+    } - {"IR", "SEC", "EPS", "FY", "US", "CEO", "CFO", "GAAP", "NYSE", "NASDAQ"}
+    normalized = " " + issuer_words(ticker_query) + " "
     matches = []
     for row in rows:
         ticker = row["ticker"]
@@ -116,15 +227,7 @@ def issuer_match(rows, query):
             query.strip().upper() == ticker
             or re.search(r"\$" + re.escape(ticker) + r"(?![A-Za-z0-9])", query)
             or re.search(r"\b(?:NYSE|NASDAQ|ticker)\s*:?\s*" + re.escape(ticker) + r"(?![A-Za-z0-9])", query, re.I)
-            or (
-                len(ticker) >= 2
-                # A bare symbol can be a topic or acronym. Only infer it as
-                # the leading subject of a disclosure query, never from a
-                # financial word somewhere else in the sentence.
-                and query.lstrip().startswith(ticker)
-                and _TICKER_SUBJECT.search(query.lstrip()[len(ticker):])
-                and ticker not in {"IR", "SEC", "EPS", "FY", "US", "CEO", "CFO", "GAAP"}
-            )
+            or ticker in subject_tickers
         ):
             matches.append((len(ticker), row, None))
     # A short issuer name nested inside another complete matched name is not
@@ -133,12 +236,43 @@ def issuer_match(rows, query):
     matches = [hit for hit in matches if hit[2] is None or not any(
         other[2] is not None and other[2][0] <= hit[2][0] and hit[2][1] <= other[2][1]
         and other[0] > hit[0] for other in matches)]
-    if not matches:
-        return None
-    # Never silently choose among multiple companies/share classes with different CIKs.
-    if len({row["cik_str"] for _, row, _ in matches}) != 1:
-        return None
-    return max(matches, key=lambda hit: hit[0])[1]
+    return [hit[1] for hit in sorted(matches, key=lambda hit: hit[0], reverse=True)]
+
+
+def issuer_match(rows, query):
+    matches = issuer_matches(rows, query)
+    return matches[0] if len({row["cik_str"] for row in matches}) == 1 else None
+
+
+def explicit_issuer_match(rows, identity, query):
+    identity = identity.strip()
+    cik = re.fullmatch(r'(?:CIK\s*:?\s*)?(\d{1,10})', identity, re.I)
+    if cik:
+        matches = [row for row in rows if int(row["cik_str"]) == int(cik[1])]
+    else:
+        matches = [row for row in rows if row["ticker"] == identity.lstrip('$').upper()]
+        if not matches:
+            key = issuer_words(identity)
+            matches = [row for row in rows if key and issuer_words(row["title"]) == key]
+            if not matches and len(key) >= 3:
+                # Match the entire name without a trailing legal form. Do not
+                # truncate e.g. "Acme Holdings Europe" to "Acme".
+                for row in rows:
+                    title = issuer_words(row['title'])
+                    suffix = title.removeprefix(key + ' ').split()
+                    if not title.startswith(key + ' '):
+                        continue
+                    if suffix and suffix[-1] in _JURISDICTIONS:
+                        suffix.pop()
+                    if suffix and all(s in {'incorporated','inc','corp','corporation','company',
+                                             'plc','ltd','limited','pbc'} for s in suffix):
+                        matches.append(row)
+    if len({row["cik_str"] for row in matches}) != 1:
+        raise ExternalSourceError('explicit_sec_issuer_unresolved')
+    row = matches[0]
+    if any(match["cik_str"] != row["cik_str"] for match in issuer_matches(rows, query)):
+        raise ExternalSourceError('explicit_sec_issuer_conflicts_with_query')
+    return row
 
 
 def edgar_text(html):
@@ -165,10 +299,19 @@ def edgar_text(html):
 
 class CompanySources:
     def __init__(self, user_agent, origin):
+        if not user_agent:
+            user_agent = os.getenv('SEC_USER_AGENT')
+        if not user_agent and os.getenv('FINSIGHT_SEC_CONTACT_EMAIL'):
+            from financial_facts.sec_snapshot import SecSnapshotError, sec_user_agent_from_environment
+            try:
+                user_agent = sec_user_agent_from_environment()
+            except SecSnapshotError:
+                pass
         self.sec = SecEdgarConnector(user_agent=user_agent) if user_agent else None
         self.origin = origin
         self.tickers = None
         self.submissions = {}
+        self.fund_registry = {}
         self.disclosed_sites = {}
         self.annual_checked = set()
         self.history_pages = {}
@@ -182,6 +325,21 @@ class CompanySources:
             )
         except SecEdgarConnectorError as exc:
             raise ExternalSourceError(exc.reason_code or "sec_transport_error") from exc
+
+    async def submissions_for(self, cik):
+        cik = str(cik).zfill(10)
+        if cik not in self.submissions:
+            raw = await self.get(SecEdgarConnector.SUBMISSIONS_URL_TEMPLATE.format(cik=cik))
+            try:
+                data = json.loads(raw)
+                if int(data['cik']) != int(cik):
+                    raise ExternalSourceError('sec_submissions_identity_mismatch')
+                if not isinstance(data.get('filings'), dict):
+                    raise ValueError('SEC filings')
+            except (KeyError, ValueError, TypeError) as exc:
+                raise ExternalSourceError('sec_submissions_invalid') from exc
+            self.submissions[cik] = data
+        return self.submissions[cik]
 
     async def registration_issuer(self, request):
         """Discover non-ticker registrants in SEC's index, then read submissions.
@@ -259,8 +417,9 @@ class CompanySources:
         return await self.origin.fetch(url, timeout_seconds=timeout_seconds)
 
     async def lookup(self, request):
+        identity = getattr(request, 'issuer', None)
         if not (
-            _DISCLOSURE.search(request.query)
+            identity or _DISCLOSURE.search(request.query)
             or re.fullmatch(r"[A-Za-z0-9. -]{2,45}", request.query)
             and len(request.query.split()) <= 3
         ):
@@ -273,10 +432,12 @@ class CompanySources:
                         await self.get(SecEdgarConnector.COMPANY_TICKERS_URL)
                     ).values()
                 )
-            row = issuer_match(self.tickers, request.query)
         except (ExternalSourceError, ValueError) as exc:
             error = getattr(exc, "code", "sec_directory_invalid")
-            row = None
+            if identity:
+                raise ExternalSourceError('explicit_sec_issuer_directory_unavailable') from exc
+        row = (explicit_issuer_match(self.tickers, identity, request.query) if identity
+               else issuer_match(self.tickers or (), request.query))
         if not row:
             try:
                 row = await self.registration_issuer(request)
@@ -300,13 +461,7 @@ class CompanySources:
         if row["cik_str"]:
             cik = str(row["cik_str"]).zfill(10)
             try:
-                if cik not in self.submissions:
-                    url = SecEdgarConnector.SUBMISSIONS_URL_TEMPLATE.format(cik=cik)
-                    data = json.loads(await self.get(url))
-                    if int(data["cik"]) != int(cik):
-                        raise ExternalSourceError("sec_submissions_identity_mismatch")
-                    self.submissions[cik] = data
-                data = self.submissions[cik]
+                data = await self.submissions_for(cik)
             except (ExternalSourceError, ValueError, KeyError) as exc:
                 data = {}
                 error = getattr(exc, "code", "sec_submissions_invalid")
@@ -336,7 +491,7 @@ class CompanySources:
         )
         issuer.evidence = evidence
         await self.load_history(issuer, request)
-        if not roots and data and ticker not in self.annual_checked:
+        if not roots and data and ticker not in self.annual_checked and not main_filing_selector(request):
             # An issuer's dated 10-K often identifies its corporate and IR sites even
             # when the corresponding SEC submissions metadata fields are blank.
             recent = data.get("filings", {}).get("recent", {})
@@ -434,7 +589,7 @@ class Issuer:
             )
         )
 
-    def filings(self, request):
+    def filings(self, request, *, required_forms=None):
         recent = self.data.get("filings", {}).get("recent", {})
         cutoff = request.run_scope.research_as_of.date()
         q = request.query
@@ -459,7 +614,9 @@ class Issuer:
             if number is None:
                 number = int(token)
         year_match = re.search(r"(?<!\d)(20\d{2})(?!\d)", q)
-        year = int(year_match[1]) if year_match else cutoff.year
+        fiscal_years = set(re.findall(r'\b(?:FY\s*|fiscal\s+(?:year\s+)?)(20\d{2})\b', q, re.I))
+        year = (int(next(iter(fiscal_years))) if len(fiscal_years) == 1
+                else int(year_match[1]) if year_match else cutoff.year)
         end = self.data.get("fiscalYearEnd", "")
         period = None
         if number and re.fullmatch(r"\d{4}", end):
@@ -473,7 +630,8 @@ class Issuer:
             for i, form in enumerate(chunk.get("form", [])):
                 row = {k: v[i] for k, v in chunk.items() if isinstance(v, list) and i < len(v)}
                 records.setdefault(row.get("accessionNumber"), row)
-        required_forms = explicit_forms(q, [r["form"] for r in records.values()])
+        if required_forms is None:
+            required_forms = explicit_forms(q, [r["form"] for r in records.values()])
         rows = []
         for row in records.values():
             form = row["form"]
@@ -517,12 +675,14 @@ class Issuer:
 class FilingSearch:
     provider_id = "sec_edgar_filings"
 
-    def __init__(self, issuer, sources):
+    def __init__(self, issuer, sources, *, main_selection=None):
         self.issuer, self.sources = issuer, sources
+        self.main_selection = main_selection
         self.dates = {}
         self.failures = list(issuer.history_failures)
         self.documents = []
         self.indexes = []
+        self.exact_earnings_exhibits = False
 
     async def search(self, request):
         if self.issuer.error:
@@ -530,6 +690,15 @@ class FilingSearch:
         hits = []
         cik = str(int(self.issuer.data["cik"]))
         rows = self.issuer.filings(request)
+        if self.main_selection:
+            form, year, period = self.main_selection
+            rows = [row for row in rows if row[0] == form and row[2] is not None
+                    and row[2].year == year and (period is None or row[2] == period)]
+        wants_holdings = bool(re.search(r'\b(?:information table|holdings|portfolio holdings)\b|持仓|持倉',
+                                        request.query, re.I))
+        exact = earnings_release_filing(request.query, rows)
+        if exact:
+            rows = [exact]
         if len(rows) > 8:
             self.failures.append({"stage":"filing_selection", "reason":"sec_candidates_windowed",
                                   "available":len(rows), "returned_filings":8,
@@ -554,8 +723,11 @@ class FilingSearch:
 
             # Annual/registration reports carry the primary argument in their
             # main document. Certifications must not outrank the annual report.
-            if form_base(form) not in _CURRENT:
+            holdings = wants_holdings and form_base(form) == '13F-HR'
+            if form_base(form) not in _CURRENT and not holdings:
                 add(url, form + " · report date " + (report.isoformat() if report else "not provided"))
+            if self.main_selection:
+                continue
             if form_base(form) in _CURRENT | _ANNUAL or explicit_forms(request.query, [form]):
                 index = urljoin(filing_root, accession + "-index.htm")
                 try:
@@ -578,43 +750,76 @@ class FilingSearch:
                                 # Images and machine XBRL sidecars remain reachable
                                 # via the complete index; don't flood each answer
                                 # with their often hundreds of navigation entries.
-                                if kind == form or (kind.startswith('EX-') and not kind.startswith('EX-101')):
+                                information_table = form_base(form) == '13F-HR' and kind.upper() == 'INFORMATION TABLE'
+                                if kind == form or information_table or (kind.startswith('EX-') and not kind.startswith('EX-101')):
                                     self.documents.append({'url':href, 'form':form, 'document_type':kind,
                                         'description':description, 'accession':accession,
                                         'filed':filed.isoformat(), 'index_url':index,
                                         'role':'navigation_only',
                                         'readable_format':href.lower().endswith(('.htm','.html','.txt','.pdf','.xml'))})
+                                if holdings and information_table and href.lower().endswith(('.htm','.html','.xml')):
+                                    add(href, f"{form} information table · report date {report or 'not provided'}")
                                 if re.fullmatch(r"EX-(?:99|13)(?:\.\d+)?", kind, re.I) and href.lower().endswith(('.htm','.html','.txt','.pdf')):
                                     add(href, form + " " + kind + " · " + description[:200])
                 except ExternalSourceError as exc:
                     self.failures.append(
                         {"stage": "filing_index", "url": index, "reason": exc.code}
                     )
-            if form_base(form) in _CURRENT:
+            if exact and hits:
+                self.exact_earnings_exhibits = True
+                continue
+            if form_base(form) in _CURRENT or holdings:
                 add(url, form + " · report date " + (report.isoformat() if report else "not provided"))
         return hits
+
+
+def earnings_release_filing(query, filings):
+    """Use one quarterly 8-K only when the question identifies its release month."""
+    if (_WEB.search(query) or explicit_forms(query, ())
+            or not _EARNINGS.search(query) or not re.search(r'(?:\bFY\s*|\bfiscal\s+)(?:20\d{2})\b', query, re.I)
+            or not re.search(r'\bQ[1-4]\b|\b(?:first|second|third|fourth)\s+(?:fiscal\s+)?quarter',
+                             query, re.I)
+            or re.search(r'\b(compare|versus|transcript|interview|call)\b|对比|同比比较', query, re.I)):
+        return None
+    months = {name.casefold(): number for number, name in enumerate(calendar.month_name) if number}
+    stamps = {(int(year), months[name.casefold()])
+              for name, year in re.findall(r'\b([A-Za-z]+)\s+(20\d{2})\b', query)
+              if name.casefold() in months}
+    if len(stamps) != 1:
+        return None
+    release_month = stamps.pop()
+    selected = [row for row in filings if row[0] == '8-K' and (row[1].year, row[1].month) == release_month]
+    return selected[0] if len(selected) == 1 else None
 
 
 class WebsiteSearch:
     """Keep the provider's result order, but enforce the issuer domain locally."""
 
-    def __init__(self, provider, domains):
+    def __init__(self, provider, domains, *, official=False):
         self.provider = provider
         self.domains = domains
-        self.provider_id = "issuer_site_" + provider.provider_id
+        self.official = official
+        self.provider_id = ("official_site_" if official else "issuer_site_") + provider.provider_id
 
     async def search(self, request):
         scoped = request.model_copy(update={"include_domains": self.domains})
         if (
             self.provider.provider_id != "exa_hosted_mcp_web_search"
+            and not getattr(self.provider, "filters_discovery_domains", False)
             and "site:" not in request.query
         ):
             # Keep the query intact. Use the primary corporate domain for engines
             # which accept only text operators rather than a domain field.
-            scoped = scoped.model_copy(
-                update={"query": request.query + " site:" + self.domains[0]}
-            )
+            sites = [f"site:{domain}" for domain in self.domains
+                     if not any(domain != parent and domain.endswith('.' + parent) for parent in self.domains)]
+            constraint = " OR ".join(sites) if self.official else f"site:{self.domains[0]}"
+            scoped = scoped.model_copy(update={"query": f"{request.query} ({constraint})"
+                if self.official and len(sites) > 1 else f"{request.query} {constraint}"})
         hits = await self.provider.search(scoped)
+        if self.official:
+            # ExternalSourceDiscovery applies the original explicit domains
+            # and retains each rejection in the execution receipt.
+            return hits
         return [
             h
             for h in hits

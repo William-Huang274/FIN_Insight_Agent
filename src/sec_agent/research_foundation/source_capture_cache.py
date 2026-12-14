@@ -45,18 +45,32 @@ class ScopedSourceCaptureCache:
         started = perf_counter()
         # Validate on hits too. Cache reuse must not bypass URL/DNS restrictions.
         await asyncio.to_thread(self.guard.validate, request.url)
-        key = canonical_digest({"url": request.url, "render": request.render_policy,
+        lookup = {"url": request.url, "render": request.render_policy,
             "max_characters": request.max_characters, "minimum": request.minimum_useful_characters,
             "snapshot": request.run_scope.data_snapshot_id,
             # v2 decodes publisher HTML charsets before extraction. Do not
             # replay legacy Latin-1 corruption as a newly captured original.
             # Historical evidence is immutable and lives outside this cache.
-            "as_of": request.discovery_receipt.research_as_of, "cache_contract": 2})
+            "as_of": request.discovery_receipt.research_as_of, "cache_contract": 2}
+        if request.pdf_page is not None:
+            lookup["pdf_page"] = request.pdf_page
+        if request.candidate.original_pdf_sha256:
+            lookup["original_pdf_sha256"] = request.candidate.original_pdf_sha256
+        news_copy = request.candidate.public_news_copy
+        if news_copy:
+            lookup["verified_news_copy_text"] = news_copy.text_sha256
+        key = canonical_digest(lookup)
         saved = None if force_refresh else await asyncio.to_thread(self._read, key)
         if saved is not None:
             original = CaptureReceipt.model_validate_json(saved)
             if original.status != "captured" or original.requested_url != request.url:
                 raise ValueError("cached_capture_binding_invalid")
+            if request.candidate.original_pdf_sha256 and (
+                    not original.pdf_window or original.pdf_window.original_sha256 != request.candidate.original_pdf_sha256):
+                raise ValueError("cached_capture_pdf_identity_invalid")
+            if news_copy and (original.final_url != request.url or original.truncated
+                              or original.text_digest != news_copy.text_sha256):
+                raise ValueError("cached_capture_news_copy_identity_invalid")
             await asyncio.to_thread(self.guard.validate, original.final_url)
             body = original.model_dump(mode="json", exclude={"receipt_digest"})
             receipt = request.discovery_receipt

@@ -14,7 +14,7 @@ Building an agent of your own? [Follow a request through the code](docs/public/a
 
 *The workbench is running with an illustrative conversation, a fictional manufacturer and a sample compute project. A separate public example below lets you reproduce the calculations yourself.*
 
-<!-- Product walkthrough goes here after review. Keep the static preview. -->
+**Watch the workflow in 1 min 55 sec**　[Check sources](#demo-01) · [Compare peers](#demo-02) · [Test an assumption](#demo-03) · [Export slides](#demo-04)
 
 [AI agents](#working-with-agents) · [Knowledge and memory](#knowledge-and-memory) · [Financial analysis](#financial-analysis) · [Modeling](#modeling-and-validation) · [Deliverables](#research-deliverables) · [Example](#worked-example) · [Deployment](#deployment-and-operations) · [Agent architecture](#agent-architecture) · [System architecture](#system-architecture)
 
@@ -39,7 +39,13 @@ Select **Source** beside a claim to read the saved passage and inspect the versi
 
 ![The source viewer pairs a claim about receivables with a specific passage in the interim report.](docs/public/images/en/proof.jpg)
 
-<!-- Show an intervention and a source check here after review. -->
+<a id="demo-01"></a>
+
+**Walkthrough 01 · Trace an answer to its source and revisit a prior assumption**　`0:39`
+
+This walkthrough replays a saved example conversation. It shows how to inspect a source and draft a follow-up, then opens the project library and memory.
+
+https://github.com/user-attachments/assets/a7b1b626-f4b5-4e44-83d6-11ece3bbece2
 
 ### Share a larger question across agents
 
@@ -79,6 +85,12 @@ Switch between companies and financial statements, align reporting periods and u
 
 ![Two sample manufacturers, four comparable six-month periods, a cash flow statement and a chart of operating cash flow.](docs/public/images/en/plot.jpg)
 
+<a id="demo-02"></a>
+
+**Walkthrough 02 · Compare two companies and chart operating cash flow**　`0:20`
+
+https://github.com/user-attachments/assets/5402cb88-ba1d-4b02-a041-4ac500e19ea6
+
 | Question | Where to look |
 | --- | --- |
 | Do two figures dated June 30 cover the same period? | Inspect start and end dates. Distinguish a quarter, six months and a closing balance. |
@@ -102,7 +114,11 @@ In this training model for a compute facility, billable utilization starts at 68
 
 ![Scenario analysis compares each utilization case with the baseline and identifies the exact input cell that changed.](docs/public/images/en/inputs.jpg)
 
-<!-- The scenario clip will follow review of the stills. -->
+<a id="demo-03"></a>
+
+**Walkthrough 03 · Change utilization and check the effect on revenue and cash**　`0:33`
+
+https://github.com/user-attachments/assets/8cc1df0c-5dff-4190-a7ac-7a2262951151
 
 ### How do you know a revision helped?
 
@@ -123,6 +139,12 @@ Connect companies, products and technologies to the same project. The overview k
 Does a new TPU order mean fewer orders for GPUs? Separate a purchase plan from a signed contract and a live deployment. Spell out what each can establish and leave the strongest objection on the slide for discussion.
 
 ![An editable briefing slide distinguishes a plan, a commitment and a deployed workload.](docs/public/images/en/sector-deck.jpg)
+
+<a id="demo-04"></a>
+
+**Walkthrough 04 · Review a meeting note, present a slide and export it to PowerPoint**　`0:23`
+
+https://github.com/user-attachments/assets/fff0d5ba-ce63-45d7-a460-2beea493bbbe
 
 - **Working papers** live in folders. Add tables, images and references to a document and retain its revisions.
 - **Tracking and review** keeps a view, a counterargument and the conditions for revisiting it together.

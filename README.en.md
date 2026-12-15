@@ -41,11 +41,11 @@ Select **Source** beside a claim to read the saved passage and inspect the versi
 
 <a id="demo-01"></a>
 
-**Walkthrough 01 · Trace an answer to its source and revisit a prior assumption**　`0:39`
+**Research with AI Agents**　`0:39`
 
 This walkthrough replays a saved example conversation. It shows how to inspect a source and draft a follow-up, then opens the project library and memory.
 
-https://github.com/user-attachments/assets/a7b1b626-f4b5-4e44-83d6-11ece3bbece2
+https://github.com/user-attachments/assets/13e2980e-4501-4a63-87bb-a95a49b8fbd7
 
 ### Share a larger question across agents
 
@@ -87,9 +87,9 @@ Switch between companies and financial statements, align reporting periods and u
 
 <a id="demo-02"></a>
 
-**Walkthrough 02 · Compare two companies and chart operating cash flow**　`0:20`
+**Compare Company Financials**　`0:20`
 
-https://github.com/user-attachments/assets/5402cb88-ba1d-4b02-a041-4ac500e19ea6
+https://github.com/user-attachments/assets/6a773837-e6ac-4c18-be5c-cd894efd1e8f
 
 | Question | Where to look |
 | --- | --- |
@@ -116,9 +116,9 @@ In this training model for a compute facility, billable utilization starts at 68
 
 <a id="demo-03"></a>
 
-**Walkthrough 03 · Change utilization and check the effect on revenue and cash**　`0:33`
+**Test Assumptions in a Financial Model**　`0:33`
 
-https://github.com/user-attachments/assets/8cc1df0c-5dff-4190-a7ac-7a2262951151
+https://github.com/user-attachments/assets/75c638bb-0292-4253-bb87-95fd0662adc4
 
 ### How do you know a revision helped?
 
@@ -142,9 +142,9 @@ Does a new TPU order mean fewer orders for GPUs? Separate a purchase plan from a
 
 <a id="demo-04"></a>
 
-**Walkthrough 04 · Review a meeting note, present a slide and export it to PowerPoint**　`0:23`
+**Prepare and Export a Research Brief**　`0:23`
 
-https://github.com/user-attachments/assets/fff0d5ba-ce63-45d7-a460-2beea493bbbe
+https://github.com/user-attachments/assets/1d66a48b-c736-4ac3-bc4b-a5d78a30f6db
 
 - **Working papers** live in folders. Add tables, images and references to a document and retain its revisions.
 - **Tracking and review** keeps a view, a counterargument and the conditions for revisiting it together.

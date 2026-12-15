@@ -41,11 +41,11 @@
 
 <a id="demo-01"></a>
 
-**操作演示 01 · 从回答打开原文，再查上次的回款假设**　`0:39`
+**与 AI 协作开展研究**　`0:39`
 
 这里回放一段已保存的示例会话，演示如何查证、起草追问，再从知识库进入项目记忆。
 
-https://github.com/user-attachments/assets/99da4cee-57d6-416d-9a9b-35f2a3bcc03d
+https://github.com/user-attachments/assets/5b74afa6-02a4-40d4-819e-d0d832e40faf
 
 ### 复杂问题可以交给多个 Agent 分工
 
@@ -87,9 +87,9 @@ https://github.com/user-attachments/assets/99da4cee-57d6-416d-9a9b-35f2a3bcc03d
 
 <a id="demo-02"></a>
 
-**操作演示 02 · 选择同业，把经营现金流画成柱状图**　`0:20`
+**对比多家公司财务表现**　`0:20`
 
-https://github.com/user-attachments/assets/f66a4fac-808f-443c-8bab-bf6b92bb4d3a
+https://github.com/user-attachments/assets/f549728e-70e3-49c1-856e-2f1a180899bb
 
 | 常见问题 | 工作台里的操作 |
 | --- | --- |
@@ -116,9 +116,9 @@ https://github.com/user-attachments/assets/f66a4fac-808f-443c-8bab-bf6b92bb4d3a
 
 <a id="demo-03"></a>
 
-**操作演示 03 · 修改利用率，跨表查看收入和现金缺口**　`0:33`
+**修改模型假设并验证结果**　`0:33`
 
-https://github.com/user-attachments/assets/854b6f7d-95ce-4213-99c5-25d2653c94c6
+https://github.com/user-attachments/assets/ca05a006-f08b-42a0-ab4e-756d4faa32f8
 
 ### 怎样判断新公式更好？
 
@@ -142,9 +142,9 @@ https://github.com/user-attachments/assets/854b6f7d-95ce-4213-99c5-25d2653c94c6
 
 <a id="demo-04"></a>
 
-**操作演示 04 · 从晨会简报到周会演示，放映并导出 PowerPoint**　`0:23`
+**准备并导出研究汇报**　`0:23`
 
-https://github.com/user-attachments/assets/335c87f4-896d-4490-b2fe-26ec5ba3e4d1
+https://github.com/user-attachments/assets/29f944f1-c257-45a2-a2fb-35a5ae34e566
 
 - **研究底稿**可整理到文件夹，在文档中插入图片、表格和出处，保存不同版本。
 - **跟踪与复盘**可记录暂时的判断、不同意见和改判条件，等新披露出现后回看。

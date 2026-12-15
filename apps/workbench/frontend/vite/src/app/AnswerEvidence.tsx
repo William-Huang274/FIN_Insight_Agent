@@ -112,7 +112,7 @@ export function AnswerEvidence({id,text,trail,finished,workbooks}:{id:string;tex
       if(typeof code==='string')return <ReceiptNumber key={code} code={code}/>;
       const index=node?.properties['data-evidence']??node?.properties.dataEvidence;
       const b=typeof index==='number'?bindings[index]:undefined;
-      return b?<button className="trace-button" onClick={()=>set(b)}><BookOpen size={14}/>{uiText("依据") + " "}{Number(index)+1}</button>:<span>{children}</span>;
+      return b?<button className="trace-button" onClick={()=>set(b)}><BookOpen size={14}/>{uiText("依据 {0}",Number(index)+1)}</button>:<span>{children}</span>;
     },
 
     img:({alt})=><span>{alt||uiText("图片未自动加载")}</span>,

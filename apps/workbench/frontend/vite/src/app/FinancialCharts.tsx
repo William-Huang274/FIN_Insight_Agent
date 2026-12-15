@@ -48,7 +48,7 @@ function Plot({data,style}:{data:ReturnType<typeof selectPeriod>;style:string}){
   const pos=focus!=null&&focus<labels.length?focus:labels.length-1
   const axis=new Intl.NumberFormat('zh-CN',{maximumSignificantDigits:4})
   return <div className="plot-body">
-    <div className="plot-readout"><span>{labels[pos]}{unit?' · '+unit:''}</span>
+    <div className="plot-readout"><span>{labels[pos]?.replace(' 至 ', uiText(" 至 "))}{unit?' · '+unit:''}</span>
       {series.map((s,i)=><span key={i}><i style={{background:tones[i]}}/>{s.label} <b>{fmt(s.values[pos])}</b></span>)}
     </div>
     <div className="plot-frame" ref={el}>
@@ -121,7 +121,7 @@ function Charts({scope,legacy,original,metrics,caption,group,get,children}:{
  const panel=current&&series?<section className={'chart-panel'+(expanded?' enlarged':'')}>
     <header><div className="chart-tabs">{charts.map(c=><button key={c.id} aria-pressed={current===c}
         onClick={()=>activate(c.id)}>{c.title||caption(c.key)}</button>)}</div>
-      {series.bucket&&<small>{series.bucket}</small>}
+      {series.bucket&&<small>{uiText(series.bucket)}</small>}
       <button aria-label={uiText("切换图形")} title={uiText("切换折线或柱状")} onClick={()=>commit(charts.map(c=>c===current?{...c,style:c.style==='柱状图'?'折线图':'柱状图'}:c))}>
         {current.style==='柱状图'?<ChartLine size={16}/>:<ChartColumn size={16}/>}</button>
       <button aria-label={uiText("编辑图表")} title={uiText("编辑图表")} onClick={()=>open(current.key,current)}><Settings2 size={16}/></button>
@@ -148,7 +148,7 @@ function Charts({scope,legacy,original,metrics,caption,group,get,children}:{
        <div className="chart-preview">
         <div className="plot-controls">
          {['折线图','柱状图'].map(style=><button key={style} aria-pressed={draft.style===style} onClick={()=>setDraft({...draft,style})}>
-           {style==='折线图'?<ChartLine size={16}/>:<ChartColumn size={16}/>}{style}</button>)}
+           {style==='折线图'?<ChartLine size={16}/>:<ChartColumn size={16}/>}{uiText(style)}</button>)}
          {preview.options.length>0&&<InputSelect label={uiText("口径")} value={preview.bucket||''} items={preview.options}
             set={bucket=>setDraft({...draft,bucket})}/>}
         </div>

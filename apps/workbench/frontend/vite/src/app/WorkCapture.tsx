@@ -13,7 +13,7 @@ import {useWorkspaceProjects} from './workspaceProjects';
 type Props={
   origin:WorkOrigin;project?:string;hint?:string;topics?:string[];close:()=>void;onSaved?:(item:WorkItem)=>void;onCommitted?:()=>void;onInvalid?:()=>void;
 };
-export function CaptureButton({origin,hint,label='整理到项目',className='wk-entry'}:{
+export function CaptureButton({origin,hint,label=uiText("整理到项目"),className='wk-entry'}:{
   origin:WorkOrigin;hint?:string;label?:string;className?:string;
 }){
   const [open,setOpen]=useState<{origin:WorkOrigin;hint?:string}>();

@@ -346,12 +346,13 @@ export default function EntityAnalysis({project}: {project:string}) {
           {!rows.length && !error && <p className="statement-empty">{waiting || !catalog.length ? uiText("正在读取数据…") : uiText("当前条件下没有已收录的数据。")}</p>}
         </div>
         <footer className="statement-status">
-          <span>{kind === 'positions' ? holdings.size : rows.length}{" " + uiText("项")}{heading} · {periods.length}{" " + uiText("个期间")}</span>
+          <span>{kind === 'positions' ? uiText("{0} 项持仓证券", holdings.size) :
+            kind === 'prices' ? uiText("{0} 项交易指标", rows.length) : uiText("{0} 项科目", rows.length)} · {uiText("{0} 个期间", periods.length)}</span>
           {isCash && main && <span>{originalSheet ?
             (uiText("按原表符号 · 已读") + " ")+pages.reduce((n,p)=>n+(p.parsed||0),0)+(" " + uiText("份申报 · 各期仅列本期栏")) +
               (pages.some(p=>p.skipped || p.available!==p.parsed) ? (" " + uiText("· 部分标记未解析")) : '') :
             (available(main).includes('original')?uiText("标准科目 · 按标签取值，支出可能为正"):uiText("无可用 SEC 原表 · 仅显示已归类的标准科目"))}</span>}
-          <span>{waiting ? (uiText("正在读取") + " ") : ''}{hasMore && !originalSheet ? loaded.toLocaleString()+' / ' : ''}{total.toLocaleString()}{" " + uiText("条")}{financial ? uiText("披露") : uiText("记录")}</span>
+          <span>{waiting ? (uiText("正在读取") + " ") : ''}{hasMore && !originalSheet ? loaded.toLocaleString()+' / ' : ''}{financial ? uiText("{0} 条披露", total.toLocaleString()) : uiText("{0} 条记录", total.toLocaleString())}</span>
           {hasMore && !waiting && <button onClick={() => next(more+1)}>{uiText("加载更多")}</button>}
           {main&&!error&&<button disabled={waiting} onClick={()=>again(n=>n+1)}>{uiText("刷新数据")}</button>}
         </footer>

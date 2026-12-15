@@ -4,10 +4,10 @@ import './conversation-history.css';
 import './chat-activity.css';
 
 export function AnswerTail({body,at,children}:{body:string;at?:string;children:ReactNode}){
-  const [caption,show]=useState('复制')
+  const [caption,show]=useState(uiText("复制"))
   return <div className="chat-answer-tail">
     <button type="button" aria-label={uiText("复制回答")} onClick={async()=>{
-      try{await navigator.clipboard.writeText(body);show('已复制')}catch{show('请手动复制')}
+      try{await navigator.clipboard.writeText(body);show(uiText("已复制"))}catch{show(uiText("请手动复制"))}
     }}>{caption}</button>
     {children}
     {at&&Number.isFinite(Date.parse(at))&&<time title={at}>{new Date(at).toLocaleTimeString(displayLocale,{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}

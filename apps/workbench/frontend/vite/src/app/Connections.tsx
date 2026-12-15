@@ -130,14 +130,14 @@ export default function Connections({project}:{project?:string}){
       {data&&!data.enabled&&<p role="alert">{uiText("当前部署未启用个人密钥存储。请先设置 FINSIGHT_PERSONAL_KEY_STORE 和 FINSIGHT_PERSONAL_KEY_FILE。")}</p>}
       {data?.enabled&&<>
         <div className="cn-roles">{roles.map(([id,name,desc,Icon])=><button key={id} type="button" aria-pressed={role===id} onClick={()=>{clear();choose(id);pick('')}}>
-          <Icon size={19}/><span>{name}<small>{desc} · {data.items.filter(x=>x.role===id).length}{" " + uiText("个连接")}</small></span></button>)}</div>
+          <Icon size={19}/><span>{name}<small>{desc} · {uiText("{0} 个连接",data.items.filter(x=>x.role===id).length)}</small></span></button>)}</div>
         <p>{role==='chat'?uiText("个人对话和研究可绑定 DeepSeek 官方密钥。其他服务可独立问答，组织资助仍使用项目指定模型。"):uiText("可用自己的两段文本比对结果。个人连接不会上传项目内容或改写组织检索索引。")}</p>
         <div className="cn-main"><nav aria-label={uiText("已保存的连接")}>
           {list.map(r=><button type="button" key={r.id} aria-pressed={!form&&item===r} onClick={()=>{clear();pick(r.id!)}}><span>{r.name}{r.active?(" " + uiText("· 首选")):''}<small>{r.model}</small></span></button>)}
           <button type="button" className="cn-add" onClick={()=>{clear();start(endpoints[0]);edit(prev=>({...prev!,id:undefined,rev:undefined}))}}><Plus size={15}/>{uiText("添加连接")}</button>
         </nav><div className="cn-detail">
         {form?<form onSubmit={ev=>{ev.preventDefault();void action('save')}}>
-          <h3>{form.id?uiText("编辑连接"):uiText("添加")+roles.find(r=>r[0]===role)![1]}</h3>
+          <h3>{form.id?uiText("编辑连接"):uiText("添加{0}",roles.find(r=>r[0]===role)![1])}</h3>
           <label>{uiText("服务地址")}<select value={form.url} onChange={ev=>start(endpoints.find(v=>v.url===ev.target.value)!)}>
             {endpoints.map(v=><option key={v.url} value={v.url}>{v.label} · {v.url}</option>)}</select></label>
           {role==='embedding'&&<p className="cn-change">{form.id?uiText("修改模型或服务地址可能使旧向量无法复用。"):uiText("向量模型即使维度一样也可能不兼容。")}{reindex}</p>}

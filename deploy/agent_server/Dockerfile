@@ -5,6 +5,7 @@ WORKDIR /work
 COPY apps/workbench/frontend/package*.json ./
 RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund
 COPY apps/workbench/frontend/workbook-runner.mjs ./
+COPY apps/workbench/frontend/vite/src/i18n/locale.ts vite/src/i18n/
 COPY apps/workbench/frontend/vite/src/app/desk/sheets/*.ts vite/src/app/desk/sheets/
 RUN npm run build:workbook
 

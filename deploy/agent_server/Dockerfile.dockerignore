@@ -13,6 +13,8 @@
 !apps/workbench/frontend/workbook-runner.mjs
 !apps/workbench/frontend/vite/
 !apps/workbench/frontend/vite/src/
+!apps/workbench/frontend/vite/src/i18n/
+!apps/workbench/frontend/vite/src/i18n/locale.ts
 !apps/workbench/frontend/vite/src/app/
 !apps/workbench/frontend/vite/src/app/desk/
 !apps/workbench/frontend/vite/src/app/desk/sheets/

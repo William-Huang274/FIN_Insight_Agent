@@ -30,9 +30,9 @@ export const displayLocale = english ? 'en-US' : 'zh-CN'
 
 let messages: Record<string,string> = {}
 
-export async function prepareLanguage() {
+export function prepareLanguage(catalog: Record<string, string>) {
   document.documentElement.lang = language
-  if (english) messages = (await import('./en.json')).default
+  messages = catalog
 }
 
 // Application-owned UI literals only. Never pass user text, generated

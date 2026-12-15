@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {RoundTools,useRound} from './RoundTools';
 import {useEffect,useRef,useState} from 'react';
 import {useNavigate} from 'react-router';
@@ -99,9 +100,9 @@ export function ProjectComposer(props:Props){
     exclude&&conflict?conflict:funding.loading?'正在核对经费…':
     !sponsor&&research&&!executionReady(execution)?'请完成研究设置。':
     sponsor?choice.draftBlocked?'请核对模型、强度与上限。':'':personal.invalid?'请核对个人模型。':'');
-  const unavailable=sponsor?funding.blocked||choice.sendBlocked?'暂不能发送，请核对模型权限与可用额度。':'':
-    missingKey?'个人密钥尚未配置。可选择组织资助或先保存研究草稿。':
-    budget.blocked||personal.blocked||['busy','unavailable'].includes(config?.personal_budget?.[purpose]?.status||'')?'当前个人额度或模型不可用。':'';
+  const unavailable=sponsor?funding.blocked||choice.sendBlocked?uiText("暂不能发送，请核对模型权限与可用额度。"):'':
+    missingKey?uiText("个人密钥尚未配置。可选择组织资助或先保存研究草稿。"):
+    budget.blocked||personal.blocked||['busy','unavailable'].includes(config?.personal_budget?.[purpose]?.status||'')?uiText("当前个人额度或模型不可用。"):'';
   const saveBlocked=busy||!length||!!invalid;
   const sendBlocked=saveBlocked||!!unavailable||research&&length<10;
   useEffect(()=>{
@@ -130,7 +131,7 @@ export function ProjectComposer(props:Props){
           markCheck(created,check);
           for(const file of files)await sessionsApi.upload(created,file);
           const fresh=await sessionsApi.state(created);
-          if(fresh.thread_id!==created)throw Error('新草稿编号不一致。');
+          if(fresh.thread_id!==created)throw Error(uiText("新草稿编号不一致。"));
           await verifySaved(fresh,check);
           if(!save)await sessionsApi.start(created);
         }
@@ -156,54 +157,53 @@ export function ProjectComposer(props:Props){
     }finally{guard.current=false;}
   }
 
-  return <section className="pl-compose" id="new-session" aria-label={source?'按新设置另存':'新建会话'}>
-    <header className="pl-heading"><h2>{source?'调整设置，另存研究':'新建会话'}</h2>
+  return <section className="pl-compose" id="new-session" aria-label={source?uiText("按新设置另存"):uiText("新建会话")}>
+    <header className="pl-heading"><h2>{source?uiText("调整设置，另存研究"):uiText("新建会话")}</h2>
       {project&&<HistoryJump/>}
-      {cancel&&<button disabled={busy} onClick={cancel}>返回原稿</button>}</header>
-    {source?<p>原记录保留。新稿沿用项目、费用来源和历史范围。请核对题目和资料，保存后再开始。</p>:
-      <div className="pl-modes" role="group" aria-label="会话模式">
-        <button disabled={busy} aria-pressed={!research} onClick={()=>patch({research:false})}><MessageSquare size={17}/>通用对话</button>
-        <button disabled={busy} aria-pressed={research} onClick={()=>patch({research:true})}><BookOpen size={17}/>{sponsor?'普通研究':'撰写研究'}</button>
+      {cancel&&<button disabled={busy} onClick={cancel}>{uiText("返回原稿")}</button>}</header>
+    {source?<p>{uiText("原记录保留。新稿沿用项目、费用来源和历史范围。请核对题目和资料，保存后再开始。")}</p>:
+      <div className="pl-modes" role="group" aria-label={uiText("会话模式")}>
+        <button disabled={busy} aria-pressed={!research} onClick={()=>patch({research:false})}><MessageSquare size={17}/>{uiText("通用对话")}</button>
+        <button disabled={busy} aria-pressed={research} onClick={()=>patch({research:true})}><BookOpen size={17}/>{sponsor?uiText("普通研究"):uiText("撰写研究")}</button>
       </div>}
-    {!source&&<p>{research?sponsor?'生成报告并独立复核。组织资助仅开放普通研究，多人深研需要单独授权。':'生成研究报告。按个人权限选择研究模式。':'直接提问，之后可以在同一会话追问。需要固定资料截止日或出报告时，切到研究。'}</p>}
+    {!source&&<p>{research?sponsor?uiText("生成报告并独立复核。组织资助仅开放普通研究，多人深研需要单独授权。"):uiText("生成研究报告。按个人权限选择研究模式。"):uiText("直接提问，之后可以在同一会话追问。需要固定资料截止日或出报告时，切到研究。")}</p>}
     <fieldset ref={box} disabled={busy||!!v.pending}>
       <div className="pl-paper rt-paper">
-        <textarea aria-label={research?'研究问题':'对话问题'} value={question} rows={source?5:4} maxLength={16000}
-          placeholder={research?'写下研究对象、时间范围和希望核实的判断…':'想在这个项目里了解什么？'}
+        <textarea aria-label={research?uiText("研究问题"):uiText("对话问题")} value={question} rows={source?5:4} maxLength={16000}
+          placeholder={research?uiText("写下研究对象、时间范围和希望核实的判断…"):uiText("想在这个项目里了解什么？")}
           onChange={e=>patch({question:e.target.value})}
           onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();void submit(!!source);}}}/>
         {!source&&!exclude&&project&&<ResearchDiscovery key={project} project={project} question={question} cutoff={research&&date.enabled?date.day:''}/>}
         <LaunchMaterials project={project} research={research} files={files} docs={docs} change={selectDocs} add={files=>patch({files,omissions:false})}/>
-        {source&&<small>保存后将核对 {docs.length} 份项目文件{sec?'及原财务快照':''}。{source.exclude_research_history?'本会话禁用历史。':'保留原历史查阅范围。'}</small>}
-        {!!unsupported.length&&<div className="launch-warning">以下资料未带入，可重新上传或重选 {unsupported.join('、')}
-          <label><input type="checkbox" checked={v.omissions} onChange={e=>patch({omissions:e.target.checked})}/>确认只用本页列出的资料另存</label></div>}
+        {source&&<small>{uiText("保存后将核对") + " "}{docs.length}{" " + uiText("份项目文件")}{sec?uiText("及原财务快照"):''}。{source.exclude_research_history?uiText("本会话禁用历史。"):uiText("保留原历史查阅范围。")}</small>}
+        {!!unsupported.length&&<div className="launch-warning">{uiText("以下资料未带入，可重新上传或重选") + " "}{unsupported.join('、')}
+          <label><input type="checkbox" checked={v.omissions} onChange={e=>patch({omissions:e.target.checked})}/>{uiText("确认只用本页列出的资料另存")}</label></div>}
         {research&&<ResearchDate config={config} question={question} value={v.date} change={date=>patch({date})} disabled={busy}/>}
-        {research&&sponsor&&execution.mode!=='normal'&&<button onClick={()=>patch({execution:defaultExecution})}>改用普通研究</button>}
+        {research&&sponsor&&execution.mode!=='normal'&&<button onClick={()=>patch({execution:defaultExecution})}>{uiText("改用普通研究")}</button>}
         {sponsor?choice.panel:<div className="pl-personal">
           {research?<ExecutionPicker modelOptions={personal.options} value={execution} disabled={busy} onChange={next=>patch({execution:next,effort:next.model===execution.model?v.effort:'default'})}/>:
-            <label>本次模型<select aria-label="本次模型" value={execution.model} onChange={e=>patch({execution:{...execution,model:e.target.value as typeof execution.model},effort:'default'})}>{!['deepseek-v4-pro','deepseek-v4-flash'].includes(execution.model)&&<option disabled value={execution.model}>选择对话模型</option>}{personal.options}</select></label>}
+            <label>{uiText("本次模型")}<select aria-label={uiText("本次模型")} value={execution.model} onChange={e=>patch({execution:{...execution,model:e.target.value as typeof execution.model},effort:'default'})}>{!['deepseek-v4-pro','deepseek-v4-flash'].includes(execution.model)&&<option disabled value={execution.model}>{uiText("选择对话模型")}</option>}{personal.options}</select></label>}
           {personal.picker}{personal.notice}{budget.notice}
         </div>}
-        {limit?.limit!=null&&<small>原会话剩余上限 {money(limit.limit,limit.currency)}。新会话单独计费，两者仍受共用额度限制。</small>}
-        {changedCap&&<div className="launch-warning">{different?'币种变化，原上限不能换算。':'新上限超过原会话剩余上限。'}
-          <label><input type="checkbox" checked={v.converted===capKey} onChange={e=>patch({converted:e.target.checked?capKey:''})}/>
-            确认新会话{choice.value?.session_limit_micros==null?'不另设上限':'使用上面填写的上限'}</label></div>}
+        {limit?.limit!=null&&<small>{uiText("原会话剩余上限") + " "}{money(limit.limit,limit.currency)}{uiText("。新会话单独计费，两者仍受共用额度限制。")}</small>}
+        {changedCap&&<div className="launch-warning">{different?uiText("币种变化，原上限不能换算。"):uiText("新上限超过原会话剩余上限。")}
+          <label><input type="checkbox" checked={v.converted===capKey} onChange={e=>patch({converted:e.target.checked?capKey:''})}/>{uiText("确认新会话")}{choice.value?.session_limit_micros==null?uiText("不另设上限"):uiText("使用上面填写的上限")}</label></div>}
         <div className="pl-actions">
         <div className="rt-launch"><RoundTools round={round} upload={()=>box.current?.querySelector<HTMLInputElement>("input[type=file]")?.click()} materials={research&&project?()=>{const b=box.current?.querySelector<HTMLButtonElement>(".pl-materials button[aria-expanded]");if(b?.ariaExpanded!=="true")b?.click();requestAnimationFrame(()=>reveal(".pl-docs input"));}:undefined} date={research?()=>reveal(".launch-date input"):undefined} settings={()=>reveal('.rt-config select, .rt-config input')}/></div>
 
-          <small role="status" className={!busy&&!invalid&&!unavailable&&(!research||length>=10)&&!source?'pl-key-hint':''}>{busy?'正在提交，请勿重复操作…':invalid||unavailable||(research&&length>0&&length<10?'研究至少写 10 个字，短题可先存稿。':source?'仅保存，不启动模型。':'仅本人可见 · Ctrl / ⌘ + Enter')}</small>
-          {research&&<button className={source?'pl-primary':''} disabled={saveBlocked} onClick={()=>void submit(true)}><Save size={16}/>{source?'另存并核对新草稿':'存草稿'}</button>}
-          {!source&&<button className="pl-primary" disabled={sendBlocked} onClick={()=>void submit(false)}>{research?'开始研究':'发送消息'}<ArrowUp size={17}/></button>}
+          <small role="status" className={!busy&&!invalid&&!unavailable&&(!research||length>=10)&&!source?'pl-key-hint':''}>{busy?uiText("正在提交，请勿重复操作…"):invalid||unavailable||(research&&length>0&&length<10?uiText("研究至少写 10 个字，短题可先存稿。"):source?uiText("仅保存，不启动模型。"):uiText("仅本人可见 · Ctrl / ⌘ + Enter"))}</small>
+          {research&&<button className={source?'pl-primary':''} disabled={saveBlocked} onClick={()=>void submit(true)}><Save size={16}/>{source?uiText("另存并核对新草稿"):uiText("存草稿")}</button>}
+          {!source&&<button className="pl-primary" disabled={sendBlocked} onClick={()=>void submit(false)}>{research?uiText("开始研究"):uiText("发送消息")}<ArrowUp size={17}/></button>}
         </div>
       </div>
       <div className="rt-config">{funding.panel}
-      {!source&&!research&&!exclude&&project&&<label className="wb-grant"><input type="checkbox" disabled={busy} checked={bookProject===project} onChange={e=>permitBooks(e.target.checked?project:'')}/>允许本会话检索项目工作簿、读取公式与假设并新建回测副本。相关内容会发给所选模型，原件保持不变。</label>}
+      {!source&&!research&&!exclude&&project&&<label className="wb-grant"><input type="checkbox" disabled={busy} checked={bookProject===project} onChange={e=>permitBooks(e.target.checked?project:'')}/>{uiText("允许本会话检索项目工作簿、读取公式与假设并新建回测副本。相关内容会发给所选模型，原件保持不变。")}</label>}
       {!source&&<HistoryScope checked={exclude} change={exclude=>patch({exclude})} disabled={busy} conflict={conflict}/>}
-      {!sponsor&&missingKey&&<a href="/workspace/assistant">前往通用对话配置个人密钥</a>}
+      {!sponsor&&missingKey&&<a href="/workspace/assistant">{uiText("前往通用对话配置个人密钥")}</a>}
       </div>
     </fieldset>
     {v.error&&<p role="alert">{v.error}</p>}
-    {v.pending&&<div className="pl-actions"><a href={v.pending}>打开已创建的记录</a>
-      <button onClick={()=>patch({pending:'',error:''})}>保留记录，返回编辑</button></div>}
+    {v.pending&&<div className="pl-actions"><a href={v.pending}>{uiText("打开已创建的记录")}</a>
+      <button onClick={()=>patch({pending:'',error:''})}>{uiText("保留记录，返回编辑")}</button></div>}
   </section>;
 }

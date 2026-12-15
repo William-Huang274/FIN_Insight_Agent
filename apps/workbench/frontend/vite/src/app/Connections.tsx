@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useRef,useState} from 'react';
 import {Activity,ArrowDownUp,Check,Cpu,Database,KeyRound,Plus,RefreshCw,Trash2} from 'lucide-react';
 import {useModelAccess} from './ModelAccessContext';
@@ -7,9 +8,9 @@ import {amount} from '../api/modelAccess';
 import {EmbeddingCheck,reindex,type ProfileDiagnostics} from './EmbeddingCheck';
 
 const roles=[
-  ['chat','大语言模型','对话与分析',Cpu],
-  ['embedding','向量模型','文本相似度',Database],
-  ['rerank','重排模型','候选资料排序',ArrowDownUp]
+  ['chat',uiText("大语言模型"),uiText("对话与分析"),Cpu],
+  ['embedding',uiText("向量模型"),uiText("文本相似度"),Database],
+  ['rerank',uiText("重排模型"),uiText("候选资料排序"),ArrowDownUp]
 ] as const;
 type Role=typeof roles[number][0];
 type Profile=ProfileDiagnostics&{balance_supported?:boolean;role:Role;model:string;url:string;name:string;id?:string;rev?:number;active?:boolean};
@@ -22,22 +23,22 @@ async function request(op?:Intent,body?:object,signal?:AbortSignal){
   const res=await fetch(op?root+'/'+op:root,{signal,method:op?'POST':'GET',redirect:'error',cache:'no-store',credentials:'same-origin',
     headers:op?{'X-Workbench-Request':'1','Content-Type':'application/json'}:{},body:body&&JSON.stringify(body)});
   const value=await res.json().catch(()=>null);
-  if(!res.ok||!value||(!op&&!Array.isArray(value.items)))throw Error(typeof value?.detail==='string'?value.detail:'无法读取连接，请检查工作台版本与登录状态。');
+  if(!res.ok||!value||(!op&&!Array.isArray(value.items)))throw Error(typeof value?.detail==='string'?value.detail:uiText("无法读取连接，请检查工作台版本与登录状态。"));
   return value;
 }
 
 function Report({row,role}:{row:Receipt;role:Role}){
   return <div className="cn-result" role="status" data-state={row.status}>
-    <div><strong>{row.note}</strong> <small>{new Date(row.checked).toLocaleTimeString()} {row.route==='proxy'?'代理':row.route?'直连':''} {row.http?'HTTP '+row.http:''}</small></div>
-    {row.elapsed_ms!=null&&<small>{row.first_ms!=null?'响应头 '+row.first_ms+' ms · ':''}请求总时长 {row.elapsed_ms} ms {row.tokens!=null?' · '+row.tokens+' tokens':''}</small>}
-    {row.parameters&&<small>目录标称 · {Object.entries(row.parameters).map(([key,value])=>(({dimensions:'向量维度',embedding_dimension:'向量维度',context_length:'上下文长度',max_input_tokens:'输入上限',max_output_tokens:'输出上限'} as Record<string,string>)[key]||key)+' '+value).join(' · ')}</small>}
-    {row.usable===false&&<strong>发行方当前不可用</strong>}
+    <div><strong>{row.note}</strong> <small>{new Date(row.checked).toLocaleTimeString()} {row.route==='proxy'?uiText("代理"):row.route?uiText("直连"):''} {row.http?'HTTP '+row.http:''}</small></div>
+    {row.elapsed_ms!=null&&<small>{row.first_ms!=null?(uiText("响应头") + " ")+row.first_ms+' ms · ':''}{uiText("请求总时长") + " "}{row.elapsed_ms} ms {row.tokens!=null?' · '+row.tokens+' tokens':''}</small>}
+    {row.parameters&&<small>{uiText("目录标称 ·") + " "}{Object.entries(row.parameters).map(([key,value])=>(({dimensions:'向量维度',embedding_dimension:'向量维度',context_length:'上下文长度',max_input_tokens:'输入上限',max_output_tokens:'输出上限'} as Record<string,string>)[key]||key)+' '+value).join(' · ')}</small>}
+    {row.usable===false&&<strong>{uiText("发行方当前不可用")}</strong>}
     {row.balances?.map(b=><div key={b.currency}><b>{amount(b.total,b.currency)}</b>
-      {b.granted!=null&&<small>赠送 {amount(b.granted,b.currency)} · 充值 {amount(b.topped_up,b.currency)}</small>}</div>)}
+      {b.granted!=null&&<small>{uiText("赠送") + " "}{amount(b.granted,b.currency)}{" " + uiText("· 充值") + " "}{amount(b.topped_up,b.currency)}</small>}</div>)}
     {row.answer&&<p>{row.answer}</p>}
-    {row.scores&&<p>{role==='embedding'?'余弦相似度':'相关性评分'}　A {row.scores[0]}　B {row.scores[1]}</p>}
-    {row.models?.length?<details><summary>目录中的模型 · {row.models.length}</summary><div className="cn-list">{row.models.map(m=><code key={m}>{m}</code>)}</div></details>:null}
-    {row.status==='failed'&&['sample','trial'].includes(row.operation)&&<small>请求可能已计费，请先核对发行方账单。系统不会重发。</small>}
+    {row.scores&&<p>{role==='embedding'?uiText("余弦相似度"):uiText("相关性评分")}　A {row.scores[0]}　B {row.scores[1]}</p>}
+    {row.models?.length?<details><summary>{uiText("目录中的模型 ·") + " "}{row.models.length}</summary><div className="cn-list">{row.models.map(m=><code key={m}>{m}</code>)}</div></details>:null}
+    {row.status==='failed'&&['sample','trial'].includes(row.operation)&&<small>{uiText("请求可能已计费，请先核对发行方账单。系统不会重发。")}</small>}
   </div>
 }
 export default function Connections({project}:{project?:string}){
@@ -117,69 +118,69 @@ export default function Connections({project}:{project?:string}){
       }else clear();
       load(await request());
     }catch(e){
-      fail(e instanceof TypeError?'未收到确认，请重新载入核对。计费请求不会自动重发。':(e as Error).message);
+      fail(e instanceof TypeError?uiText("未收到确认，请重新载入核对。计费请求不会自动重发。"):(e as Error).message);
     }finally{key('');locked.current=false;setBusy('')}
   };
   const personal=item?.url==='https://api.deepseek.com'&&role==='chat'&&['deepseek-v4-flash','deepseek-v4-pro','deepseek-flash'].includes(item.model);
-  return <section className="cn-center" aria-label="个人 API 连接">
+  return <section className="cn-center" aria-label={uiText("个人 API 连接")}>
     <fieldset disabled={!!busy}>
-      <div className="ma-line"><h2><KeyRound size={17}/>个人 API 连接</h2><button type="button" onClick={()=>action()}><RefreshCw size={14}/>重新载入</button></div>
+      <div className="ma-line"><h2><KeyRound size={17}/>{uiText("个人 API 连接")}</h2><button type="button" onClick={()=>action()}><RefreshCw size={14}/>{uiText("重新载入")}</button></div>
       {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
-      {!data&&!error&&<p>读取个人配置中…</p>}
-      {data&&!data.enabled&&<p role="alert">当前部署未启用个人密钥存储。请先设置 FINSIGHT_PERSONAL_KEY_STORE 和 FINSIGHT_PERSONAL_KEY_FILE。</p>}
+      {!data&&!error&&<p>{uiText("读取个人配置中…")}</p>}
+      {data&&!data.enabled&&<p role="alert">{uiText("当前部署未启用个人密钥存储。请先设置 FINSIGHT_PERSONAL_KEY_STORE 和 FINSIGHT_PERSONAL_KEY_FILE。")}</p>}
       {data?.enabled&&<>
         <div className="cn-roles">{roles.map(([id,name,desc,Icon])=><button key={id} type="button" aria-pressed={role===id} onClick={()=>{clear();choose(id);pick('')}}>
-          <Icon size={19}/><span>{name}<small>{desc} · {data.items.filter(x=>x.role===id).length} 个连接</small></span></button>)}</div>
-        <p>{role==='chat'?'个人对话和研究可绑定 DeepSeek 官方密钥。其他服务可独立问答，组织资助仍使用项目指定模型。':'可用自己的两段文本比对结果。个人连接不会上传项目内容或改写组织检索索引。'}</p>
-        <div className="cn-main"><nav aria-label="已保存的连接">
-          {list.map(r=><button type="button" key={r.id} aria-pressed={!form&&item===r} onClick={()=>{clear();pick(r.id!)}}><span>{r.name}{r.active?' · 首选':''}<small>{r.model}</small></span></button>)}
-          <button type="button" className="cn-add" onClick={()=>{clear();start(endpoints[0]);edit(prev=>({...prev!,id:undefined,rev:undefined}))}}><Plus size={15}/>添加连接</button>
+          <Icon size={19}/><span>{name}<small>{desc} · {uiText("{0} 个连接",data.items.filter(x=>x.role===id).length)}</small></span></button>)}</div>
+        <p>{role==='chat'?uiText("个人对话和研究可绑定 DeepSeek 官方密钥。其他服务可独立问答，组织资助仍使用项目指定模型。"):uiText("可用自己的两段文本比对结果。个人连接不会上传项目内容或改写组织检索索引。")}</p>
+        <div className="cn-main"><nav aria-label={uiText("已保存的连接")}>
+          {list.map(r=><button type="button" key={r.id} aria-pressed={!form&&item===r} onClick={()=>{clear();pick(r.id!)}}><span>{r.name}{r.active?(" " + uiText("· 首选")):''}<small>{r.model}</small></span></button>)}
+          <button type="button" className="cn-add" onClick={()=>{clear();start(endpoints[0]);edit(prev=>({...prev!,id:undefined,rev:undefined}))}}><Plus size={15}/>{uiText("添加连接")}</button>
         </nav><div className="cn-detail">
         {form?<form onSubmit={ev=>{ev.preventDefault();void action('save')}}>
-          <h3>{form.id?'编辑连接':'添加'+roles.find(r=>r[0]===role)![1]}</h3>
-          <label>服务地址<select value={form.url} onChange={ev=>start(endpoints.find(v=>v.url===ev.target.value)!)}>
+          <h3>{form.id?uiText("编辑连接"):uiText("添加{0}",roles.find(r=>r[0]===role)![1])}</h3>
+          <label>{uiText("服务地址")}<select value={form.url} onChange={ev=>start(endpoints.find(v=>v.url===ev.target.value)!)}>
             {endpoints.map(v=><option key={v.url} value={v.url}>{v.label} · {v.url}</option>)}</select></label>
-          {role==='embedding'&&<p className="cn-change">{form.id?'修改模型或服务地址可能使旧向量无法复用。':'向量模型即使维度一样也可能不兼容。'}{reindex}</p>}
-          {role==='rerank'&&<small>只换重排模型通常无需重建向量索引。请对照测试排序效果。</small>}
-          <div className="cn-fields"><label>连接名称<input required maxLength={48} value={form.name} onChange={ev=>edit({...form,name:ev.target.value})}/></label>
-          <label>模型 ID<input required list="cn-models" maxLength={160} value={form.model} onChange={ev=>edit({...form,model:ev.target.value})}/></label></div>
+          {role==='embedding'&&<p className="cn-change">{form.id?uiText("修改模型或服务地址可能使旧向量无法复用。"):uiText("向量模型即使维度一样也可能不兼容。")}{reindex}</p>}
+          {role==='rerank'&&<small>{uiText("只换重排模型通常无需重建向量索引。请对照测试排序效果。")}</small>}
+          <div className="cn-fields"><label>{uiText("连接名称")}<input required maxLength={48} value={form.name} onChange={ev=>edit({...form,name:ev.target.value})}/></label>
+          <label>{uiText("模型 ID")}<input required list="cn-models" maxLength={160} value={form.model} onChange={ev=>edit({...form,model:ev.target.value})}/></label></div>
           <datalist id="cn-models">{form.url===item?.url&&catalog.map(m=><option key={m} value={m}/>)}</datalist>
-          <label>API Key<input type="password" required={!form.id||form.url!==item?.url} maxLength={512} spellCheck={false} autoComplete="off" placeholder={form.id&&form.url===item?.url?'留空保留原密钥':'仅发送到工作台加密保存'} value={secret} onChange={ev=>key(ev.target.value)}/></label>
-          <small>更换地址需重新填密钥。自部署可通过 FINSIGHT_PROVIDER_ENDPOINTS 添加受信任的 HTTPS 地址。</small>
-          <div className="cn-actions"><button className="cn-primary" type="submit">保存连接</button><button type="button" onClick={clear}>取消</button></div>
+          <label>API Key<input type="password" required={!form.id||form.url!==item?.url} maxLength={512} spellCheck={false} autoComplete="off" placeholder={form.id&&form.url===item?.url?uiText("留空保留原密钥"):uiText("仅发送到工作台加密保存")} value={secret} onChange={ev=>key(ev.target.value)}/></label>
+          <small>{uiText("更换地址需重新填密钥。自部署可通过 FINSIGHT_PROVIDER_ENDPOINTS 添加受信任的 HTTPS 地址。")}</small>
+          <div className="cn-actions"><button className="cn-primary" type="submit">{uiText("保存连接")}</button><button type="button" onClick={clear}>{uiText("取消")}</button></div>
         </form>:item?<>
           <div className="ma-line"><h3>{item.name}</h3><div className="cn-actions">
-            {!item.active&&<button type="button" onClick={()=>role==='embedding'?requireConfirm('activate'):action('activate')}>设为首选</button>}
-            <button type="button" onClick={()=>{clear();edit(item)}}>编辑</button>
-            <button type="button" aria-label="移除连接" onClick={()=>requireConfirm('delete')}><Trash2 size={14}/></button>
+            {!item.active&&<button type="button" onClick={()=>role==='embedding'?requireConfirm('activate'):action('activate')}>{uiText("设为首选")}</button>}
+            <button type="button" onClick={()=>{clear();edit(item)}}>{uiText("编辑")}</button>
+            <button type="button" aria-label={uiText("移除连接")} onClick={()=>requireConfirm('delete')}><Trash2 size={14}/></button>
           </div></div>
           <strong>{item.model}</strong><small>{item.url}</small>
-          {data.proxy&&<label className="cn-route"><input type="checkbox" checked={proxy} onChange={ev=>{route(ev.target.checked);requireConfirm(undefined)}}/>本页请求经服务器代理</label>}
-          <div className="cn-actions"><button type="button" className="cn-primary" onClick={()=>action('probe')}><Activity size={15}/>{proxy?'检测代理':'检测直连'}</button>
-          {item.balance_supported!==false&&<button type="button" onClick={()=>action('balance')}>同步发行方余额</button>}
-          <button type="button" onClick={()=>requireConfirm('sample')}>{role==='embedding'?'实测维度与延迟':'模型测速'}</button></div>
-          <small>连接检测仅读取目录。{role==='embedding'?'目录参数仅供参考，实测需确认一次固定短句请求。':''}{item.balance_supported?'页面可见时约每 30 秒自动同步发行方余额，独立于工作台预算。':'此服务暂未接入余额查询，请查看发行方后台。'}</small>
+          {data.proxy&&<label className="cn-route"><input type="checkbox" checked={proxy} onChange={ev=>{route(ev.target.checked);requireConfirm(undefined)}}/>{uiText("本页请求经服务器代理")}</label>}
+          <div className="cn-actions"><button type="button" className="cn-primary" onClick={()=>action('probe')}><Activity size={15}/>{proxy?uiText("检测代理"):uiText("检测直连")}</button>
+          {item.balance_supported!==false&&<button type="button" onClick={()=>action('balance')}>{uiText("同步发行方余额")}</button>}
+          <button type="button" onClick={()=>requireConfirm('sample')}>{role==='embedding'?uiText("实测维度与延迟"):uiText("模型测速")}</button></div>
+          <small>{uiText("连接检测仅读取目录。")}{role==='embedding'?uiText("目录参数仅供参考，实测需确认一次固定短句请求。"):''}{item.balance_supported?uiText("页面可见时约每 30 秒自动同步发行方余额，独立于工作台预算。"):uiText("此服务暂未接入余额查询，请查看发行方后台。")}</small>
           {role==='embedding'&&<EmbeddingCheck project={project} item={item}/>}
           {['probe','balance'].map(k=>records[receiptKey+k]&&<Report key={k} row={records[receiptKey+k]} role={role}/>)}
-          {personal&&<button type="button" onClick={()=>requireConfirm('personal')}>用于个人研究</button>}
-          <details className="cn-trial"><summary>{role==='chat'?'独立问答':'对比两段文本'}</summary>
-            <label>问题<input maxLength={350} value={question} onChange={ev=>{ask(ev.target.value);requireConfirm(undefined)}}/></label>
-            {role!=='chat'&&<div className="cn-fields">{[first,second].map((v,i)=><label key={i}>文本 {i?'B':'A'}<input maxLength={300} value={v} onChange={ev=>{(i?b:a)(ev.target.value);requireConfirm(undefined)}}/></label>)}</div>}
-            <button type="button" disabled={!question.trim()||(role!=='chat'&&(!first.trim()||!second.trim()))} onClick={()=>requireConfirm('trial')}>试用此连接</button>
+          {personal&&<button type="button" onClick={()=>requireConfirm('personal')}>{uiText("用于个人研究")}</button>}
+          <details className="cn-trial"><summary>{role==='chat'?uiText("独立问答"):uiText("对比两段文本")}</summary>
+            <label>{uiText("问题")}<input maxLength={350} value={question} onChange={ev=>{ask(ev.target.value);requireConfirm(undefined)}}/></label>
+            {role!=='chat'&&<div className="cn-fields">{[first,second].map((v,i)=><label key={i}>{uiText("文本") + " "}{i?'B':'A'}<input maxLength={300} value={v} onChange={ev=>{(i?b:a)(ev.target.value);requireConfirm(undefined)}}/></label>)}</div>}
+            <button type="button" disabled={!question.trim()||(role!=='chat'&&(!first.trim()||!second.trim()))} onClick={()=>requireConfirm('trial')}>{uiText("试用此连接")}</button>
           </details>
-          {confirm&&<div className="cn-confirm" role="group" aria-label="确认连接操作">
-            <p>{confirm==='activate'?'仅切换个人首选，旧索引不会自动迁移。'+reindex:confirm==='delete'?'移除这条连接？已复制到个人研究的密钥需在下方单独移除。':confirm==='personal'?'将这条密钥复制到个人研究并替换原密钥。个人研究将使用该账户付费，模型仍由会话选择。':
-              (confirm==='trial'?'仅把刚填写的内容':'仅把固定测试短句')+'通过'+(proxy?'服务器代理':'直连')+'发给 '+item.url+' 的 '+item.model+'，请求一次，可能产生个人 API 费用，不受项目限额约束。'}</p>
-            <div className="cn-actions"><button type="button" className="cn-primary" onClick={()=>action(confirm)}><Check size={15}/>确认{confirm==='delete'?'移除':confirm==='personal'?'绑定':confirm==='activate'?'切换':'发送'}</button>
-            <button type="button" onClick={()=>requireConfirm(undefined)}>取消</button></div>
+          {confirm&&<div className="cn-confirm" role="group" aria-label={uiText("确认连接操作")}>
+            <p>{confirm==='activate'?uiText("仅切换个人首选，旧索引不会自动迁移。")+reindex:confirm==='delete'?uiText("移除这条连接？已复制到个人研究的密钥需在下方单独移除。"):confirm==='personal'?uiText("将这条密钥复制到个人研究并替换原密钥。个人研究将使用该账户付费，模型仍由会话选择。"):
+              (confirm==='trial'?uiText("仅把刚填写的内容"):uiText("仅把固定测试短句"))+uiText("通过")+(proxy?uiText("服务器代理"):uiText("直连"))+(uiText("发给") + " ")+item.url+(" " + uiText("的") + " ")+item.model+uiText("，请求一次，可能产生个人 API 费用，不受项目限额约束。")}</p>
+            <div className="cn-actions"><button type="button" className="cn-primary" onClick={()=>action(confirm)}><Check size={15}/>{uiText("确认")}{confirm==='delete'?uiText("移除"):confirm==='personal'?uiText("绑定"):confirm==='activate'?uiText("切换"):uiText("发送")}</button>
+            <button type="button" onClick={()=>requireConfirm(undefined)}>{uiText("取消")}</button></div>
           </div>}
-          {busy&&<small role="status">正在处理，请稍候…</small>}
+          {busy&&<small role="status">{uiText("正在处理，请稍候…")}</small>}
           {records[receiptKey+'run']&&<Report row={records[receiptKey+'run']} role={role}/>}
-        </>:<div className="cn-empty"><h3>还没有{roles.find(r=>r[0]===role)![1]}连接</h3><p>选择「添加连接」，填写服务地址、模型 ID 和密钥。可先检测直连，再决定是否发送计费请求。</p><small>可选服务 · {endpoints.map(e=>e.label).join('、')}</small></div>}
+        </>:<div className="cn-empty"><h3>{uiText("还没有")}{roles.find(r=>r[0]===role)![1]}{uiText("连接")}</h3><p>{uiText("选择「添加连接」，填写服务地址、模型 ID 和密钥。可先检测直连，再决定是否发送计费请求。")}</p><small>{uiText("可选服务 ·") + " "}{endpoints.map(e=>e.label).join('、')}</small></div>}
         </div></div>
       </>}
     </fieldset>
-    {data?.enabled&&role==='chat'&&<details className="cn-binding"><summary>个人研究密钥 · {data.personal_key?'已绑定':'未绑定'}</summary>
+    {data?.enabled&&role==='chat'&&<details className="cn-binding"><summary>{uiText("个人研究密钥 ·") + " "}{data.personal_key?uiText("已绑定"):uiText("未绑定")}</summary>
       <PersonalResearchKey configuration={{personal_keys_enabled:true,personal_key_required:false,personal_key_configured:data.personal_key}} onChange={flag=>load(old=>old&&({...old,personal_key:flag}))}/>
     </details>}
   </section>

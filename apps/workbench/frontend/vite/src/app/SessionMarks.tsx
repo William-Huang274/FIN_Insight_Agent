@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useRef,useState} from 'react'
 import {assetRequest} from '../api/assetWorkspace'
 import {fieldsOf,itemPath,workPath,workUrl,threadUrl,type WorkItem} from '../api/projectWork'
@@ -21,7 +22,7 @@ export function useMarks(p:string,thread=''){
      const params=new URLSearchParams({view:'items',tag,highlights_only:'true',...(thread?{thread_id:thread}:{}),limit:'100',offset:String(offset),...(snapshot?{snapshot}:{})})
      const res:{project:{id:string},items:Mark[],snapshot?:string,next_offset?:number|null}=await assetRequest(workPath(p)+'?'+params)
      if(g!==generation)return
-     if(res.project.id!==p||snapshot&&res.snapshot!==snapshot||res.next_offset!=null&&res.next_offset<=offset)throw Error('目录已变更，请重试')
+     if(res.project.id!==p||snapshot&&res.snapshot!==snapshot||res.next_offset!=null&&res.next_offset<=offset)throw Error(uiText("目录已变更，请重试"))
      rows.push(...res.items.filter(i=>i.tags.includes(tag)&&(!thread||i.thread_id===thread)))
      offset=res.next_offset??null;snapshot=res.snapshot||''
     }
@@ -40,12 +41,12 @@ export function Highlights({p}:{p:string}){
  const {list,error,clear,refresh}=useMarks(p)
  const [q,find]=useState('')
  const rows=list.filter(i=>[i.anchor?.quote,i.title,i.source_title,i.preview,i.note].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
- return <section className="ss-marks"><header><h1>我的高亮</h1><button onClick={refresh}>刷新</button></header>
- <input type="search" aria-label="搜索高亮" placeholder="搜索原句、会话或备注" value={q} onChange={e=>find(e.target.value)}/>
- {error&&<p role="alert">{error}</p>}{!error&&!rows.length&&<p>{q?'没有匹配的原句':'在项目对话里选中文字，右键选择「高亮」即可在这里回看。'}</p>}
+ return <section className="ss-marks"><header><h1>{uiText("我的高亮")}</h1><button onClick={refresh}>{uiText("刷新")}</button></header>
+ <input type="search" aria-label={uiText("搜索高亮")} placeholder={uiText("搜索原句、会话或备注")} value={q} onChange={e=>find(e.target.value)}/>
+ {error&&<p role="alert">{error}</p>}{!error&&!rows.length&&<p>{q?uiText("没有匹配的原句"):uiText("在项目对话里选中文字，右键选择「高亮」即可在这里回看。")}</p>}
  {rows.map(i=><article key={i.id}><small>{i.source_title} · {i.updated_at.slice(0,10)}</small><blockquote>{i.anchor?.quote||i.preview}</blockquote>
- <a href={threadUrl(i)+'&highlight='+i.id}>定位原会话</a> <a href={workUrl(p,i.id)}>查看固定原文</a> <button title="保留项目片段，仅移除高亮标签" onClick={()=>clear(i)}>取消高亮</button></article>)}
- <small>取消高亮会保留项目片段。高亮本身不代表已采用，也不会自动开启跨会话复用。</small></section>
+ <a href={threadUrl(i)+'&highlight='+i.id}>{uiText("定位原会话")}</a> <a href={workUrl(p,i.id)}>{uiText("查看固定原文")}</a> <button title={uiText("保留项目片段，仅移除高亮标签")} onClick={()=>clear(i)}>{uiText("取消高亮")}</button></article>)}
+ <small>{uiText("取消高亮会保留项目片段。高亮本身不代表已采用，也不会自动开启跨会话复用。")}</small></section>
 }
 function locate(root:Element,s:string){
  const text=root.textContent||'',at=text.indexOf(s)
@@ -104,8 +105,8 @@ export function MarkMenu({p,thread,checkpoint,append}:{p:string;thread:string;ch
   try{await assetRequest(workPath(p)+'/highlights','POST',{thread_id:thread,checkpoint_id:checkpoint,message_id:menu.message,quote:menu.quote});refresh();say('已保存到我的高亮')}catch(e){say((e as Error).message+' 请核对原文和已保存内容。')}
  }
  return <>{menu&&<div role="menu" className="ss-menu" style={{left:menu.x,top:menu.y}}>
- <button role="menuitem" onClick={()=>existing?(set(undefined),void clear(existing)):void save()}>{existing?'取消高亮':'高亮'}</button>
- <button role="menuitem" onClick={()=>{append('> '+menu.quote.replaceAll('\n','\n> ')+'\n\n');set(undefined)}}>添加到当前会话</button>
- <a role="menuitem" href={link(p,'highlights')} target="_blank" rel="noopener">我的高亮 ↗</a>
- </div>}{error&&<a className="ss-toast" href={link(p,"highlights")} target="_blank" rel="noopener">高亮未同步，打开核对 ↗</a>}{note&&<div role="status" className="ss-toast">{note} <button onClick={()=>say('')}>关闭</button></div>}</>
+ <button role="menuitem" onClick={()=>existing?(set(undefined),void clear(existing)):void save()}>{existing?uiText("取消高亮"):uiText("高亮")}</button>
+ <button role="menuitem" onClick={()=>{append('> '+menu.quote.replaceAll('\n','\n> ')+'\n\n');set(undefined)}}>{uiText("添加到当前会话")}</button>
+ <a role="menuitem" href={link(p,'highlights')} target="_blank" rel="noopener">{uiText("我的高亮 ↗")}</a>
+ </div>}{error&&<a className="ss-toast" href={link(p,"highlights")} target="_blank" rel="noopener">{uiText("高亮未同步，打开核对 ↗")}</a>}{note&&<div role="status" className="ss-toast">{note} <button onClick={()=>say('')}>{uiText("关闭")}</button></div>}</>
 }

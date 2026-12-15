@@ -18,7 +18,7 @@ const company={entity_id:'COMPANY::demo',name:'示例公司',ticker:'DEMO',sourc
 async function fixture(t){
   const browser=await chromium.launch({channel:process.env.FINSIGHT_TEST_BROWSER||undefined});
   t.after(()=>browser.close());
-  const context=await browser.newContext({viewport:{width:1440,height:900}});
+  const context=await browser.newContext({locale:'zh-CN',viewport:{width:1440,height:900}});
   const page=await context.newPage();
   page.setDefaultTimeout(6500);
   const writes=[],errors=[];

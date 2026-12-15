@@ -1,7 +1,8 @@
+import { uiText } from '../../i18n/locale';
 import Decimal from 'decimal.js'
 import {today,type Start,type Source} from './records'
 
-export const names=['去年同季','上季不变','年度同比倍数','季节调整与购建趋势','收入与购建强度','收入强度与应付调整','购建趋势与应付调整']
+export const names=[uiText("去年同季"),uiText("上季不变"),uiText("年度同比倍数"),uiText("季节调整与购建趋势"),uiText("收入与购建强度"),uiText("收入强度与应付调整"),uiText("购建趋势与应付调整")]
 export const code=(i:number)=>'ABCDEFG'[i]
 export const money=(x:number)=>x.toLocaleString('en-US',{maximumFractionDigits:2})
 const cash='NetCashProvidedByUsedInOperatingActivities',cap='PaymentsToAcquirePropertyPlantAndEquipment'
@@ -19,19 +20,19 @@ function quarterDates(year:number,q:number,fy:number){
   return {from,end:endOf(year,q),form:q*3===(fy===1?12:fy-1)?'10-K':'10-Q'}
 }
 export async function extractSeries(file:File):Promise<Series>{
-  if(file.size>35*1024*1024)throw Error('单家公司文件不能超过 35 MB。')
+  if(file.size>35*1024*1024)throw Error(uiText("单家公司文件不能超过 35 MB。"))
   const buf=await file.arrayBuffer()
   const input=JSON.parse(new TextDecoder().decode(buf))
   const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),x=>x.toString(16).padStart(2,'0')).join('')
   const tags=input?.facts?.['us-gaap'],id=Number(input?.cik)
-  if(!tags||!Number.isSafeInteger(id)||id<=0||id>=1e10||typeof input.entityName!=='string')throw Error('请导入 SEC Company Facts 的 US GAAP 原始 JSON。')
+  if(!tags||!Number.isSafeInteger(id)||id<=0||id>=1e10||typeof input.entityName!=='string')throw Error(uiText("请导入 SEC Company Facts 的 US GAAP 原始 JSON。"))
   const cik=String(id).padStart(10,'0')
   const name=input.entityName.trim().slice(0,90)
   const points=(k:string):Point[]=>(tags[k]?.units?.USD||[]).filter((p:Point)=>p.start&&validDay(p.filed)&&p.filed<=today()&&
     validDay(p.end)&&p.filed>p.end&&Date.parse(p.filed)-Date.parse(p.end)<100*86400000&&/^(\d{10})-\d\d-\d{6}$/.test(p.accn))
   const op=points(cash)
   const fiscal=new Set(op.filter(x=>x.form==='10-K'&&x.end>='2019-01-01').map(x=>Number(x.end.slice(5,7))%12+1))
-  if(fiscal.size!==1||![1,7].includes([...fiscal][0]))throw Error(name+' 仅支持稳定的 1 月或 7 月起始财年。')
+  if(fiscal.size!==1||![1,7].includes([...fiscal][0]))throw Error(name+(" " + uiText("仅支持稳定的 1 月或 7 月起始财年。")))
   const fy=[...fiscal][0]
   // Amazon uses this broader tag for its disclosed PP&E purchases. Do not
   // apply it to vendors that combine acquisitions of intangibles or software.
@@ -45,30 +46,30 @@ export async function extractSeries(file:File):Promise<Series>{
     if(dates.end>end)break
     const get=(k:string)=>facts.get(k)!.filter(x=>x.form===dates.form&&x.start===dates.from&&x.end===dates.end)
     const head=get(cash).sort((a,b)=>a.filed.localeCompare(b.filed))[0]
-    if(!head)throw Error(name+' '+period+' 缺少首报累计经营现金。')
+    if(!head)throw Error(name+' '+period+(" " + uiText("缺少首报累计经营现金。")))
     const used:string[]=[]
     const ytd=[[cash],[spend],[ap],income].map((list,j)=>{
       const candidates=list.flatMap(k=>get(k).filter(f=>f.accn===head.accn&&f.filed===head.filed).map(f=>({k,v:f.val})))
       if(!candidates.length||!Number.isSafeInteger(candidates[0].v)||new Set(candidates.map(c=>c.v)).size!==1)
-        throw Error(name+' '+period+' 的'+['经营现金','购建付现','经营应付变动','收入'][j]+'缺失或存在冲突，未补零。')
+        throw Error(name+' '+period+(" " + uiText("的"))+['经营现金','购建付现','经营应付变动','收入'][j]+uiText("缺失或存在冲突，未补零。"))
       used.push(candidates[0].k)
       return candidates[0].v/1e6
     })
     const prev=rows.at(-1)
-    if(prev&&prev.filed>=head.filed)throw Error(name+' 季报日期倒序或重叠，无法逐期回测。')
+    if(prev&&prev.filed>=head.filed)throw Error(name+(" " + uiText("季报日期倒序或重叠，无法逐期回测。")))
     const actual=ytd.map((v,j)=>new Decimal(v).minus(prev?.start===dates.from?prev.ytd[j]:0).toNumber())
-    if(actual[1]<0||actual[3]<=0)throw Error(name+' '+period+' 请核对单季购建和收入。')
+    if(actual[1]<0||actual[3]<=0)throw Error(name+' '+period+(" " + uiText("请核对单季购建和收入。")))
     const url='https://www.sec.gov/Archives/edgar/data/'+id+'/'+head.accn.replaceAll('-','')+'/'+head.accn+'-index.htm'
     rows.push({period,start:dates.from,end:dates.end,filed:head.filed,acc:head.accn,form:head.form,url,actual,ytd,tags:used})
   }
-  if(!rows.some(x=>x.period>=split)||rows.at(-1)?.end!==end)throw Error(name+' 缺少完整验证期、测试期或最新一季。')
+  if(!rows.some(x=>x.period>=split)||rows.at(-1)?.end!==end)throw Error(name+(" " + uiText("缺少完整验证期、测试期或最新一季。")))
   return {name,cik,fy,rows,sha}
 }
 
 function predict(history:Quarter[]){
   const [a,b,c,,e,f]=history.slice(-6).map(x=>x.actual)
   const [prior,last]=history.filter(r=>r.form==='10-K').slice(-2).map(x=>x.ytd)
-  if([prior[0],prior[1],last[0],last[1]].some(v=>v<=0))throw Error('年度倍数法要求基期经营现金和购建为正。')
+  if([prior[0],prior[1],last[0],last[1]].some(v=>v<=0))throw Error(uiText("年度倍数法要求基期经营现金和购建为正。"))
   const annual=(i:number)=>new Decimal(c[i]).mul(last[i]).div(prior[i]).round().toNumber()
   const growth=(i:number)=>(e[i]+f[i]-a[i]-b[i])/2
   const oc=c[0]+growth(0),adjusted=oc-growth(2)
@@ -89,7 +90,7 @@ export function runHistory(series:Series,until:string){
     return [{period:r.period,filed:r.filed,asOf:rows[i-1].filed,paths,net,url:r.url}]
   })
   const validation=observations.filter(x=>x.period<split),test=observations.filter(x=>x.period>=split)
-  if(validation.length!==12||!test.length||test.at(-1)!.period!==until)throw Error('分段所需期间不完整。')
+  if(validation.length!==12||!test.length||test.at(-1)!.period!==until)throw Error(uiText("分段所需期间不完整。"))
   const mae=(sample:typeof observations,i:number)=>mean(sample.map(x=>Math.abs(x.paths[i].error)))
   const valid=names.map((_,i)=>mae(validation,i))
   const winner=valid.indexOf(Math.min(...valid))
@@ -113,17 +114,17 @@ export function runHistory(series:Series,until:string){
   return {series:{...series,rows},winner,stats,validation,test,until,target,forward:predict(rows)}
 }
 export type Backtest=ReturnType<typeof runHistory>
-export const headers=['模型','验证 MAE','测试 MAE','测试 RMSE','平均偏差','方向命中','最大误差季','最大绝对误差']
+export const headers=[uiText("模型"),uiText("验证 MAE"),uiText("测试 MAE"),uiText("测试 RMSE"),uiText("平均偏差"),uiText("方向命中"),uiText("最大误差季"),uiText("最大绝对误差")]
 export const details=['自然季','输入截至','实际披露','估计余量','实际余量','偏差','经营现金贡献','购建贡献']
 export const compare=(r:Backtest)=>r.stats.map((s,i)=>[code(i)+' '+names[i],money(s.valid),money(s.mae),money(s.rmse),money(s.bias),s.count?s.hits+'/'+s.count:'—',s.worst,money(s.max)])
-export const metricNote='测试 RMSE 为均方根误差，对大偏差更敏感。平均偏差取实际减预测，正值表示平均低估。金额单位为百万美元。'
+export const metricNote=uiText("测试 RMSE 为均方根误差，对大偏差更敏感。平均偏差取实际减预测，正值表示平均低估。金额单位为百万美元。")
 export function stability(r:Backtest,i:number){
   const s=r.stats[i]
   if(i===0)return '去年同季为对照方法。选其他规则可检验误差改善是否依赖个别季度。'
   const lead='相对去年同季，'+r.test.length+' 个测试季中 '+s.wins+' 季误差更小，'+s.ties+' 季持平。'
   if(s.low===null||s.high===null)return lead+'仅一期，无法检验单季影响。'
-  const note=s.low>0?'每次仍优于对照。':s.high<0?'每次仍落后于对照。':
-    s.low===0&&s.high===0?'与对照持平。':'优劣取决于保留哪些季度。'
+  const note=s.low>0?uiText("每次仍优于对照。"):s.high<0?uiText("每次仍落后于对照。"):
+    s.low===0&&s.high===0?uiText("与对照持平。"):uiText("优劣取决于保留哪些季度。")
   return lead+'每次从评分中剔除一个测试季，MAE 改善范围为 '+money(s.low)+' 至 '+money(s.high)+' 百万美元。'+note+'仅重算评分，不修改输入与选型。'
 }
 export const breakdown=(r:Backtest,i:number)=>r.test.map(x=>{
@@ -139,14 +140,14 @@ export const definitions=[
 const table=(head:string[],body:string[][])=>[head,head.map(()=>'---'),...body].map(line=>'| '+line.join(' | ')+' |').join('\n')
 export const summary=(r:Backtest)=>{
   const s=r.stats[r.winner]
-  return r.series.name+' · '+code(r.winner)+' '+names[r.winner]+'，测试 MAE '+money(s.mae)+'，去年同季 '+money(r.stats[0].mae)+'。最差一期 '+s.worst+'，绝对误差 '+money(s.max)+'。'
+  return r.series.name+' · '+code(r.winner)+' '+names[r.winner]+(uiText("，测试 MAE") + " ")+money(s.mae)+(uiText("，去年同季") + " ")+money(r.stats[0].mae)+(uiText("。最差一期") + " ")+s.worst+(uiText("，绝对误差") + " ")+money(s.max)+'。'
 }
 export const category='跨公司模型回测'
 export function historyDraft(runs:Backtest[],note:string):Start{
   const first=runs[0]
   const sources:Source[]=runs.flatMap(({series:s})=>s.rows.map(r=>({kind:'web' as const,id:crypto.randomUUID(),title:s.name+' · '+r.period+' '+r.form,
     url:r.url,period:r.start+' 至 '+r.end,unit:'百万美元',locator:r.acc+' · '+r.filed+' · '+r.tags.join(' / ')+' · 累计 '+r.ytd.join(' / ')})))
-  if(sources.length>160)throw Error('原表超过单份稿件容量，请分公司另存。')
+  if(sources.length>160)throw Error(uiText("原表超过单份稿件容量，请分公司另存。"))
   const brief=runs.map(summary).join('\n')
   const markdown=['**历史回放 · 非事前成绩**　集团经营活动现金流减毛购建，百万美元。按原财年拆为自然季。前一季公告后才计算下一季，可能已经进入目标季度。',
     '初始历史 2019–2021 年。按 2022–2024 年平均绝对误差（MAE）最低选型，同分取顺序靠前者。测试从 2025Q1 至 '+first.until+'，选型固定，输入逐季更新。方向统计排除零值。',brief,note,

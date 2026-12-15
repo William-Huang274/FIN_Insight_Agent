@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {submissionFetch} from './submissionFetch';
 
 /** Wire contract: Python AssetRef / AssetContextRequest in OpenAPI is authoritative. */
@@ -16,6 +17,6 @@ export async function assetRequest<T>(path:string,method='GET',body?:unknown):Pr
   const send=browse?fetch:submissionFetch;
   const response=await send(`/api/v1/${path}`,{method,headers:{'Content-Type':'application/json','X-Workbench-Request':'1'},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const result=await response.json();
-  if(!response.ok)throw Object.assign(new Error(typeof result.detail==='string'?result.detail:`操作未完成 (${response.status})，请检查输入与版本`),{status:response.status});
+  if(!response.ok)throw Object.assign(new Error(typeof result.detail==='string'?result.detail:uiText("操作未完成 ({0})，请检查输入与版本", response.status)),{status:response.status});
   return result;
 }

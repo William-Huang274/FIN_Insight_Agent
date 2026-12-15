@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import Decimal from 'decimal.js'
 import type {Scenario,Param} from '../../api/desk'
 import type {TableSeed,TableSource} from './EditorBridge'
@@ -5,7 +6,7 @@ import type {Workbook} from './sheets/types'
 
 const Amount=Decimal.clone({precision:80})
 const keys=['ocf','capex','ocf_growth','capex_growth'] as const
-const names=['经营现金','现金购建','经营现金增速','购建增速']
+const names=[uiText("经营现金"),uiText("现金购建"),uiText("经营现金增速"),uiText("购建增速")]
 function show(v:Decimal){
   const [whole,fraction]=v.toDecimalPlaces(4).toFixed().split('.')
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(fraction?'.'+fraction:'')
@@ -17,19 +18,19 @@ const ratio=(net:Decimal,spend:Decimal)=>spend.isZero()?'无适用值':net.div(s
 export function reviewScenario(value:Scenario,ref:TableSource){
   const [cash,spend,cashRate,spendRate]=keys.map(key=>value.parameters.find(x=>x.key===key))
   if(!cash||!spend||!cashRate||!spendRate||spend.period!==cash.period||
-    spend.unit!==cash.unit||value.unit!==cash.unit)throw Error('模型基期或单位不一致，请在原版本核查。')
+    spend.unit!==cash.unit||value.unit!==cash.unit)throw Error(uiText("模型基期或单位不一致，请在原版本核查。"))
   const inputs=[cash,spend,cashRate,spendRate]
   const [a,b,c,d]=inputs.map(m=>new Amount(m.value))
   const x=a.mul(c.div(100).add(1)),y=b.mul(d.div(100).add(1))
   const base=a.sub(b),target=x.sub(y),change=target.sub(base)
   const direction=change.isPositive()&&!change.isZero()?'增加':change.isZero()?'持平':'减少'
-  const summary='同版现金余量'+direction+(change.isZero()?'':' '+show(change.abs())+' '+value.unit)
+  const summary=uiText("同版现金余量")+direction+(change.isZero()?'':' '+show(change.abs())+' '+value.unit)
   const rows=[
     ['口径 · '+value.unit,'经营现金','现金购建','现金余量','覆盖率'],
     ['基期 · '+cash.period,show(a),show(b),show(base),ratio(a,b)],
     ['试算 · '+value.period,show(x),show(y),show(target),ratio(x,y)]
   ]
-  const note='经营现金减现金购建。负数表示缺口。增速和变动只适用于这组基期及试算。'
+  const note=uiText("经营现金减现金购建。负数表示缺口。增速和变动只适用于这组基期及试算。")
   const details=inputs.map((m,i)=>'### '+names[i]+'　'+m.value+' '+m.unit+' · '+m.period+
     '\n\n'+[m.source,m.reason,m.condition&&'重新评估条件　'+m.condition].filter(Boolean).join('\n\n')).join('\n\n')
   const text=['## '+summary,...rows.map(row=>row.join('　')),note,details,value.reason].filter(Boolean).join('\n\n')

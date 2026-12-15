@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {addSource,asSource,editionUrl,keyOf,origins,sourceUrl,status,titleFor,types,formatNumber,
   type Entry,type FileData,type Source,type Card} from './records'
 import type {Block} from './organization'
@@ -18,7 +19,7 @@ const position={support:'支持',oppose:'反对',uncertain:'暂不确定','':''}
 
 function opinion(item:Entry){
   const labels=[origins[item.origin],item.category||types[item.kind],position[item.position],status[item.state]]
-  const text=[item.title,labels.filter(Boolean).join(' · '),item.brief,item.next_check&&'下次核实　'+item.next_check]
+  const text=[item.title,labels.filter(Boolean).join(' · '),item.brief,item.next_check&&(uiText("下次核实") + " ")+item.next_check]
   const data=item.forecast
   if(data){
     text.push([data.period,data.metric,data.unit].join(' · '),
@@ -47,7 +48,7 @@ export async function chapterContent({pool,file,title,blocks,entries,includeMedi
   let sources=[asSource(file)]
   const check=(entry:Entry)=>{
     if(pool.cached(entry.id)?.dirty||pool.cached(entry.id)?.saving)
-      throw Error('请先保存「'+entry.title+'」的修改。')
+      throw Error(uiText("请先保存「")+entry.title+uiText("」的修改。"))
   }
   let replay=file.origin==='replay',assistant=file.origin==='assistant'
   const linked=new Set<Entry>()
@@ -56,7 +57,7 @@ export async function chapterContent({pool,file,title,blocks,entries,includeMedi
     sections.push({title:block.title||'未命名章节',text:block.text.trim(),items})
     for(const link of block.links){
       const entry=lookup.get(link)
-      if(!entry)throw Error('「'+block.title+'」中有不可见的内容，请取消该节或重新选择资料。')
+      if(!entry)throw Error('「'+block.title+uiText("」中有不可见的内容，请取消该节或重新选择资料。"))
       check(entry)
       linked.add(entry)
       replay ||= entry.origin==='replay'
@@ -68,11 +69,11 @@ export async function chapterContent({pool,file,title,blocks,entries,includeMedi
         const edition=await studyPreview(pool,entry)
         const sheet=edition.sheets?.find(s=>s.id===view.sheetId),area=parseRange(view.range)
         if(!area||!sheet||entry.revision!==view.revision)
-          throw Error('「'+entry.title+'」选区或版本已变，请先调整区域，或仅保留引用。')
+          throw Error('「'+entry.title+uiText("」选区或版本已变，请先调整区域，或仅保留引用。"))
         items.push({kind:'table',ref:fixed,table:sheet.extract(bounds(area),view.raw,view.title)})
       }else if(includeMedia&&entry.kind==='figure'){
         const {figure}=await studyPreview(pool,entry)
-        if(!figure)throw Error('请先核对图版「'+entry.title+'」。')
+        if(!figure)throw Error(uiText("请先核对图版「")+entry.title+'」。')
         items.push({kind:'figure',ref:fixed,figure})
       }else if(entry.kind==='claim'||entry.kind==='forecast'){
         const proof=entry.forecast?.proof||undefined
@@ -82,13 +83,13 @@ export async function chapterContent({pool,file,title,blocks,entries,includeMedi
     }
     for(const key of block.sources||[]){
       const source=refs.get(key)
-      if(!source)throw Error('「'+block.title+'」的原始依据已解除关联，请先核对。')
+      if(!source)throw Error('「'+block.title+uiText("」的原始依据已解除关联，请先核对。"))
       sources=addSource(sources,source)
       items.push({kind:'source',ref:source})
     }
   }
-  if(!blocks.length)throw Error('请选择有内容的章节。')
-  if(sources.length>160)throw Error('超过 160 份固定引用，请分章节整理。')
+  if(!blocks.length)throw Error(uiText("请选择有内容的章节。"))
+  if(sources.length>160)throw Error(uiText("超过 160 份固定引用，请分章节整理。"))
   // A large image or another workbook may have loaded while the first sheet was edited.
   for(const entry of linked)check(entry)
   const related=entries.filter(v=>v.kind==='subject'&&file.links.includes(v.id))

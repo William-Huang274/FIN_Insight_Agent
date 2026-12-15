@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {useMemo,useState} from 'react'
 import {ArrowRight,FileSpreadsheet} from 'lucide-react'
 import Decimal from 'decimal.js'
@@ -51,7 +52,7 @@ export function makeSeed(p:string,props:Props,metrics:[string,Line][],periods:Co
   const series=transpose||!omitBlank?allSeries:allSeries.filter(({entry,index})=>
     periods.some(([date])=>entry[1].cells.get(index+'|'+date)?.some(p=>allowed(p,asOf)&&p.value!=null)))
   const omitted=allSeries.length-series.length
-  const header=transpose?['科目 / 单位',...periods.flatMap(date=>labels.map(l=>l+' · '+colName(date)))]:['期间',...series.map(({entry,label})=>label+' · '+suffix(entry[1]))]
+  const header=transpose?[uiText("科目 / 单位"),...periods.flatMap(date=>labels.map(l=>l+' · '+colName(date)))]:[uiText("期间"),...series.map(({entry,label})=>label+' · '+suffix(entry[1]))]
   data.push(header)
   function read(entry:[string,Line],period:Column,index:number,row:number,col:number){
     const [,metric]=entry,peer=peers[index],unit=units(metric),points=metric.cells.get(index+'|'+period[0])||[]
@@ -114,7 +115,7 @@ export default function DataExport(props:Props){
       const brief=[props.basis,asOf?'按披露日截至 '+asOf:'',props.partial?'当前已加载范围':'',result.omitted?'移除 '+result.omitted+' 列无披露组合':'',result.unresolved?result.unresolved+' 处披露差异留空':'',result.different&&latest?'取最晚披露版本':'',result.missing?'缺失值留空':''].filter(Boolean).join(' · ')
       if(target){
         const row=sheets.find(s=>s.id===target)
-        if(!row)throw Error('请选择现有工作簿。')
+        if(!row)throw Error(uiText("请选择现有工作簿。"))
         const buffer=d.pool.at(row.id)
         await buffer.flush()
         const current=buffer.get().file||await readEntry(d.p,row.id)
@@ -130,35 +131,34 @@ export default function DataExport(props:Props){
         await d.create({kind:'sheet',values:card,data:{seed}})
       }
       close()
-      d.notify('数据与逐格来源已写入工作簿')
+      d.notify(uiText("数据与逐格来源已写入工作簿"))
     }catch(e){fail(textOf(e))}finally{wait(false)}
   }
   function toggle(next:Set<string>,id:string,cb:(s:Set<string>)=>void){const s=new Set(next);s.has(id)?s.delete(id):s.add(id);cb(s)}
-  return <Modal wide onClose={close} block={busy} title={'写入工作簿 · '+title}>
+  return <Modal wide onClose={close} block={busy} title={(uiText("写入工作簿 ·") + " ")+title}>
     <div className="adk-form"><div className="adk-form-body">
       <div className="adk-row">{peers.map(t=><span className="adk-tag" key={t.entity_id}>{t.ticker||t.name}</span>)}<span>{props.basis}</span><div className="adk-grow"/>
-        <Filter label="排列方式" value={mode} onChange={setMode} items={[['series','期间按行 · 适合制图'],['matrix','科目按行 · 适合建模']]}/></div>
+        <Filter label={uiText("排列方式")} value={mode} onChange={setMode} items={[['series',uiText("期间按行 · 适合制图")],['matrix',uiText("科目按行 · 适合建模")]]}/></div>
       <div className="adk-grid2">
-        <div className="adk-picker"><div className="adk-row"><b>科目 {selected.length}</b><div className="adk-grow"/><button className="adk-btn" onClick={()=>pick(new Set(found.map(([id])=>id)))}>全选筛选结果</button><button className="adk-btn" onClick={()=>pick(new Set())}>清空</button></div>
-          <SearchBox label="查找中英文科目" value={search} onChange={find}/>
+        <div className="adk-picker"><div className="adk-row"><b>{uiText("科目") + " "}{selected.length}</b><div className="adk-grow"/><button className="adk-btn" onClick={()=>pick(new Set(found.map(([id])=>id)))}>{uiText("全选筛选结果")}</button><button className="adk-btn" onClick={()=>pick(new Set())}>{uiText("清空")}</button></div>
+          <SearchBox label={uiText("查找中英文科目")} value={search} onChange={find}/>
           <div className="adk-options adk-metrics">{found.slice(0,350).map(([id,r])=><label className="adk-check" key={id} title={r.original}><input type="checkbox" checked={metrics.has(id)} onChange={()=>toggle(metrics,id,pick)}/><span>{r.name}</span><small>{props.units(r).text}</small></label>)}
-            {found.length>350&&<small>仅展示前 350 条，请缩小筛选范围。</small>}</div>
+            {found.length>350&&<small>{uiText("仅展示前 350 条，请缩小筛选范围。")}</small>}</div>
         </div>
-        <div className="adk-picker"><div className="adk-row"><b>期间 {chosen.length}</b><div className="adk-grow"/><button className="adk-btn" onClick={()=>mark(new Set(eligible.map(([id])=>id)))}>全部</button><button className="adk-btn" onClick={()=>mark(new Set())}>清空</button></div>
-          <div className="adk-options adk-periods">{!eligible.length&&<p>当前范围内没有符合日期的记录。</p>}{eligible.map(([id,v])=><label className="adk-check" key={id}><input type="checkbox" checked={dates.has(id)} onChange={()=>toggle(dates,id,mark)}/><span>{id}</span><small>{v.kind}</small></label>)}</div>
+        <div className="adk-picker"><div className="adk-row"><b>{uiText("期间") + " "}{chosen.length}</b><div className="adk-grow"/><button className="adk-btn" onClick={()=>mark(new Set(eligible.map(([id])=>id)))}>{uiText("全部")}</button><button className="adk-btn" onClick={()=>mark(new Set())}>{uiText("清空")}</button></div>
+          <div className="adk-options adk-periods">{!eligible.length&&<p>{uiText("当前范围内没有符合日期的记录。")}</p>}{eligible.map(([id,v])=><label className="adk-check" key={id}><input type="checkbox" checked={dates.has(id)} onChange={()=>toggle(dates,id,mark)}/><span>{id}</span><small>{v.kind}</small></label>)}</div>
         </div>
       </div>
       <div className="adk-grid2">
-        <Field label="写入位置"><select className="adk-input" value={target} onChange={e=>setTarget(e.target.value)}><option value="">创建新工作簿</option>{sheets.map(s=><option key={s.id} value={s.id}>追加到 {s.title}</option>)}</select></Field>
-        <Field label="披露日上限" small="仅写入该日已披露的版本。行情按交易日筛选，复权数据可能含事后调整。"><input type="date" className="adk-input" value={asOf} onChange={e=>setAsOf(e.target.value)}/></Field>
+        <Field label={uiText("写入位置")}><select className="adk-input" value={target} onChange={e=>setTarget(e.target.value)}><option value="">{uiText("创建新工作簿")}</option>{sheets.map(s=><option key={s.id} value={s.id}>{uiText("追加到") + " "}{s.title}</option>)}</select></Field>
+        <Field label={uiText("披露日上限")} small={uiText("仅写入该日已披露的版本。行情按交易日筛选，复权数据可能含事后调整。")}><input type="date" className="adk-input" value={asOf} onChange={e=>setAsOf(e.target.value)}/></Field>
       </div>
-      {!target&&<label className="adk-check"><input type="checkbox" checked={replay} onChange={e=>setReplay(e.target.checked)}/>标记为历史回放（披露日上限需单独设置）</label>}
-      {props.partial&&<small>仅含已加载的部分数据，需要更多期间时请先在原表加载。</small>}
-      {mode==='series'&&peers.length>1&&<label className="adk-check"><input type="checkbox" checked={omitBlank} onChange={e=>omit(e.target.checked)}/>略过所选期间均无披露的同业科目列{result?.omitted?'（'+result.omitted+' 列）':''}</label>}
-      {result?<div className="adk-subtle">{width-result.omitted} 列 × {height} 行 · {result.used} 个有值单元格 · {result.missing} 处缺失保留空白。单元格保留各自的单位、原值及来源。
-        {!!result.different&&<label className="adk-check"><input type="checkbox" checked={latest} onChange={e=>accept(e.target.checked)}/>{result.different} 处有多次不同披露，选择披露日最晚的版本。仍有歧义的 {result.unresolved} 处留空。</label>}</div>:<p role="alert">请选择期间和指标，控制在 5,000 行、256 列和 60,000 格以内。</p>}
-    </div><footer>{error&&<span role="alert">{error}</span>}<button className="adk-btn" disabled={busy} onClick={close}>取消</button>
-      <button className="adk-btn adk-primary" disabled={busy||!result?.used} onClick={()=>void create()}><FileSpreadsheet/>{target?'追加工作表':'创建工作簿'}<ArrowRight/></button>
+      {!target&&<label className="adk-check"><input type="checkbox" checked={replay} onChange={e=>setReplay(e.target.checked)}/>{uiText("标记为历史回放（披露日上限需单独设置）")}</label>}
+      {props.partial&&<small>{uiText("仅含已加载的部分数据，需要更多期间时请先在原表加载。")}</small>}
+      {mode==='series'&&peers.length>1&&<label className="adk-check"><input type="checkbox" checked={omitBlank} onChange={e=>omit(e.target.checked)}/>{uiText("略过所选期间均无披露的同业科目列")}{result?.omitted?'（'+result.omitted+(" " + uiText("列）")):''}</label>}
+      {result?<div className="adk-subtle">{width-result.omitted}{" " + uiText("列 ×") + " "}{height}{" " + uiText("行 ·") + " "}{result.used}{" " + uiText("个有值单元格 ·") + " "}{result.missing}{" " + uiText("处缺失保留空白。单元格保留各自的单位、原值及来源。")}{!!result.different&&<label className="adk-check"><input type="checkbox" checked={latest} onChange={e=>accept(e.target.checked)}/>{result.different}{" " + uiText("处有多次不同披露，选择披露日最晚的版本。仍有歧义的") + " "}{result.unresolved}{" " + uiText("处留空。")}</label>}</div>:<p role="alert">{uiText("请选择期间和指标，控制在 5,000 行、256 列和 60,000 格以内。")}</p>}
+    </div><footer>{error&&<span role="alert">{error}</span>}<button className="adk-btn" disabled={busy} onClick={close}>{uiText("取消")}</button>
+      <button className="adk-btn adk-primary" disabled={busy||!result?.used} onClick={()=>void create()}><FileSpreadsheet/>{target?uiText("追加工作表"):uiText("创建工作簿")}<ArrowRight/></button>
     </footer></div>
   </Modal>
 }

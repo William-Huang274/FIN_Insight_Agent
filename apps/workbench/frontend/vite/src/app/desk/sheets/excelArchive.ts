@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { address, LIMIT } from "./addresses";
 import { writeDrawing, type ChartCopy } from "./excelDrawing";
@@ -9,11 +10,11 @@ import type { Format } from "./types";
 // Never pass imported archives or unescaped user strings through this step.
 function collection(xml: string, tag: "fonts" | "fills" | "cellXfs") {
   const part = new RegExp("<" + tag + ' count="(\\d+)">([\\s\\S]*?)</' + tag + ">").exec(xml);
-  if (!part) throw new Error("无法识别 Excel 样式表，请检查导出组件版本");
+  if (!part) throw new Error(uiText("无法识别 Excel 样式表，请检查导出组件版本"));
   // Every cell receives a fresh style below. Retain the default xf only, so appending a
   // comparison sheet never shifts the model's style indices when it introduces new formats.
   const keep = tag === "cellXfs" ? part[2].match(/^<xf\b[^>]*\/>/)?.[0] : part[2];
-  if (!keep) throw new Error("无法保留 Excel 默认样式，请检查导出组件版本");
+  if (!keep) throw new Error(uiText("无法保留 Excel 默认样式，请检查导出组件版本"));
   const count = tag === "cellXfs" ? 1 : Number(part[1]), added = new Map<string, number>();
   return {
     original: part[2],
@@ -37,7 +38,7 @@ function styleCatalog(xml: string) {
   const numbers = Array.from(xfs.original.matchAll(/<xf\b[^>]*\bnumFmtId="(\d+)"/g), match => match[1]);
   function style(base: number, wrap: boolean, format: Format = {}) {
     const number = numbers[base];
-    if (number === undefined) throw new Error("无法保留 Excel 数值格式，请检查导出组件版本");
+    if (number === undefined) throw new Error(uiText("无法保留 Excel 数值格式，请检查导出组件版本"));
     const ink = rgb(format.color), bg = rgb(format.fill);
     const font = !ink && !format.bold && !format.italic ? 0 : fonts.index(
       "<font>" + (format.bold ? "<b/>" : "") + (format.italic ? "<i/>" : "") +
@@ -83,7 +84,7 @@ export function formatExcel(buffer: ArrayBuffer, layouts: ExcelLayout[], drawing
     const file = "xl/worksheets/sheet" + (index + 1) + ".xml";
     const xml = strFromU8(zip[file]);
     if (!xml.includes('<sheetView workbookViewId="0"/>') || !xml.includes("<pageMargins ") || /<sheetPr\b/.test(xml)) {
-      throw new Error("无法识别 Excel 工作表结构，请检查导出组件版本");
+      throw new Error(uiText("无法识别 Excel 工作表结构，请检查导出组件版本"));
     }
     const fit = layout.print.breaks.length ? 0 : 1;
     const updated = xml

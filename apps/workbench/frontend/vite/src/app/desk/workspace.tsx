@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {createContext,useContext,useEffect,useLayoutEffect,useRef,type ReactNode,type ComponentType} from 'react'
 import {Activity,Archive,BarChart3,BookOpen,BookmarkCheck,BriefcaseBusiness,CalendarCheck2,ChartNoAxesCombined,Check,ChevronRight,CircleHelp,Database,FileChartColumn,FileSpreadsheet,FileText,Files,Folder,History,House,Layers3,Library,MessagesSquare,Network,NotebookPen,PanelTop,PanelsTopLeft,Presentation,Search,Settings2,SlidersHorizontal,Target,X} from 'lucide-react'
 import type {WorkspaceProject} from '../workspaceProjects'
@@ -10,14 +11,14 @@ export type Icon=typeof House
 export const kindIcon:Record<Kind,Icon>={subject:Layers3,work:BriefcaseBusiness,claim:BookmarkCheck,forecast:Target,document:FileText,sheet:FileSpreadsheet,deck:Presentation,figure:BarChart3,folder:Folder,settings:Settings2}
 export const sourceIcon:Record<Source['kind'],Icon>={model:SlidersHorizontal,thread:MessagesSquare,question:CircleHelp,entry:History,item:NotebookPen,document:FileText,sec:Database,web:BookOpen,archive:Archive,receipt:FileChartColumn,field:Database,disclosure:BookOpen}
 export const labels:Record<string,[string,Icon]>={
-  cycle:['深度研究',BookOpen],
-  home:['研究首页',House],research:['研究对象',Layers3],plan:['工作计划',BriefcaseBusiness],files:['文件与成果',Files],
-  track:['跟踪与复盘',CalendarCheck2],inbox:['待整理',Archive],templates:['模板',PanelsTopLeft],
-  library:['知识库',BookOpen],materials:['项目资料',Library],database:['实体数据',Database],fields:['字段与公式',Database],
-  quote:['市场行情',ChartNoAxesCombined],archive:['研究归档',Archive],receipts:['取数与计算',FileChartColumn],papers:['工作底稿',Files],
-  models:['模型',FileSpreadsheet],scenarios:['假设与试算',SlidersHorizontal],ongoing:['持续跟踪',History],memory:['研究记忆',History],events:['项目动态',Activity],
-  highlights:['我的高亮',NotebookPen],network:['关系网',Network],results:['研究报告',FileChartColumn],review:['修改与审阅',NotebookPen],
-  work:['会话整理',MessagesSquare],researchRun:['个人研究',Search],settings:['项目管理',Settings2],project:['项目概览',PanelTop],
+  cycle:[uiText("深度研究"),BookOpen],
+  home:[uiText("研究首页"),House],research:[uiText("研究对象"),Layers3],plan:[uiText("工作计划"),BriefcaseBusiness],files:[uiText("文件与成果"),Files],
+  track:[uiText("跟踪与复盘"),CalendarCheck2],inbox:[uiText("待整理"),Archive],templates:[uiText("模板"),PanelsTopLeft],
+  library:[uiText("知识库"),BookOpen],materials:[uiText("项目资料"),Library],database:[uiText("实体数据"),Database],fields:[uiText("字段与公式"),Database],
+  quote:[uiText("市场行情"),ChartNoAxesCombined],archive:[uiText("研究归档"),Archive],receipts:[uiText("取数与计算"),FileChartColumn],papers:[uiText("工作底稿"),Files],
+  models:[uiText("模型"),FileSpreadsheet],scenarios:[uiText("假设与试算"),SlidersHorizontal],ongoing:[uiText("持续跟踪"),History],memory:[uiText("研究记忆"),History],events:[uiText("项目动态"),Activity],
+  highlights:[uiText("我的高亮"),NotebookPen],network:[uiText("关系网"),Network],results:[uiText("研究报告"),FileChartColumn],review:[uiText("修改与审阅"),NotebookPen],
+  work:[uiText("会话整理"),MessagesSquare],researchRun:[uiText("个人研究"),Search],settings:[uiText("项目管理"),Settings2],project:[uiText("项目概览"),PanelTop],
 }
 export type Focus={id:string; selection:Selection; epoch:number}
 export type ModalState={mode:'new';start:Start}|{mode:'edit'|'about'|'subjectSources'|'review'|'versions'|'publish';row:Entry}|{mode:'find'|'preferences'|'create'|'tabs'}
@@ -54,7 +55,7 @@ export function Modal({title,onClose,children,wide=false,block=false}:{title:str
     return ()=>dlg.close()
   },[])
   return <dialog aria-label={title} ref={ref} className={'adk adk-dialog'+(wide?' adk-wide':'')} onCancel={e=>{e.preventDefault();if(!block)onClose()}}>
-    <header className="adk-dialog-head"><strong>{title}</strong><button type="button" disabled={block} className="adk-btn adk-icon" aria-label="关闭窗口" onClick={onClose}><X/></button></header>
+    <header className="adk-dialog-head"><strong>{title}</strong><button type="button" disabled={block} className="adk-btn adk-icon" aria-label={uiText("关闭窗口")} onClick={onClose}><X/></button></header>
     {children}
   </dialog>
 }
@@ -65,10 +66,10 @@ export function WithDirectory({children,close}:{children:ReactNode;close:()=>voi
   const d=useDesk()
   if(d.indexed)return <>{children}</>
   const failed=!d.pending&&!!d.problem
-  return <Modal title="项目目录" onClose={close}>
-    <div className="adk-form-body"><p role="status">{failed?d.problem:'正在核对项目关联和版本…'}</p></div>
-    <footer><button className="adk-btn adk-border" onClick={close}>取消</button>
-      {failed&&<button className="adk-btn adk-primary" onClick={()=>d.refresh()}>重试读取目录</button>}</footer>
+  return <Modal title={uiText("项目目录")} onClose={close}>
+    <div className="adk-form-body"><p role="status">{failed?d.problem:uiText("正在核对项目关联和版本…")}</p></div>
+    <footer><button className="adk-btn adk-border" onClick={close}>{uiText("取消")}</button>
+      {failed&&<button className="adk-btn adk-primary" onClick={()=>d.refresh()}>{uiText("重试读取目录")}</button>}</footer>
   </Modal>
 }
 export function Menu({label,title,children,align='left',variant=''}:{label:ReactNode;title:string;children:ReactNode;align?:'left'|'right';variant?:string}){
@@ -94,7 +95,7 @@ export function SourceButton({s,onRemove}:{s:Source;onRemove?:()=>void}){
   const {source}=useDesk(),Icon=sourceIcon[s.kind]
   return <div className="adk-linkrow"><button type="button" className="adk-line" onClick={()=>source(s)} title={s.kind==='web'?[s.title,s.locator,s.url].filter(Boolean).join(' · '):s.title}>
     <Icon/><span className="adk-ellipsis">{s.title}</span><small>{s.kind==='web'&&s.period&&s.period+' · '}{sourceNames[s.kind]}{s.version&&/^\d+$/.test(s.version)?' v'+s.version:''}</small><ChevronRight/>
-  </button>{onRemove&&<button type="button" className="adk-btn adk-icon" aria-label={'解除关联 '+s.title} onClick={onRemove}><X/></button>}</div>
+  </button>{onRemove&&<button type="button" className="adk-btn adk-icon" aria-label={(uiText("解除关联") + " ")+s.title} onClick={onRemove}><X/></button>}</div>
 }
 export function Field({label,children,small}:{label:string;children:ReactNode;small?:string}){
   return <label className="adk-field"><span>{label}{small&&<small>{small}</small>}</span>{children}</label>

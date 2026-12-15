@@ -1,16 +1,19 @@
+import { uiText } from '../../i18n/locale';
 import {asSource,inProject,type Start,keyOf,normalize,stableKey,tagsOf,type Card,type Entry,type Material,type Option} from './records'
 
 export const subjectTypes=['公司','非上市公司','机构','行业','产品','技术','专题']
 export const claimTypes=['事实记录','研究判断','假设','分歧','待核实']
 export const workTypes=['公司覆盖','临时问答','日常跟踪','财报更新','专题研究','汇报准备']
+const builtInCategories = new Set([...subjectTypes,...claimTypes,...workTypes])
+export const categoryName = (key:string) => builtInCategories.has(key) ? uiText(key) : key
 export const frames:Record<string,string[]>={
-  公司:['核心业务与客户','收入与盈利驱动','竞争格局','现金流与资本配置','预测假设与估值','催化剂与风险'],
-  非上市公司:['产品与商业模式','客户与收入质量','股权与融资进度','经营数据与现金消耗','竞争与替代','需要求证的信息'],
-  机构:['业务范围与策略','资产规模及结构','持仓与交易变化','同业差异','风险敞口'],
-  行业:['市场规模与统计口径','产业链与关键参与者','需求与供给','技术路线与替代','价格与成本','竞争格局','政策与拐点'],
-  产品:['用户与场景','商业模式与定价','产品能力','竞品与替代','迭代观察'],
-  技术:['原理与术语','性能与成本','路线与替代','产业化进度','待验证的瓶颈'],
-  专题:['核心问题','已知事实','主要分歧','可能的解释','后续验证'],
+  公司:[uiText("核心业务与客户"),uiText("收入与盈利驱动"),uiText("竞争格局"),uiText("现金流与资本配置"),uiText("预测假设与估值"),uiText("催化剂与风险")],
+  非上市公司:[uiText("产品与商业模式"),uiText("客户与收入质量"),uiText("股权与融资进度"),uiText("经营数据与现金消耗"),uiText("竞争与替代"),uiText("需要求证的信息")],
+  机构:[uiText("业务范围与策略"),uiText("资产规模及结构"),uiText("持仓与交易变化"),uiText("同业差异"),uiText("风险敞口")],
+  行业:[uiText("市场规模与统计口径"),uiText("产业链与关键参与者"),uiText("需求与供给"),uiText("技术路线与替代"),uiText("价格与成本"),uiText("竞争格局"),uiText("政策与拐点")],
+  产品:[uiText("用户与场景"),uiText("商业模式与定价"),uiText("产品能力"),uiText("竞品与替代"),uiText("迭代观察")],
+  技术:[uiText("原理与术语"),uiText("性能与成本"),uiText("路线与替代"),uiText("产业化进度"),uiText("待验证的瓶颈")],
+  专题:[uiText("核心问题"),uiText("已知事实"),uiText("主要分歧"),uiText("可能的解释"),uiText("后续验证")],
 }
 export type StudyRange={sheetId:string;name:string;range:string;raw:boolean;title:string;revision:number}
 export type Block={tables?:Record<string,StudyRange>;id:string;title:string;text:string; links:string[]; page?:string; sources?:string[]; kind?:'text'|'table'|'figure';}
@@ -18,34 +21,34 @@ export type Block={tables?:Record<string,StudyRange>;id:string;title:string;text
 // must never rebuild the researcher's existing notes or completion history.
 export const workPlans:Record<string,{steps:string[];sections:string[];deliverable:string}>={
   公司覆盖:{
-    steps:['划清业务和合并范围','核实关键指标及同业口径','拆分收入、利润和现金驱动','列出估值假设与反例','安排下次披露核对'],
-    sections:['公司靠什么赚钱','与同业最大的不同','哪些假设会改变判断','下一次重点核实'],
-    deliverable:'公司覆盖笔记',
+    steps:[uiText("划清业务和合并范围"),uiText("核实关键指标及同业口径"),uiText("拆分收入、利润和现金驱动"),uiText("列出估值假设与反例"),uiText("安排下次披露核对")],
+    sections:[uiText("公司靠什么赚钱"),uiText("与同业最大的不同"),uiText("哪些假设会改变判断"),uiText("下一次重点核实")],
+    deliverable:uiText("公司覆盖笔记"),
   },
   临时问答:{
-    steps:['确认要做的决定和时限','找到最近版本和原始依据','核对可能改变答案的反例','给出能直接转述的答复'],
-    sections:['一句话回答','最重要的两个依据','适用条件和待核实项'],
-    deliverable:'会前快答',
+    steps:[uiText("确认要做的决定和时限"),uiText("找到最近版本和原始依据"),uiText("核对可能改变答案的反例"),uiText("给出能直接转述的答复")],
+    sections:[uiText("一句话回答"),uiText("最重要的两个依据"),uiText("适用条件和待核实项")],
+    deliverable:uiText("会前快答"),
   },
   日常跟踪:{
-    steps:['记录事件时间与首发来源','核对相对上次的增量','判断哪些公司或假设受影响','设置下次核实时间'],
-    sections:['发生了什么','与原判断相比','影响范围与后续动作'],
-    deliverable:'跟踪简报',
+    steps:[uiText("记录事件时间与首发来源"),uiText("核对相对上次的增量"),uiText("判断哪些公司或假设受影响"),uiText("设置下次核实时间")],
+    sections:[uiText("发生了什么"),uiText("与原判断相比"),uiText("影响范围与后续动作")],
+    deliverable:uiText("跟踪简报"),
   },
   财报更新:{
-    steps:['确认披露日、季度和累计口径','记录原预测与实际差额','拆解业务、会计和时点因素','更新模型副本并复核公式','列出改判条件和下一季观察点'],
-    sections:['和披露前预测差在哪里','差异来自哪里','哪些假设要改','下次披露核实什么'],
-    deliverable:'财报点评',
+    steps:[uiText("确认披露日、季度和累计口径"),uiText("记录原预测与实际差额"),uiText("拆解业务、会计和时点因素"),uiText("更新模型副本并复核公式"),uiText("列出改判条件和下一季观察点")],
+    sections:[uiText("和披露前预测差在哪里"),uiText("差异来自哪里"),uiText("哪些假设要改"),uiText("下次披露核实什么")],
+    deliverable:uiText("财报点评"),
   },
   专题研究:{
-    steps:['写清研究问题和比较边界','区分独立证据与同源引用','对比不同解释与反证','评估影响及不确定性','收束观点并安排验证'],
-    sections:['核心问题','证据与口径','主要分歧和反例','对跟踪对象的影响','下一步验证'],
-    deliverable:'专题研究笔记',
+    steps:[uiText("写清研究问题和比较边界"),uiText("区分独立证据与同源引用"),uiText("对比不同解释与反证"),uiText("评估影响及不确定性"),uiText("收束观点并安排验证")],
+    sections:[uiText("核心问题"),uiText("证据与口径"),uiText("主要分歧和反例"),uiText("对跟踪对象的影响"),uiText("下一步验证")],
+    deliverable:uiText("专题研究笔记"),
   },
   汇报准备:{
-    steps:['确认受众、决策与时间','写好开场判断','核对图表、模型版本与出处','准备反方追问与回答','确认交付文件和后续动作'],
-    sections:['开场结论','支撑材料与讲述顺序','预计追问','会后跟进'],
-    deliverable:'汇报提纲',
+    steps:[uiText("确认受众、决策与时间"),uiText("写好开场判断"),uiText("核对图表、模型版本与出处"),uiText("准备反方追问与回答"),uiText("确认交付文件和后续动作")],
+    sections:[uiText("开场结论"),uiText("支撑材料与讲述顺序"),uiText("预计追问"),uiText("会后跟进")],
+    deliverable:uiText("汇报提纲"),
   },
 }
 export const workSteps=(category:string)=>workPlans[category]?.steps.map(label=>({id:crypto.randomUUID(),label,done:false}))||[]
@@ -174,12 +177,12 @@ export function changes(items:Entry[],materials:Material[]){
   })
 }
 export const templateMenu=[
-  {title:'一页纸研究笔记',sections:['结论与适用范围','最关键的两条证据','与上次的不同','风险与改判条件','下一步']},
-  {title:'晨会材料',sections:['今天最重要的变化','影响到谁','对预期的影响','需要基金经理关注的问题']},
-  {title:'财报点评',sections:['本期结果与预期差','分业务驱动因素','现金流与资本配置','模型调整及敏感性','下次指引与验证']},
-  {title:'公司跟踪',sections:['商业模式','核心指标与同业','管理层表述','关键假设与分歧','下次跟踪']},
-  {title:'行业专题',sections:['研究边界','产业链与竞争格局','供需及成本','重点公司对照','结论与反证']},
-  {title:'调研纪要',sections:['会议与参与方','原话及出处','研究员理解','与既有判断的分歧','待回访问题']},
+  {title:uiText("一页纸研究笔记"),sections:[uiText("结论与适用范围"),uiText("最关键的两条证据"),uiText("与上次的不同"),uiText("风险与改判条件"),uiText("下一步")]},
+  {title:uiText("晨会材料"),sections:[uiText("今天最重要的变化"),uiText("影响到谁"),uiText("对预期的影响"),uiText("需要基金经理关注的问题")]},
+  {title:uiText("财报点评"),sections:[uiText("本期结果与预期差"),uiText("分业务驱动因素"),uiText("现金流与资本配置"),uiText("模型调整及敏感性"),uiText("下次指引与验证")]},
+  {title:uiText("公司跟踪"),sections:[uiText("商业模式"),uiText("核心指标与同业"),uiText("管理层表述"),uiText("关键假设与分歧"),uiText("下次跟踪")]},
+  {title:uiText("行业专题"),sections:[uiText("研究边界"),uiText("产业链与竞争格局"),uiText("供需及成本"),uiText("重点公司对照"),uiText("结论与反证")]},
+  {title:uiText("调研纪要"),sections:[uiText("会议与参与方"),uiText("原话及出处"),uiText("研究员理解"),uiText("与既有判断的分歧"),uiText("待回访问题")]},
 ]
 export function markdownFor(title:string,sections:string[],intro=''){
   return ['# '+title,intro,...sections.map(s=>'## '+s+'\n\n')].filter(Boolean).join('\n\n')

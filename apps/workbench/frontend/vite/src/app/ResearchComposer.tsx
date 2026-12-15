@@ -1,3 +1,4 @@
+import { uiText, displayLocale } from '../i18n/locale';
 import {RoundTools,useRound} from './RoundTools';
 import {ResearchDate,dateCheck} from './ResearchDate';
 import {usePersonalModels} from './PersonalModels';
@@ -67,14 +68,14 @@ export function ResearchComposer({config,configError,onKey,sessions,submit,busy,
   const ready=enabled&&!funding.loading&&length>=10&&(sponsor?!funding.blocked&&!choice.sendBlocked:!budget.blocked&&!personal.blocked&&!needKey&&executionReady(execution));
   const add=(next:File[])=>{
     warn('');
-    if(files.length+next.length+(materials?.documents.length||0)>12)return warn('每次研究最多选择 12 份资料，请减少文件后重试。');
-    if(next.some(f=>f.size>20*1024*1024))return warn('本次选择中有文件超过 20 MiB，请缩小文件后重新选择。');
+    if(files.length+next.length+(materials?.documents.length||0)>12)return warn(uiText("每次研究最多选择 12 份资料，请减少文件后重试。"));
+    if(next.some(f=>f.size>20*1024*1024))return warn(uiText("本次选择中有文件超过 20 MiB，请缩小文件后重新选择。"));
     setFiles([...files,...next]);
   };
   return <div className="pr-scroll"><section className="pr-start">
-    <header><span className="pr-label">PERSONAL RESEARCH</span><h1><label htmlFor="new-research-question">你想研究什么？</label></h1></header>
-    {!sponsor&&!excludeHistory&&<p className="pr-sources">可以直接让助手查年报、财务指标，或回看你的历史研究。需要指定文件时再添加项目资料。</p>}
-    <p className="pr-sources">{!sponsor?.preferred_execution_id&&<><a href="/workspace/session?view=all&from=组织研究">从组织对话新建研究 →</a>　</>}<a href="/workspace/session?view=all&from=历史研究">查看历史研究</a></p>
+    <header><span className="pr-label">PERSONAL RESEARCH</span><h1><label htmlFor="new-research-question">{uiText("你想研究什么？")}</label></h1></header>
+    {!sponsor&&!excludeHistory&&<p className="pr-sources">{uiText("可以直接让助手查年报、财务指标，或回看你的历史研究。需要指定文件时再添加项目资料。")}</p>}
+    <p className="pr-sources">{!sponsor?.preferred_execution_id&&<><a href="/workspace/session?view=all&from=组织研究">{uiText("从组织对话新建研究 →")}</a>　</>}<a href="/workspace/session?view=all&from=历史研究">{uiText("查看历史研究")}</a></p>
     {funding.panel}
     {choice.panel}
     {scope.control}
@@ -82,28 +83,28 @@ export function ResearchComposer({config,configError,onKey,sessions,submit,busy,
     <ResearchDate config={assistant?null:config} question={question} value={date} change={setDate} disabled={locked}/>
     <div className="pr-compose" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!locked)add(Array.from(e.dataTransfer.files));}}>
       <textarea id="new-research-question" ref={prompt} disabled={locked} value={question} maxLength={16000} rows={4}
-        placeholder="例如，微软过去三个财年的云业务增长，有多少转化成了自由现金流？请结合年报和资本开支解释。"
+        placeholder={uiText("例如，微软过去三个财年的云业务增长，有多少转化成了自由现金流？请结合年报和资本开支解释。")}
         onChange={e=>setQuestion(e.target.value)}/>
       <div className="pr-files">
-        {materials&&<button disabled={locked} onClick={()=>setMaterials(null)} aria-label="移除项目资料"><FolderOpen size={14}/>{materials.project_name} · {materials.documents.map(d=>d.name).join('、')}{materials.sec_version&&' · SEC '+materials.sec_version}<X size={14}/></button>}
-        {files.map((file,i)=><button key={i} disabled={locked} aria-label={'移除 '+file.name} onClick={()=>setFiles(files.filter((_,j)=>j!==i))}><FileText size={14}/>{file.name}<X size={14}/></button>)}
+        {materials&&<button disabled={locked} onClick={()=>setMaterials(null)} aria-label={uiText("移除项目资料")}><FolderOpen size={14}/>{materials.project_name} · {materials.documents.map(d=>d.name).join('、')}{materials.sec_version&&' · SEC '+materials.sec_version}<X size={14}/></button>}
+        {files.map((file,i)=><button key={i} disabled={locked} aria-label={(uiText("移除") + " ")+file.name} onClick={()=>setFiles(files.filter((_,j)=>j!==i))}><FileText size={14}/>{file.name}<X size={14}/></button>)}
       </div>
       <div className="pr-tools">
-        <input hidden ref={upload} aria-label="上传本次资料" type="file" multiple accept=".pdf,.docx,.md,.txt,.csv,.html,.htm,.png,.jpg,.jpeg,.webp" onChange={e=>{add(Array.from(e.target.files||[]));e.target.value='';}}/>
+        <input hidden ref={upload} aria-label={uiText("上传本次资料")} type="file" multiple accept=".pdf,.docx,.md,.txt,.csv,.html,.htm,.png,.jpg,.jpeg,.webp" onChange={e=>{add(Array.from(e.target.files||[]));e.target.value='';}}/>
         <RoundTools round={round} upload={()=>upload.current?.click()} materials={()=>{pick(true);configure(false);}} settings={()=>{configure(true);pick(false);}} date={()=>document.querySelector<HTMLInputElement>('.launch-date input')?.focus()}/>
-        <button disabled={locked} aria-expanded={picking} onClick={()=>{pick(!picking);configure(false);}}><FolderOpen size={16}/>项目资料</button>
+        <button disabled={locked} aria-expanded={picking} onClick={()=>{pick(!picking);configure(false);}}><FolderOpen size={16}/>{uiText("项目资料")}</button>
         {sponsor?choice.shortcut:<button disabled={locked} aria-controls="pr-settings" aria-expanded={settings} onClick={()=>{configure(!settings);pick(false);}}><Settings2 size={16}/>{executionModeName[execution.mode]} · {model}<ChevronDown size={13}/></button>}
         <span className="pr-fill"/>
-        <button disabled={!enabled||!length||funding.loading||choice.draftBlocked||personal.invalid} onClick={()=>submit(true,choice.value,scope.id,personal.wireEffort,round.wire.desk_refs)}>存草稿</button>
-        <button className="pr-send" disabled={!ready} onClick={()=>submit(false,choice.value,scope.id,personal.wireEffort,round.wire.desk_refs)}>{locked?'提交中':'开始研究'}<ArrowUp size={17}/></button>
+        <button disabled={!enabled||!length||funding.loading||choice.draftBlocked||personal.invalid} onClick={()=>submit(true,choice.value,scope.id,personal.wireEffort,round.wire.desk_refs)}>{uiText("存草稿")}</button>
+        <button className="pr-send" disabled={!ready} onClick={()=>submit(false,choice.value,scope.id,personal.wireEffort,round.wire.desk_refs)}>{locked?uiText("提交中"):uiText("开始研究")}<ArrowUp size={17}/></button>
       </div>
     </div>
     {warning&&<p role="alert">{warning}</p>}
-    {picking&&<div className="pr-options"><strong>选择项目，再勾选本次要用的资料</strong><p>问题会保留在此页面。研究开始时会保存所选资料的副本。</p>
+    {picking&&<div className="pr-options"><strong>{uiText("选择项目，再勾选本次要用的资料")}</strong><p>{uiText("问题会保留在此页面。研究开始时会保存所选资料的副本。")}</p>
       {index.projects.filter(p=>!p.archived).map(p=><a key={p.id} href={'/workspace/session?view=project&project='+encodeURIComponent(p.id)+funding.query}><FolderOpen size={15}/>{p.name}<ArrowRight size={14}/></a>)}
-      <a href="/workspace/projects">管理或新建项目 →</a></div>}
+      <a href="/workspace/projects">{uiText("管理或新建项目 →")}</a></div>}
     <div className="pr-options" id="pr-settings" hidden={!settings||!!sponsor}>
-      <strong>本次研究设置</strong>
+      <strong>{uiText("本次研究设置")}</strong>
       <ResearchConfigurationPicker value={assistant} onChange={setAssistant}/>
       <ExecutionPicker modelOptions={personal.options} value={execution} onChange={next=>{if(next.model!==execution.model)setEffort('default');setExecution(next);}} disabled={locked} assistantId={assistant}/>
       {personal.picker}
@@ -112,22 +113,22 @@ export function ResearchComposer({config,configError,onKey,sessions,submit,busy,
     {personal.notice}
     {!sponsor&&budget.notice}
     <div className="pr-note" role="status">
-      {configError||(!config?'正在读取研究设置…':!config.fresh_research_enabled?'当前服务未启用新研究。可从下方打开已有记录。':
-        <>存草稿不调用研究模型。开始研究按实际用量计费。{!sponsor&&typeof cost?.rough_low==='number'&&typeof cost.rough_high==='number'&&<>完整研究预估 ¥{cost.rough_low}–{cost.rough_high}。</>}
-          {needKey&&<button onClick={()=>{configure(true);pick(false);}}>开始前请配置个人模型密钥</button>}
-          {!sponsor&&!executionReady(execution)&&<button onClick={()=>configure(true)}>请在设置中选择研究方向</button>}
-          {!!length&&length<10&&<span>再写 {10-length} 个字即可开始。</span>}</>)}
+      {configError||(!config?uiText("正在读取研究设置…"):!config.fresh_research_enabled?uiText("当前服务未启用新研究。可从下方打开已有记录。"):
+        <>{uiText("存草稿不调用研究模型。开始研究按实际用量计费。")}{!sponsor&&typeof cost?.rough_low==='number'&&typeof cost.rough_high==='number'&&<>{uiText("完整研究预估 ¥")}{cost.rough_low}–{cost.rough_high}。</>}
+          {needKey&&<button onClick={()=>{configure(true);pick(false);}}>{uiText("开始前请配置个人模型密钥")}</button>}
+          {!sponsor&&!executionReady(execution)&&<button onClick={()=>configure(true)}>{uiText("请在设置中选择研究方向")}</button>}
+          {!!length&&length<10&&<span>{uiText("再写") + " "}{10-length}{" " + uiText("个字即可开始。")}</span>}</>)}
     </div>
     {!question&&<div className="pr-examples">{prompts.map(([Icon,name,example])=><button key={name} disabled={locked} onClick={()=>{setQuestion(example);prompt.current?.focus();}}><Icon size={15}/>{name}</button>)}</div>}
-    <section className="pr-recent"><header><h2>最近研究</h2><a href="/workspace/session?view=all">全部记录 <ArrowRight size={15}/></a></header>
+    <section className="pr-recent"><header><h2>{uiText("最近研究")}</h2><a href="/workspace/session?view=all">{uiText("全部记录") + " "}<ArrowRight size={15}/></a></header>
       {sessions.slice(0,5).map(s=><a className="pr-row" key={s.thread_id} href={'/workspace/session?'+new URLSearchParams({thread:s.thread_id,view:s.status==='busy'?'activity':s.report_version?'report':'graph'})}>
-        <Clock3 size={16}/><span><strong>{s.title||'未命名研究'}</strong><small>{index.projects.find(p=>p.id===index.assignments[s.thread_id])?.name||'个人研究'}{s.updated_at&&' · '+new Date(s.updated_at).toLocaleDateString('zh-CN')}</small></span><small>{sessionStatus(s)}</small><ArrowRight size={15}/></a>)}
+        <Clock3 size={16}/><span><strong>{s.title||uiText("未命名研究")}</strong><small>{index.projects.find(p=>p.id===index.assignments[s.thread_id])?.name||uiText("个人研究")}{s.updated_at&&' · '+new Date(s.updated_at).toLocaleDateString(displayLocale)}</small></span><small>{sessionStatus(s)}</small><ArrowRight size={15}/></a>)}
       {archive.slice(0,Math.max(0,5-sessions.length)).map(({project_id,project_name,current:v})=>
         <a className="pr-row" key={v.ref.version_id} href={'/workspace/assets?'+new URLSearchParams({view:'files',project:project_id,asset:v.ref.version_id})}>
-          <FileText size={16}/><span><strong>{archiveTitle(v.title)}</strong><small>{project_name}</small></span><small>历史交付</small><ArrowRight size={15}/></a>)}
-      {archiveError&&<p>暂时无法读取历史交付，请从资料库重试。</p>}
-      {!sessions.length&&!archive.length&&<p>{loading?'正在读取研究记录…':'这里会显示最近的个人任务和草稿。已归档的项目成果也可以从资料库打开。'}</p>}
-      <footer><a href="/workspace/assets?view=reports"><FileText size={15}/>研究报告</a><a href="/workspace/assets?view=library"><BookOpen size={15}/>查阅原文</a><a href="/workspace/assets?view=financial-data"><ChartNoAxesCombined size={15}/>查询财务数据</a></footer>
+          <FileText size={16}/><span><strong>{archiveTitle(v.title)}</strong><small>{project_name}</small></span><small>{uiText("历史交付")}</small><ArrowRight size={15}/></a>)}
+      {archiveError&&<p>{uiText("暂时无法读取历史交付，请从资料库重试。")}</p>}
+      {!sessions.length&&!archive.length&&<p>{loading?uiText("正在读取研究记录…"):uiText("这里会显示最近的个人任务和草稿。已归档的项目成果也可以从资料库打开。")}</p>}
+      <footer><a href="/workspace/assets?view=reports"><FileText size={15}/>{uiText("研究报告")}</a><a href="/workspace/assets?view=library"><BookOpen size={15}/>{uiText("查阅原文")}</a><a href="/workspace/assets?view=financial-data"><ChartNoAxesCombined size={15}/>{uiText("查询财务数据")}</a></footer>
     </section>
   </section></div>;
 }

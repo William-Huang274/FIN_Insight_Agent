@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import Decimal from "decimal.js";
 import { address, parseAddress, quoteSheet } from "./addresses";
 import { calculate, isFormula, parseNumber, plain, scalar, type Calculation } from "./calculation";
@@ -5,7 +6,7 @@ import { Fx } from "./formulas";
 import { editedCell, expand, newSheet, uid, uniqueName } from "./workbook";
 import type { Cell, Format, Scenario, Workbook, Worksheet } from "./types";
 
-export const driverNames = ["营业收入", "营业成本", "期间费用"] as const;
+export const driverNames = [uiText("营业收入"), uiText("营业成本"), uiText("期间费用")] as const;
 export type BudgetDraft = {
   period: string;
   unit: string;
@@ -43,17 +44,17 @@ export function makeBudget(book: Workbook, source: Worksheet, draft: BudgetDraft
   put("A2", "金额单位", { bold: true });
   put("B2", draft.unit.trim() || "待填写", input);
   put("F2", "蓝底为输入，绿色为小计。先填基期，再填各期假设。", note);
-  const labels = ["营业收入", "收入增速", "营业成本", "毛利率", "毛利", "期间费用", "期间费用率", "经营利润（简化）", "经营利润率"];
+  const labels = [uiText("营业收入"), uiText("收入增速"), uiText("营业成本"), uiText("毛利率"), uiText("毛利"), uiText("期间费用"), uiText("期间费用率"), uiText("经营利润（简化）"), uiText("经营利润率")];
   const hints = [
-    "基期填金额，预算期由上期收入和当期增速推算。",
-    "输入百分比，如 5% 表示较上期增长 5%。",
-    "成本按正数录入。预算成本为收入乘以（1－毛利率）。",
-    "基期按收入和成本计算。预算期请填写毛利率。",
-    "毛利等于营业收入减去营业成本。",
-    "费用按正数录入。预算费用为收入乘以期间费用率。",
-    "基期按收入和费用计算。预算期请填写期间费用率。",
-    "毛利减期间费用。未计入税金及附加、减值和其他损益。",
-    "简化经营利润除以营业收入。收入为零时留空。",
+    uiText("基期填金额，预算期由上期收入和当期增速推算。"),
+    uiText("输入百分比，如 5% 表示较上期增长 5%。"),
+    uiText("成本按正数录入。预算成本为收入乘以（1－毛利率）。"),
+    uiText("基期按收入和成本计算。预算期请填写毛利率。"),
+    uiText("毛利等于营业收入减去营业成本。"),
+    uiText("费用按正数录入。预算费用为收入乘以期间费用率。"),
+    uiText("基期按收入和费用计算。预算期请填写期间费用率。"),
+    uiText("毛利减期间费用。未计入税金及附加、减值和其他损益。"),
+    uiText("简化经营利润除以营业收入。收入为零时留空。"),
   ];
   labels.forEach((label, i) => {
     put("A" + (i + 3), label, [4, 7].includes(i) ? total : { bold: [0, 2, 5].includes(i) });
@@ -63,10 +64,10 @@ export function makeBudget(book: Workbook, source: Worksheet, draft: BudgetDraft
     const value = raw.trim(), key = ["B3", "B5", "B8"][i];
     if (value && parseAddress(value)) {
       const ref = value.toUpperCase().replaceAll("$", "");
-      if (!Decimal.isDecimal(calc.get(source, ref))) throw new Error(driverNames[i] + " 的来源必须是有数值的单元格");
+      if (!Decimal.isDecimal(calc.get(source, ref))) throw new Error(driverNames[i] + (" " + uiText("的来源必须是有数值的单元格")));
       put(key, driverReference(source, ref), { ...amount, color: "#047452" }, "链接至 " + source.name + "!" + ref, true);
     } else {
-      if (value && !parseNumber(value)) throw new Error(driverNames[i] + " 需要金额或当前表单元格地址");
+      if (value && !parseNumber(value)) throw new Error(driverNames[i] + (" " + uiText("需要金额或当前表单元格地址")));
       put(key, value, { ...amount, ...input }, "输入基期" + driverNames[i] + "金额");
     }
   });
@@ -106,7 +107,7 @@ export function describeCell(sheet: Worksheet, key: string, calc: Calculation): 
 
 export function scenarioName(sheet: Worksheet, trial: Scenario, copy: boolean) {
   const name = trial.name.trim();
-  if (!name) throw new Error("请填写方案名称");
+  if (!name) throw new Error(uiText("请填写方案名称"));
   const current = sheet.scenarios.find(s => s.id === trial.id);
   if (copy && current?.name === name) {
     for (let i = 1; ; i++) {
@@ -116,7 +117,7 @@ export function scenarioName(sheet: Worksheet, trial: Scenario, copy: boolean) {
     }
   }
   if (sheet.scenarios.some(s => (copy || s.id !== trial.id) && s.name === name)) {
-    throw new Error("方案名称重复，请更名后保存");
+    throw new Error(uiText("方案名称重复，请更名后保存"));
   }
   return name;
 }
@@ -128,7 +129,7 @@ export function numericDriver(sheet: Worksheet, key: string, calc: Calculation):
 }
 
 /** Prefer a deliberate selection, then a saved relationship or a numeric input actually used by a formula. */
-export function scenarioDraft(sheet: Worksheet, key: string, calc: Calculation): Scenario {
+export function scenarioDraft(sheet: Worksheet, key: string, calc: Calculation, prefix = "方案"): Scenario {
   const selectedOutput = isFormula(sheet.cells[key]);
   let input = numericDriver(sheet, key, calc) ? key : "";
   let otherInputs: string[] = [];
@@ -185,9 +186,10 @@ export function scenarioDraft(sheet: Worksheet, key: string, calc: Calculation):
     outputs = selectedOutput ? [key] : byInput.get(input) ?? [];
   }
   let n = sheet.scenarios.length + 1;
-  while (sheet.scenarios.some(s => s.name === "方案 " + n)) n++;
+  const name = (number: number) => prefix + " " + number;
+  while (sheet.scenarios.some(s => s.name === name(n))) n++;
   return {
-    id: uid(), name: "方案 " + n,
+    id: uid(), name: name(n),
     inputs: [input, ...otherInputs].map(cell => ({ cell, value: sheet.cells[cell]?.raw ?? "" })),
     outputs: outputs.length ? outputs : [""],
   };
@@ -195,23 +197,23 @@ export function scenarioDraft(sheet: Worksheet, key: string, calc: Calculation):
 
 export function scenarioValues(book: Workbook, sheet: Worksheet, scenario: Scenario) {
   const overrides = new Map<string, Decimal>();
-  if (!scenario.inputs.length || !scenario.outputs.length) throw new Error("请至少选择一个假设和一项观察指标");
+  if (!scenario.inputs.length || !scenario.outputs.length) throw new Error(uiText("请至少选择一个假设和一项观察指标"));
   for (const { cell, value } of scenario.inputs) {
     const id = sheet.id + "!" + cell;
-    if (!parseAddress(cell) || cell.includes("$")) throw new Error("假设单元格应为当前表地址，如 B2");
-    if (isFormula(sheet.cells[cell])) throw new Error(cell + " 是公式，请改选一个手工输入或来源数值");
+    if (!parseAddress(cell) || cell.includes("$")) throw new Error(uiText("假设单元格应为当前表地址，如 B2"));
+    if (isFormula(sheet.cells[cell])) throw new Error(cell + (" " + uiText("是公式，请改选一个手工输入或来源数值")));
     if (sheet.cells[cell]?.format?.number === "text" || (sheet.cells[cell]?.raw && !Decimal.isDecimal(scalar(sheet.cells[cell])))) {
-      throw new Error(cell + " 是文本，请改选可替换的数值");
+      throw new Error(cell + (" " + uiText("是文本，请改选可替换的数值")));
     }
-    if (overrides.has(id)) throw new Error("重复的假设单元格 " + cell);
+    if (overrides.has(id)) throw new Error((uiText("重复的假设单元格") + " ") + cell);
     const n = parseNumber(value);
-    if (!n || /^0\d+$/.test(value)) throw new Error("请为 " + cell + " 填写试算数值，百分比需带 %");
+    if (!n || /^0\d+$/.test(value)) throw new Error((uiText("请为") + " ") + cell + (" " + uiText("填写试算数值，百分比需带 %")));
     overrides.set(id, n);
   }
   for (const key of scenario.outputs) {
-    if (!parseAddress(key) || key.includes("$")) throw new Error("请填写要观察的单元格地址，如 C10");
+    if (!parseAddress(key) || key.includes("$")) throw new Error(uiText("请填写要观察的单元格地址，如 C10"));
   }
-  if (new Set(scenario.outputs).size !== scenario.outputs.length) throw new Error("观察指标重复");
+  if (new Set(scenario.outputs).size !== scenario.outputs.length) throw new Error(uiText("观察指标重复"));
   return overrides;
 }
 
@@ -243,7 +245,7 @@ export function sweepScenario(book: Workbook, sheet: Worksheet, scenario: Scenar
   const overrides = scenarioValues(book, sheet, scenario);
   const driver = sheet.id + "!" + scenario.inputs[0].cell, center = overrides.get(driver)!;
   const step = parseNumber(rawStep);
-  if (!step || !step.isPositive() || step.isZero()) throw new Error("请填写大于零的步长");
+  if (!step || !step.isPositive() || step.isZero()) throw new Error(uiText("请填写大于零的步长"));
   return [-2, -1, 0, 1, 2].map(i => {
     const input = center.plus(step.times(i));
     const calc = calculate(book, new Map(overrides).set(driver, input));

@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useState,useRef} from 'react'
 import {pref,openVisiblePage} from './DeskPane'
 import {PanelRight,Maximize,Minimize,X,ExternalLink,BookOpen,Database,Files,SlidersHorizontal,History} from 'lucide-react'
@@ -13,11 +14,11 @@ import './session-shelf.css'
 import {Panel} from './ResearchContinuity'
 import {ArchiveList} from './ResearchArchive'
 
-const tabs=['知识库','数据库','底稿','模型','记忆']
+const tabs=[uiText("知识库"),uiText("数据库"),uiText("底稿"),uiText("模型"),uiText("记忆")]
 const icons=[BookOpen,Database,Files,SlidersHorizontal,History]
 
 export function ShelfButton({open,onClick}:{open:boolean;onClick:()=>void}){
- return <button className="ss-toggle" aria-label="项目工作区" title="项目工作区" aria-expanded={open} onClick={onClick}><PanelRight size={18}/><span>工作区</span></button>
+ return <button className="ss-toggle" aria-label={uiText("项目工作区")} title={uiText("项目工作区")} aria-expanded={open} onClick={onClick}><PanelRight size={18}/><span>{uiText("工作区")}</span></button>
 }
 type Row={group:string;title:string;url?:string;source?:Selection}
 function detail(row:Row){
@@ -37,8 +38,8 @@ function grouped(list:Row[],choose:(row:Row)=>void){
  }
  return Array.from(byTitle,([title,items])=>{
   if(items.length===1)return <button key={title} onClick={()=>choose(items[0])}>{title}</button>
-  return <details key={title} className="ss-group ss-same"><summary>{title} · {items.length} 条记录</summary>
-   {items.map((row,i)=><button key={row.url||row.source!.item.id} onClick={()=>choose(row)}>第 {i+1} 条　{detail(row)||'查看原始记录'}</button>)}
+  return <details key={title} className="ss-group ss-same"><summary>{title} · {items.length}{" " + uiText("条记录")}</summary>
+   {items.map((row,i)=><button key={row.url||row.source!.item.id} onClick={()=>choose(row)}>{uiText("第") + " "}{i+1}{" " + uiText("条") + " "}{detail(row)||uiText("查看原始记录")}</button>)}
   </details>
  })
 }
@@ -102,24 +103,24 @@ export function SessionShelf({p,thread,answer,trail,refs=[],memory,sponsored,clo
  const groups=Array.from(new Set(matches.map(x=>x.group)))
  const refresh=useRef(trail.refresh);refresh.current=trail.refresh
  useEffect(()=>{const check=()=>refresh.current();window.addEventListener('focus',check);return ()=>window.removeEventListener('focus',check)},[])
- return <aside className={'ss-shelf'+(full?' ss-full':'')} aria-label="项目工作区">
- <header><strong>项目工作区</strong><button aria-label={full?'恢复分屏':'全屏工作区'} onClick={()=>expand(!full)}>{full?<Minimize/>:<Maximize/>}</button><a title="独立窗口" aria-label="独立窗口" target="_blank" rel="noopener" onClick={openVisiblePage} href={selected||urls[tab]}><ExternalLink/></a><button aria-label="收起工作区" onClick={close}><X/></button></header>
- <nav aria-label="会话资产">{tabs.map((t,i)=>{const Icon=icons[i];return <button key={t} aria-pressed={!selected&&i===tab} onClick={()=>{choose(i);sessionStorage.setItem(key,t);select('');scope(false);find('');set([])}}><Icon/>{t}</button>})}</nav>
- {Object.keys(pages).length>0&&<nav className="ss-pages" aria-label="已打开材料">{Object.entries(pages).map(([url,title])=><span key={url}><button title={title} aria-pressed={selected===url} onClick={()=>select(url)}>{title}</button><button aria-label={'关闭'+title} onClick={()=>{if(!confirm('关闭此页签？请先保存其中的编辑。'))return;open(x=>Object.fromEntries(Object.entries(x).filter(([u])=>u!==url)));if(selected===url)select('')}}>×</button></span>)}</nav>}
+ return <aside className={'ss-shelf'+(full?' ss-full':'')} aria-label={uiText("项目工作区")}>
+ <header><strong>{uiText("项目工作区")}</strong><button aria-label={full?uiText("恢复分屏"):uiText("全屏工作区")} onClick={()=>expand(!full)}>{full?<Minimize/>:<Maximize/>}</button><a title={uiText("独立窗口")} aria-label={uiText("独立窗口")} target="_blank" rel="noopener" onClick={openVisiblePage} href={selected||urls[tab]}><ExternalLink/></a><button aria-label={uiText("收起工作区")} onClick={close}><X/></button></header>
+ <nav aria-label={uiText("会话资产")}>{tabs.map((t,i)=>{const Icon=icons[i];return <button key={t} aria-pressed={!selected&&i===tab} onClick={()=>{choose(i);sessionStorage.setItem(key,t);select('');scope(false);find('');set([])}}><Icon/>{t}</button>})}</nav>
+ {Object.keys(pages).length>0&&<nav className="ss-pages" aria-label={uiText("已打开材料")}>{Object.entries(pages).map(([url,title])=><span key={url}><button title={title} aria-pressed={selected===url} onClick={()=>select(url)}>{title}</button><button aria-label={uiText("关闭")+title} onClick={()=>{if(!confirm(uiText("关闭此页签？请先保存其中的编辑。")))return;open(x=>Object.fromEntries(Object.entries(x).filter(([u])=>u!==url)));if(selected===url)select('')}}>×</button></span>)}</nav>}
  <div className="ss-body" hidden={!!selected}>
- <div className="ss-scope">{tab===3&&<a href={link(p,'studio',{section:'models'})} target="_blank" rel="noreferrer">模型库 ↗</a>}<button aria-pressed={!all} onClick={()=>scope(false)}>本会话</button>{tab===3?<button aria-pressed={all} onClick={()=>scope(true)}>全部模型</button>:<button onClick={()=>launch(urls[tab],['知识库','数据库','工作底稿','','项目记忆'][tab])}>{['浏览整个知识库','浏览整个数据库','浏览项目底稿','','浏览项目记忆'][tab]} →</button>}</div>
- {tab<4&&<input type="search" aria-label="筛选会话资产" placeholder={'查找'+tabs[tab]} value={q} onChange={e=>find(e.target.value)}/>}
- {tab<2&&<details key={tab} className="ss-group"><summary>{tab===0?'本会话归档':'本会话取数与计算'}</summary><ArchiveList p={p} docs={tab===0} thread={thread} term={q} launch={launch} rev={String(trail.data?.actions.length)}/><a href={link(p,tab===0?'library':'database',{archive:'1'})} target="_blank" rel="noopener">查看全项目归档 ↗</a></details>}
+ <div className="ss-scope">{tab===3&&<a href={link(p,'studio',{section:'models'})} target="_blank" rel="noreferrer">{uiText("模型库 ↗")}</a>}<button aria-pressed={!all} onClick={()=>scope(false)}>{uiText("本会话")}</button>{tab===3?<button aria-pressed={all} onClick={()=>scope(true)}>{uiText("全部模型")}</button>:<button onClick={()=>launch(urls[tab],['知识库','数据库','工作底稿','','项目记忆'][tab])}>{['浏览整个知识库','浏览整个数据库','浏览项目底稿','','浏览项目记忆'][tab]} →</button>}</div>
+ {tab<4&&<input type="search" aria-label={uiText("筛选会话资产")} placeholder={uiText("查找")+tabs[tab]} value={q} onChange={e=>find(e.target.value)}/>}
+ {tab<2&&<details key={tab} className="ss-group"><summary>{tab===0?uiText("本会话归档"):uiText("本会话取数与计算")}</summary><ArchiveList p={p} docs={tab===0} thread={thread} term={q} launch={launch} rev={String(trail.data?.actions.length)}/><a href={link(p,tab===0?'library':'database',{archive:'1'})} target="_blank" rel="noopener">{uiText("查看全项目归档 ↗")}</a></details>}
  {error&&<p role="alert">{error}</p>}
- {tab===2&&<div><WorkingNotes answer={answer} key={thread} project={p} shelf endpoint={'/api/v1/conversations/'+thread+'/working-notes'} sponsored={sponsored}/><button onClick={()=>launch('/workspace/projects?'+new URLSearchParams({project:p,view:'overview',review:thread,...(answer?{answer}:{})}),'会话审阅')}>对照原答与底稿 →</button><button onClick={()=>launch(link(p,'files'),'项目资料与成果')}>项目资料与成果 →</button></div>}
- {tab===4&&<><Panel p={p} thread={thread} title="本会话用过什么 · 核对变化"/><Panel p={p} thread={thread} startMemory title="相关项目记忆与主管意见"/><ConversationMemory thread={thread} memory={memory}/><button onClick={()=>launch(link(p,'highlights'),'我的高亮')}>查看标记过的原句</button></>}
+ {tab===2&&<div><WorkingNotes answer={answer} key={thread} project={p} shelf endpoint={'/api/v1/conversations/'+thread+'/working-notes'} sponsored={sponsored}/><button onClick={()=>launch('/workspace/projects?'+new URLSearchParams({project:p,view:'overview',review:thread,...(answer?{answer}:{})}),'会话审阅')}>{uiText("对照原答与底稿 →")}</button><button onClick={()=>launch(link(p,'files'),'项目资料与成果')}>{uiText("项目资料与成果 →")}</button></div>}
+ {tab===4&&<><Panel p={p} thread={thread} title={uiText("本会话用过什么 · 核对变化")}/><Panel p={p} thread={thread} startMemory title={uiText("相关项目记忆与主管意见")}/><ConversationMemory thread={thread} memory={memory}/><button onClick={()=>launch(link(p,'highlights'),'我的高亮')}>{uiText("查看标记过的原句")}</button></>}
  {groups.map(g=><details key={tab+g} className="ss-group"><summary>{g} · {matches.filter(x=>x.group===g).length}</summary>{grouped(matches.filter(x=>x.group===g),x=>x.source?show(x.source):launch(x.url!,x.title))}</details>)}
- {trail.loading&&<p role="status">核对查阅记录中…</p>}
+ {trail.loading&&<p role="status">{uiText("核对查阅记录中…")}</p>}
  {trail.error&&<p role="alert">{trail.error}</p>}
- {trail.more&&<button disabled={trail.loading} onClick={trail.more}>载入更早的查阅记录</button>}
- {pending&&<p role="status">正在核对{tabs[tab]}目录…</p>}
- {!pending&&!error&&!trail.error&&!groups.length&&!trail.loading&&[0,1,3].includes(tab)&&<p>{q?'没有匹配项':'当前已载入记录中没有可核对的'+tabs[tab]+'条目。'}</p>}
- {tab===0&&<button onClick={()=>launch(link(p,'files'),'项目文件')}>查看项目文件</button>}
+ {trail.more&&<button disabled={trail.loading} onClick={trail.more}>{uiText("载入更早的查阅记录")}</button>}
+ {pending&&<p role="status">{uiText("正在核对")}{tabs[tab]}{uiText("目录…")}</p>}
+ {!pending&&!error&&!trail.error&&!groups.length&&!trail.loading&&[0,1,3].includes(tab)&&<p>{q?uiText("没有匹配项"):uiText("当前已载入记录中没有可核对的")+tabs[tab]+uiText("条目。")}</p>}
+ {tab===0&&<button onClick={()=>launch(link(p,'files'),'项目文件')}>{uiText("查看项目文件")}</button>}
  </div>
  {Object.entries(pages).map(([url,title])=><iframe key={url} hidden={selected!==url} title={title} src={url+(url.includes('?')?'&':'?')+'pane=1'}/>)}
  {view&&trail.data&&!trail.error&&<EvidenceBrowser trail={trail} initial={view} close={()=>show(undefined)}/>}
@@ -128,6 +129,6 @@ export function SessionShelf({p,thread,answer,trail,refs=[],memory,sponsored,clo
 export function AnswerSources({trail,id,checked}:{trail:Trail;id:string;checked:boolean}){
  const [choice,set]=useState<Selection>()
  const rows=(trail.data?.citations||[]).filter(b=>b.message_id===id).flatMap(binding=>binding.sources.map(item=>({item,binding})))
- if(!rows.length&&checked)return <div className="ss-change">{trail.error||(!trail.data?"正在核对引用…":"已载入记录中暂无绑定到这条回答的引用。")}{trail.more&&<button disabled={trail.loading} onClick={trail.more}>继续加载</button>}</div>
- return rows.length?<details className="ss-group"><summary>引用文献与数据 · {rows.length}</summary>{rows.map((s,i)=><button key={i} onClick={()=>set(s)}>{itemLabel(s.item)}</button>)}{trail.more&&<button disabled={trail.loading} onClick={trail.more}>继续加载会话引用</button>}{choice&&!trail.error&&<EvidenceBrowser trail={trail} initial={choice} close={()=>set(undefined)}/>}</details>:null
+ if(!rows.length&&checked)return <div className="ss-change">{trail.error||(!trail.data?uiText("正在核对引用…"):uiText("已载入记录中暂无绑定到这条回答的引用。"))}{trail.more&&<button disabled={trail.loading} onClick={trail.more}>{uiText("继续加载")}</button>}</div>
+ return rows.length?<details className="ss-group"><summary>{uiText("引用文献与数据 ·") + " "}{rows.length}</summary>{rows.map((s,i)=><button key={i} onClick={()=>set(s)}>{itemLabel(s.item)}</button>)}{trail.more&&<button disabled={trail.loading} onClick={trail.more}>{uiText("继续加载会话引用")}</button>}{choice&&!trail.error&&<EvidenceBrowser trail={trail} initial={choice} close={()=>set(undefined)}/>}</details>:null
 }

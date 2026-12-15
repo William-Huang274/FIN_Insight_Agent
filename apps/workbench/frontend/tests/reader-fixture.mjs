@@ -5,10 +5,10 @@ import {fileURLToPath} from 'node:url';
 
 export const origin='http://localhost:5173';
 export const id='00000000-0000-0000-0000-000000000001',cp='00000000-0000-0000-0000-000000000002',run='00000000-0000-0000-0000-000000000003';
-export async function browserPage(width=1440,{popups=false}={}){
+export async function browserPage(width=1440,{popups=false,locale='zh-CN'}={}){
   const dist=process.env.FINSIGHT_TEST_DIST||fileURLToPath(new URL('../dist',import.meta.url));
   const browser=await chromium.launch({channel:process.env.FINSIGHT_TEST_BROWSER||undefined});
-  const page=await browser.newPage({viewport:{width,height:900}});
+  const page=await browser.newPage({locale,viewport:{width,height:900}});
   page.setDefaultTimeout(8000);
   const requests=[],errors=[],writes=[];
   const state={study:null,chat:null,evidence:null,read:()=>null,source:()=>null,extra:()=>undefined};

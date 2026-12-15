@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useRef,useState} from 'react'
 
 import type {EntityProfile} from './IndustryNavigation'
@@ -8,10 +9,10 @@ export async function companyChoices(signal:AbortSignal){
   const items:CompanyChoice[]=[]
   while(offset!==null){
     const response=await fetch('/api/v1/data-library/companies?limit=200&offset='+offset+'&view=picker',{signal})
-    if(!response.ok)throw Error('无法读取主体目录（'+response.status+'）')
+    if(!response.ok)throw Error(uiText("无法读取主体目录（")+response.status+'）')
     const page:{items:CompanyChoice[];next_offset:number|null}=await response.json()
     if(!Array.isArray(page.items)||page.next_offset!==null&&
-      (!Number.isSafeInteger(page.next_offset)||page.next_offset<=offset))throw Error('主体目录分页异常。')
+      (!Number.isSafeInteger(page.next_offset)||page.next_offset<=offset))throw Error(uiText("主体目录分页异常。"))
     items.push(...page.items)
     offset=page.next_offset
   }
@@ -40,12 +41,12 @@ async function read(entity:string,input:Input,signal:AbortSignal,old?:Page):Prom
   }
   const original=input.channel==='original'
   const response=await fetch(base+(original?'/cash-flows?offset='+offset:'/data?'+params),{signal})
-  if(!response.ok)throw Object.assign(Error((original?'现金流原表':'数据')+'读取失败（'+response.status+'）'),{status:response.status})
+  if(!response.ok)throw Object.assign(Error((original?uiText("现金流原表"):uiText("数据"))+uiText("读取失败（")+response.status+'）'),{status:response.status})
   const part:Page=await response.json()
   if(!Array.isArray(part.items)||!Number.isSafeInteger(part.total)||
     part.next_offset!==null&&(!Number.isSafeInteger(part.next_offset)||part.next_offset<=offset))
-    throw Error('分页范围异常，请重新读取。')
-  if(old?.release&&old.release!==part.release&&part.items.length)throw Error('财报版本已更新，请重新读取。')
+    throw Error(uiText("分页范围异常，请重新读取。"))
+  if(old?.release&&old.release!==part.release&&part.items.length)throw Error(uiText("财报版本已更新，请重新读取。"))
   if(!old)return part
   const items=old.items.concat(part.items)
   if(!original)return {...part,items}
@@ -84,7 +85,7 @@ export function useEntityPages(input:Input){
     const restore=hasAll?cached:[]
     function store(pages:Page[],waiting:boolean){
       if(signal.aborted)return
-      if(new Set(pages.map(page=>page.release).filter(Boolean)).size>1)throw Error('同业财报版本不同，请重新读取。')
+      if(new Set(pages.map(page=>page.release).filter(Boolean)).size>1)throw Error(uiText("同业财报版本不同，请重新读取。"))
       set({key,pages,waiting,error:'',more})
     }
     async function load(){

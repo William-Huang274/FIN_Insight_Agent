@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useState} from 'react';
 import {assetRequest} from '../api/assetWorkspace';
 import type {PersonalBudget} from '../api/reportSessions';
@@ -17,8 +18,8 @@ export function OrganizationFunding({project,draft,execution}:{project:string;dr
   },[project,draft,execution,revision]);
   if(budget?.status==='unmetered')return null;
   return <div className="session-budget" data-ready={budget?.status==='available'} role="status">
-    <strong>仅用于这项团队共享研究的额度</strong> {budget?.message||'正在核对…'}
-    {budget&&<button onClick={()=>setRevision(n=>n+1)}>重新核对</button>}
-    {budget&&budget.status!=='available'&&<p>执行编号 <code>{execution}</code></p>}
+    <strong>{uiText("仅用于这项团队共享研究的额度")}</strong> {budget?.message||uiText("正在核对…")}
+    {budget&&<button onClick={()=>setRevision(n=>n+1)}>{uiText("重新核对")}</button>}
+    {budget&&budget.status!=='available'&&<p>{uiText("执行编号") + " "}<code>{execution}</code></p>}
   </div>;
 }

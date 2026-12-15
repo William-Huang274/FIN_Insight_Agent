@@ -1,3 +1,4 @@
+import { displayLocale } from '../../../i18n/locale';
 import {
   BarController, BarElement, CategoryScale, Chart, Filler, Legend, LinearScale, LineController, LineElement,
   PointElement, ScatterController, Title, Tooltip, type ChartDataset, type Plugin,
@@ -73,7 +74,7 @@ export function draw(canvas: HTMLCanvasElement, chart: Plot, data: PlotData, exp
         callback: (value: string | number) => {
           const n = Number(value) * (percent ? 100 : 1);
           const compact = Math.abs(n) >= 100000 ? new Intl.NumberFormat("zh-CN", { notation: "compact", maximumSignificantDigits: 5 }).format(n)
-            : n.toLocaleString("zh-CN", { maximumSignificantDigits: 7 });
+            : n.toLocaleString(displayLocale, { maximumSignificantDigits: 7 });
           return compact + (percent ? "%" : "");
         },
       },

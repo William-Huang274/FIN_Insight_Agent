@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 export type Purpose='conversation'|'research';
 export type LimitScope='pool'|'member'|'thread';
 type Amount=number|null;
@@ -38,12 +39,12 @@ export type Grant=Ledger & {
 export type Access={
   partial?:boolean;items:Grant[];personal_providers?:Provider[];usage:(Reservation & {pool_id:string;model:string;calls:number;used_micros:Amount;currency:string})[];
 };
-export const purposes={conversation:'通用对话',research:'个人研究'};
-export const scopes={pool:'组织共用',member:'成员',thread:'会话'};
+export const purposes={conversation:uiText("通用对话"),research:uiText("个人研究")};
+export const scopes={pool:uiText("组织共用"),member:uiText("成员"),thread:uiText("会话")};
 export const providerName=(id:string)=>id==='openai'?'OpenAI':id==='deepseek'?'DeepSeek':id;
-export const providerState=(p:Provider)=>({ok:'目录已同步',unavailable:'暂时无法同步',denied:'鉴权未通过',missing:'未配置'}[p.status]||'状态未知');
+export const providerState=(p:Provider)=>({ok:uiText("目录已同步"),unavailable:uiText("暂时无法同步"),denied:uiText("鉴权未通过"),missing:uiText("未配置")}[p.status]||uiText("状态未知"));
 export function amount(value:string|null|undefined,currency:string){
-  if(typeof value!=='string'||!/^[-]?\d+(?:\.\d+)?$/.test(value)||!currency)return '未知';
+  if(typeof value!=='string'||!/^[-]?\d+(?:\.\d+)?$/.test(value)||!currency)return uiText("未知");
   return currency+' '+value;
 }
 // Modern catalogues designate the stable primary aliases. Only use the narrow
@@ -100,21 +101,21 @@ export function choices(grant:Grant,purpose?:Purpose){
     const available=account?.available_micros;
     const enough=available==null||available>0&&available>=(model.reservation_micros??0);
     const ready=canDefault&&eligible(provider,model,purpose)&&enough;
-    const why=duplicate?'标识重复，无法唯一选择':!matches?'无法核对对应账户':
-      ok&&!ready?'仅可存稿':!ok&&eligible(provider,model,purpose)?'暂不可选':reason(provider,model,purpose);
+    const why=duplicate?uiText("标识重复，无法唯一选择"):!matches?uiText("无法核对对应账户"):
+      ok&&!ready?uiText("仅可存稿"):!ok&&eligible(provider,model,purpose)?uiText("暂不可选"):reason(provider,model,purpose);
     return {provider,model,account,funded,ok,canDefault,ready,why};
   });
 }
 export function reason(provider:Provider,m:ListedModel,purpose?:Purpose){
-  if(selectable(m,purpose)&&!eligible(provider,m,purpose))return '仅可存稿';
+  if(selectable(m,purpose)&&!eligible(provider,m,purpose))return uiText("仅可存稿");
   if(provider.status!=='ok')return providerState(provider);
-  if(!m.listed)return '本次目录未列出';
-  if(m.executable===false)return '工作台暂未接入';
-  if(m.authorized===false)return '尚未授权';
-  if(m.authorized!==true||m.executable!==true)return '权限或接入状态未知';
-  if(purpose&&!m.purposes.includes(purpose))return '不支持'+purposes[purpose];
-  if(!eligible(provider,m,purpose))return '当前不可选';
-  return '可发起';
+  if(!m.listed)return uiText("本次目录未列出");
+  if(m.executable===false)return uiText("工作台暂未接入");
+  if(m.authorized===false)return uiText("尚未授权");
+  if(m.authorized!==true||m.executable!==true)return uiText("权限或接入状态未知");
+  if(purpose&&!m.purposes.includes(purpose))return uiText("不支持")+purposes[purpose];
+  if(!eligible(provider,m,purpose))return uiText("当前不可选");
+  return uiText("可发起");
 }
 export function findGrant(access:Access|undefined,project?:string){
   const matches=access?.items.filter(g=>g.project_id===project)||[];
@@ -132,19 +133,19 @@ export async function loadAccess(thread?:string,refresh=false,signal?:AbortSigna
     method:refresh?'POST':'GET',cache:'no-store',signal,headers:refresh?{'X-Workbench-Request':'1'}:{},
   });
   if(response.status===404&&!thread&&!refresh)return {busy:false,legacy:true};
-  if(!response.ok)throw new AccessFailure(response.status,response.status===401||response.status===403?'当前登录身份无权查看此范围。':'暂时无法同步模型和额度，请稍后重新核对。');
+  if(!response.ok)throw new AccessFailure(response.status,response.status===401||response.status===403?uiText("当前登录身份无权查看此范围。"):uiText("暂时无法同步模型和额度，请稍后重新核对。"));
   const raw=await response.json();
   const validProviders=(ps:Provider[])=>Array.isArray(ps)&&ps.every(p=>p?.id&&Array.isArray(p.models)&&
     Array.isArray(p.balances)&&(!p.windows||Array.isArray(p.windows))&&p.models.every(m=>m?.id&&Array.isArray(m.purposes)));
   if(!Array.isArray(raw?.items)||raw.items.some((g:Grant)=>!g?.project_id||(!g.pool_id&&!g.accounts)||!Array.isArray(g.limits)||
     (g.accounts!==undefined&&(!Array.isArray(g.accounts)||g.accounts.some(a=>!a?.provider||!a.currency||!Array.isArray(a.limits))))||
-    !validProviders(g.providers))||!validProviders(raw.personal_providers??[]))throw Error('模型目录格式不完整。');
+    !validProviders(g.providers))||!validProviders(raw.personal_providers??[]))throw Error(uiText("模型目录格式不完整。"));
   return {busy:false,data:{items:raw.items.map((g:Grant)=>({...g,providers:mainProviders(g.providers,!!g.accounts)})),partial:raw.partial===true,personal_providers:mainProviders(raw.personal_providers??[]),usage:Array.isArray(raw.usage)?raw.usage:[]},checked:Date.now()};
 }
 export async function changeAccess(path:string,body:object){
   const response=await fetch(api+'/'+path,{method:'PUT',cache:'no-store',
     headers:{'Content-Type':'application/json','X-Workbench-Request':'1'},body:JSON.stringify(body)});
-  if(!response.ok)throw new AccessFailure(response.status,response.status===409?'设置冲突或超出授权，请核对最新记录。':
-    response.status===403?'当前身份没有修改权限。':'设置未能确认，请核对目标、金额和权限。');
-  if((await response.json())?.ok!==true)throw Error('无法核对修改结果。');
+  if(!response.ok)throw new AccessFailure(response.status,response.status===409?uiText("设置冲突或超出授权，请核对最新记录。"):
+    response.status===403?uiText("当前身份没有修改权限。"):uiText("设置未能确认，请核对目标、金额和权限。"));
+  if((await response.json())?.ok!==true)throw Error(uiText("无法核对修改结果。"));
 }

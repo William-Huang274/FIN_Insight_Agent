@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import * as XLSX from "@e965/xlsx";
 import { strFromU8, strToU8 } from "fflate";
 import { quoteSheet } from "./addresses";
@@ -69,7 +70,7 @@ export function writeDrawing(zip: Record<string, Uint8Array>, copy: ChartCopy) {
   const sheet = strFromU8(zip[file]), rel = "xl/worksheets/_rels/sheet" + number + ".xml.rels";
   const types = strFromU8(zip["[Content_Types].xml"]);
   if (zip[rel] || zip["xl/drawings/drawing1.xml"] || zip["xl/charts/chart1.xml"] ||
-    !sheet.endsWith("</worksheet>") || !types.includes("</Types>")) throw new Error("无法识别图表导出结构，请检查工作簿");
+    !sheet.endsWith("</worksheet>") || !types.includes("</Types>")) throw new Error(uiText("无法识别图表导出结构，请检查工作簿"));
   zip[file] = strToU8(sheet.replace('sheetView workbookViewId="0"', 'sheetView workbookViewId="0" showGridLines="0"')
     .replace("</worksheet>", '<drawing xmlns:r="' + relationships + '" r:id="rId1"/></worksheet>'));
   zip[rel] = rels(link(1, "drawing", "../drawings/drawing1.xml"));

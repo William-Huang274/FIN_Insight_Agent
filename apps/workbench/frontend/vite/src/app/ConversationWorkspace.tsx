@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useRunDirections, SendDirection, DirectionNotes, type Direction} from './RunDirections';
 import {JudgmentTrail} from './JudgmentTrail';
 import {SessionShelf,ShelfButton,AnswerSources,pref} from './SessionShelf';
@@ -148,7 +149,7 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
     const value=await request<Conversation&ConversationIndex>(`/${id}?view=latest`+(token?'&snapshot='+encodeURIComponent(token):''));
     if(token&&old&&value.view==='unchanged'&&value.snapshot===token&&value.thread_id===id)return old;
     if(value.thread_id!==id||!Array.isArray(value.messages)||!Array.isArray(value.runs)||!Array.isArray(value.events)||
-      (value.view&&value.view!=='full'&&(value.view!=='latest'||!value.snapshot||!Array.isArray(value.deferred_turns))))throw Error('无法核对会话版本。');
+      (value.view&&value.view!=='full'&&(value.view!=='latest'||!value.snapshot||!Array.isArray(value.deferred_turns))))throw Error(uiText("无法核对会话版本。"));
     return value;
   };
   const refresh=async()=>{
@@ -173,7 +174,7 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
       if(n!==directory.current)return;
       const known=new Set((offset?threads:[]).map(t=>t.thread_id));
       const fresh=rows.filter(t=>!known.has(t.thread_id));
-      if(offset&&rows.length&&!fresh.length)throw Error('对话目录未继续翻页，请重新打开核对。');
+      if(offset&&rows.length&&!fresh.length)throw Error(uiText("对话目录未继续翻页，请重新打开核对。"));
       setThreads(offset?[...threads,...fresh]:fresh);
       setNextPage(rows.length===100?offset+100:null);
     }catch(e){if(n===directory.current)setError((e as Error).message);}
@@ -348,11 +349,11 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
   const pending=calls.filter(row=>row.pending&&row.first.call_id&&!snapshots.some(e=>e.call_id===row.first.call_id&&['completed','failed','withdrawn'].includes(e.status||'')));
   const lastSnapshot=snapshots.at(-1);
   const recent=calls.find(row=>row.last===events.at(-1));
-  const label=(e:Event)=>sourceLabel(e.tool)||e.model||(e.tool?'查阅资料':'助理');
-  const headline=failing?'本轮失败，正在核对记录':progress.length?stageLabel(progress[0]):pending.length?
-    (pending[0].first.kind==='model'?'等待模型响应':'等待返回 · 工具')+' · '+label(pending[0].first):
+  const label=(e:Event)=>sourceLabel(e.tool)||e.model||(e.tool?uiText("查阅资料"):uiText("助理"));
+  const headline=failing?uiText("本轮失败，正在核对记录"):progress.length?stageLabel(progress[0]):pending.length?
+    (pending[0].first.kind==='model'?uiText("等待模型响应"):uiText("等待返回 · 工具"))+' · '+label(pending[0].first):
     lastSnapshot&&recent&&recent.first.call_id===lastSnapshot.call_id&&recent.pending?stageLabel(lastSnapshot):
-    recent?'最近动态 · '+label(recent.first)+' · '+activityState(recent,true):'请求已提交，等待首条进度';
+    recent?(uiText("最近动态 ·") + " ")+label(recent.first)+' · '+activityState(recent,true):uiText("请求已提交，等待首条进度");
   const canInspect=!!id&&session?.thread_id===id&&session.harness!=='hermes'&&!!(session.runs.length||session.messages.length);
   const index=session as (Conversation&ConversationIndex)|null;
   const indexed=index?.view==='latest';
@@ -377,7 +378,7 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
   const taskTitle=useMemo(()=>reviewPrompt(session?.messages.find(m=>m.role==='user')?.content||'')?.question,[session?.messages])
   const hasMarkers=useMemo(()=>session?.messages.some(m=>m.final_answer&&/\[(?:[A-Z]{2,16}::|(?:S|R|C)\d+\])/.test(m.content)),[session?.messages]);
   const needsEvidence=shelfOpen||!indexed||!!active||showTrail||inspected===id||!!hasMarkers;
-  const receipt=indexed&&canInspect&&!needsEvidence&&<button type="button" className="chat-receipt" aria-label="载入资料、引用与工具回执" onClick={()=>inspect(id)}><Files size={15}/>资料、引用与工具回执</button>
+  const receipt=indexed&&canInspect&&!needsEvidence&&<button type="button" className="chat-receipt" aria-label={uiText("载入资料、引用与工具回执")} onClick={()=>inspect(id)}><Files size={15}/>{uiText("资料、引用与工具回执")}</button>
   const trail=useEvidence({kind:'conversations',thread:id,enabled:canInspect&&needsEvidence,live:!!active,
     checkpoint:indexed&&!active?session?.checkpoint_id:undefined,
     revision:[session?.checkpoint_id,currentRun?.run_id,calls.filter(c=>c.last.kind==='tool'&&!c.pending).length].join('/')});
@@ -386,7 +387,7 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
   const send = async () => { if (round.block || blocked || !text.trim() || sending || active || awaitingApproval) return; setSending(true); setError("");
     try {
       const question=text+(partner?.context||'')
-      if(partner&&question.length>15500)throw Error('问题与附加内容超过 15,500 字，请缩小选区或精简提问。')
+      if(partner&&question.length>15500)throw Error(uiText("问题与附加内容超过 15,500 字，请缩小选区或精简提问。"))
       let target = id;
       if(files.length && !target) { target = (await request<{thread_id:string}>("/drafts", {title:text.slice(0,80),harness,...creationOptions})).thread_id; carry(target,files);setParams({thread:target});if(workProject.id)await workProject.reload(); }
       for(const file of files) {
@@ -410,7 +411,7 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
     catch(e) {
       const status=(e as {status?:number}).status
       if(e instanceof TypeError||e instanceof SyntaxError||status&&status>=500){
-        setError('提交回执未确认。已保留输入，请先核对会话进度。同一页面重试时请保持原问题与设置不变。')
+        setError(uiText("提交回执未确认。已保留输入，请先核对会话进度。同一页面重试时请保持原问题与设置不变。"))
       }else setError((e as Error).message)
     } finally { setSending(false); }
   };
@@ -439,29 +440,29 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
   const older=unbound.filter(b=>b!==separate);
   const renderMessage=(message:Conversation['messages'][number],i:number,at?:string)=>{
     const supporting=<> {message.final_answer&&<AnswerOutline message={message} p={projectId||undefined} thread={id}/>}{!embedded&&session!.thread_id===id&&session!.harness!=='hermes'&&session!.checkpoint_id&&message.role==='assistant'&&
-          <CaptureButton label="整理这段回答" hint={message.content} origin={{messageId:message.id,thread_id:id,kind:'conversation',part:'dialogue',title:session!.title,checkpoint_id:session!.checkpoint_id}}/>}{project&&message.final_answer&&message.id&&indexed&&!needsEvidence&&<button type="button" className="flow-more" onClick={()=>inspect(id)}>核对本轮引用</button>}{message.final_answer&&message.id&&<AnswerSources trail={trail} id={message.id} checked={indexed&&inspected===id&&!!project}/>}{message.final_answer && session!.checkpoint_id && <nav className="fs-answer-exports" aria-label="导出这条回答">{indexed&&!needsEvidence&&<button type="button" onClick={()=>setShowTrail(true)}>查阅会话资料与引用</button>}{(["md","pdf","docx"] as const).map(format=><a key={format} href={`/api/v1/conversations/${id}/messages/${encodeURIComponent(message.id)}/export/${format}?checkpoint_id=${session!.checkpoint_id}`} download>{format==="docx"?"Word":format.toUpperCase()}</a>)}</nav>}</>;
-    return <article data-quote-id={message.id} data-scroll={'message:'+(message.id||i)} className={`fs-assistant-message ${message.role}`} key={message.id || i}><small>{message.role==="user" ? "你" : "FinSight"}</small>{message.role==='assistant'&&!message.final_answer&&<p className="stage-note">阶段内容 · 尚未作为最终回答交付</p>}{message.role==='assistant'?<AnswerEvidence workbooks={message.workbooks} key={id+message.id} id={message.id} text={message.content} trail={trail} finished={!!message.final_answer}/>:<ResearchRequest text={message.content}/>}{message.judgments?.length&&projectId&&!syncLost?<JudgmentTrail rows={message.judgments} final={!!message.final_answer}
+          <CaptureButton label={uiText("整理这段回答")} hint={message.content} origin={{messageId:message.id,thread_id:id,kind:'conversation',part:'dialogue',title:session!.title,checkpoint_id:session!.checkpoint_id}}/>}{project&&message.final_answer&&message.id&&indexed&&!needsEvidence&&<button type="button" className="flow-more" onClick={()=>inspect(id)}>{uiText("核对本轮引用")}</button>}{message.final_answer&&message.id&&<AnswerSources trail={trail} id={message.id} checked={indexed&&inspected===id&&!!project}/>}{message.final_answer && session!.checkpoint_id && <nav className="fs-answer-exports" aria-label={uiText("导出这条回答")}>{indexed&&!needsEvidence&&<button type="button" onClick={()=>setShowTrail(true)}>{uiText("查阅会话资料与引用")}</button>}{(["md","pdf","docx"] as const).map(format=><a key={format} href={`/api/v1/conversations/${id}/messages/${encodeURIComponent(message.id)}/export/${format}?checkpoint_id=${session!.checkpoint_id}`} download>{format==="docx"?"Word":format.toUpperCase()}</a>)}</nav>}</>;
+    return <article data-quote-id={message.id} data-scroll={'message:'+(message.id||i)} className={`fs-assistant-message ${message.role}`} key={message.id || i}><small>{message.role==="user" ? uiText("你") : "FinSight"}</small>{message.role==='assistant'&&!message.final_answer&&<p className="stage-note">{uiText("阶段内容 · 尚未作为最终回答交付")}</p>}{message.role==='assistant'?<AnswerEvidence workbooks={message.workbooks} key={id+message.id} id={message.id} text={message.content} trail={trail} finished={!!message.final_answer}/>:<ResearchRequest text={message.content}/>}{message.judgments?.length&&projectId&&!syncLost?<JudgmentTrail rows={message.judgments} final={!!message.final_answer}
             follow={message.id===last?.id&&!active&&!sending&&!text&&!embedded?()=>{
               setText('/resume 请核对这次读过的不同版本。哪些分歧会改变你的判断？说明保留或修改的依据，以及还缺什么证据。');
               document.getElementById('assistant-message')?.focus();
             }:undefined}/>:null}{message.final_answer&&projectId&&message.id&&!syncLost&&<AnswerChanges project={projectId} thread={id} message={message.id} text={message.content} latest={newest?.answers.some(a=>a.id===message.id)??false}
-            refresh={paperRefresh.message===message.id?paperRefresh.tick:0} open={v=>{paperOpener.current=document.activeElement as HTMLElement;setPaperReview(v)}}/>}{message.final_answer?<AnswerTail body={message.content} at={at}><details className="ans-support"><summary>资料、引用与导出</summary>{supporting}</details></AnswerTail>:supporting}</article>;
+            refresh={paperRefresh.message===message.id?paperRefresh.tick:0} open={v=>{paperOpener.current=document.activeElement as HTMLElement;setPaperReview(v)}}/>}{message.final_answer?<AnswerTail body={message.content} at={at}><details className="ans-support"><summary>{uiText("资料、引用与导出")}</summary>{supporting}</details></AnswerTail>:supporting}</article>;
   };
   const renderLoadedBlock=(b:ActivityBlock)=>{
     const now=!!b.run&&b.run===currentRun;
     return <div key={b.key} data-scroll={'block:'+b.key}>
       <RoundStream conversation inspect={indexed&&canInspect&&!needsEvidence?()=>inspect(id):undefined} project={projectId} trail={trail} run={b.run} detailedFailure={blockFailed(b)}
         events={b.events} actions={b.actions}
-        live={now&&!!active} heading={unbound.some(x=>x.key===b.key)?b.run?.request_message||'独立活动记录':undefined}/>
-      {!projectId&&(b.actions.some(a=>a.tool==='WriteWorkingNote'&&a.status==='completed')||b.events.some(e=>e.tool==='WriteWorkingNote'&&e.event==='tool_result'&&e.status==='completed'))&&<div className="ss-change">本轮有底稿写入记录 <WorkingNotes sponsored={!!session?.sponsorship} endpoint={'/api/v1/conversations/'+id+'/working-notes'}/></div>}
+        live={now&&!!active} heading={unbound.some(x=>x.key===b.key)?b.run?.request_message||uiText("独立活动记录"):undefined}/>
+      {!projectId&&(b.actions.some(a=>a.tool==='WriteWorkingNote'&&a.status==='completed')||b.events.some(e=>e.tool==='WriteWorkingNote'&&e.event==='tool_result'&&e.status==='completed'))&&<div className="ss-change">{uiText("本轮有底稿写入记录") + " "}<WorkingNotes sponsored={!!session?.sponsorship} endpoint={'/api/v1/conversations/'+id+'/working-notes'}/></div>}
       {projectId&&b.run?.run_id&&<Changes p={projectId} thread={id} run={b.run.run_id} actions={b.actions} recorded={b.events.some(e=>e.event==='archive'&&e.run_id===b.run?.run_id)}/>}
       {b.run&&!embedded&&!session?.exclude_research_history&&session?.harness!=='hermes'&&
-        <details className="flow-more"><summary>核对历史查阅记录</summary><HistoryActivity events={b.events} finished={!now||!active}/></details>}
+        <details className="flow-more"><summary>{uiText("核对历史查阅记录")}</summary><HistoryActivity events={b.events} finished={!now||!active}/></details>}
       {now?<Fragment>
-        {(active||incomplete||calls.length>0)&&<section data-current-trace className="chat-trace" aria-label={active?"实时助理活动":"本轮操作记录"}>
-        {active&&!failing&&<section className="gen-progress" aria-label={pending.length?"尚未返回的操作":"本轮进度"}>
-          <div><strong>{headline}</strong><small>{connected?'实时连接':'定时同步进度'}</small></div>
-          {progress.map(e=><div key={e.call_id}>{e.status==="writing"&&e.preview_text?"已收到公开正文":e.objective||stageLabel(e)}
+        {(active||incomplete||calls.length>0)&&<section data-current-trace className="chat-trace" aria-label={active?uiText("实时助理活动"):uiText("本轮操作记录")}>
+        {active&&!failing&&<section className="gen-progress" aria-label={pending.length?uiText("尚未返回的操作"):uiText("本轮进度")}>
+          <div><strong>{headline}</strong><small>{connected?uiText("实时连接"):uiText("定时同步进度")}</small></div>
+          {progress.map(e=><div key={e.call_id}>{e.status==="writing"&&e.preview_text?uiText("已收到公开正文"):e.objective||stageLabel(e)}
             <SinceRequest at={pending.find(p=>p.first.call_id===e.call_id)?.first.recorded_at}/></div>)}
           {pending.filter(r=>!progress.some(e=>e.call_id===r.first.call_id)).map(({first},i)=>
             <div key={first.call_id+'-'+i}><span>{label(first)}<SinceRequest at={first.recorded_at}/></span></div>)}
@@ -496,7 +497,7 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
     return <section key={b.key} data-scroll={'deferred:'+run}>
       <button type="button" aria-expanded={open} onClick={()=>openRun(prev=>{
         const next=new Set(prev);if(open)next.delete(run);else next.add(run);return next;
-      })}>{open?'收起':'查看'}运行记录 · {blockFailed(b)?'未完成':b.run?.status==='success'?'已完成':'历史活动'} · {b.run?.request_message?.slice(0,80)||run.slice(0,8)}</button>
+      })}>{open?uiText("收起"):uiText("查看")}{uiText("运行记录 ·") + " "}{blockFailed(b)?uiText("未完成"):b.run?.status==='success'?uiText("已完成"):uiText("历史活动")} · {b.run?.request_message?.slice(0,80)||run.slice(0,8)}</button>
       {open&&<DeferredTurn key={index.snapshot+run} thread={id} snapshot={index.snapshot!} checkpoint={session?.checkpoint_id}
         run={run} expected={[]} refresh={()=>poll.current()}>{(_,events)=>renderLoadedBlock({...b,events})}</DeferredTurn>}
     </section>;
@@ -506,44 +507,44 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
   const targetTurn=turns.findIndex(t=>t.answers.some(m=>m.id&&m.id===params.get('answer')))
   const firstTurn=Math.max(0,turns.length-2-olderCount)
   const previousId=incomplete?turns.at(-2)?.answers.find(m=>m.final_answer)?.id:undefined
-  return <div data-theme={localStorage.getItem('finsight.theme')||'system'} className={`rs-shell fs-workspace fs-assistant-shell ${project?'pl-chat':''} ${navOpen ? "nav-open" : ""}`}>{project&&<ProjectNavigation project={project} projects={projects.index.projects} view="research"/>}{!partner&&!project&&<aside className="fs-assistant-nav">{<><strong>对话记录</strong><button className="fs-primary" disabled={sending} onClick={() => { choice.reset();setParams({}); setText(""); setFiles([]); setNavOpen(false); }}><Plus size={17}/>新对话</button><nav aria-label="已保存对话">{threads.map(t => <button key={t.thread_id} aria-current={id===t.thread_id ? "page":undefined} disabled={sending} onClick={() => {setParams({thread:t.thread_id}); setNavOpen(false);}}><MessageSquare size={15}/><span>{t.title || "未命名对话"}</span></button>)}{nextPage!==null&&<button disabled={loadingMore||sending} onClick={()=>void list(nextPage)}>{loadingMore?'正在读取…':'更早的对话'}</button>}</nav></>}</aside>}
-    <main className="fs-assistant-main">{!partner&&<header>{!project&&<button className="fs-assistant-menu" aria-expanded={navOpen} onClick={()=>setNavOpen(!navOpen)}>{project?'项目历史':'对话列表'}</button>}<div><small>FINSIGHT · ASSISTANT</small><h1 title={session?.title}>{project&&<a href={"/workspace/projects?project="+encodeURIComponent(projectId)}>{project.name} / </a>}{taskTitle||session?.title || "从一个问题开始"}</h1></div>{project&&id&&<ShelfButton open={shelfOpen} onClick={toggleShelf}/>}{canInspect&&<button className="trace-button" onClick={()=>setShowTrail(true)}>查阅资料</button>}{project&&!project.archived?<a className="pl-new" href={deskUrl(projectId)}>新建会话</a>:<a href={embedded?`/workspace/assistant?thread=${id}`:'/workspace'}>{embedded?'完整对话':'返回研究'}</a>}</header>}
+  return <div data-theme={localStorage.getItem('finsight.theme')||'system'} className={`rs-shell fs-workspace fs-assistant-shell ${project?'pl-chat':''} ${navOpen ? "nav-open" : ""}`}>{project&&<ProjectNavigation project={project} projects={projects.index.projects} view="research"/>}{!partner&&!project&&<aside className="fs-assistant-nav">{<><strong>{uiText("对话记录")}</strong><button className="fs-primary" disabled={sending} onClick={() => { choice.reset();setParams({}); setText(""); setFiles([]); setNavOpen(false); }}><Plus size={17}/>{uiText("新对话")}</button><nav aria-label={uiText("已保存对话")}>{threads.map(t => <button key={t.thread_id} aria-current={id===t.thread_id ? "page":undefined} disabled={sending} onClick={() => {setParams({thread:t.thread_id}); setNavOpen(false);}}><MessageSquare size={15}/><span>{t.title || uiText("未命名对话")}</span></button>)}{nextPage!==null&&<button disabled={loadingMore||sending} onClick={()=>void list(nextPage)}>{loadingMore?uiText("正在读取…"):uiText("更早的对话")}</button>}</nav></>}</aside>}
+    <main className="fs-assistant-main">{!partner&&<header>{!project&&<button className="fs-assistant-menu" aria-expanded={navOpen} onClick={()=>setNavOpen(!navOpen)}>{project?uiText("项目历史"):uiText("对话列表")}</button>}<div><small>FINSIGHT · ASSISTANT</small><h1 title={session?.title}>{project&&<a href={"/workspace/projects?project="+encodeURIComponent(projectId)}>{project.name} / </a>}{taskTitle||session?.title || uiText("从一个问题开始")}</h1></div>{project&&id&&<ShelfButton open={shelfOpen} onClick={toggleShelf}/>}{canInspect&&<button className="trace-button" onClick={()=>setShowTrail(true)}>{uiText("查阅资料")}</button>}{project&&!project.archived?<a className="pl-new" href={deskUrl(projectId)}>{uiText("新建会话")}</a>:<a href={embedded?`/workspace/assistant?thread=${id}`:'/workspace'}>{embedded?uiText("完整对话"):uiText("返回研究")}</a>}</header>}
         {projectBar&&session&&<div className="wk wk-session wk-chat-project chat-context">
           <CurrentWorkProject key={id} thread={id} known={session.personal_project_id} exclude={session.exclude_research_history} locked={!!session.asset_context||!!active}/>
           {receipt}
           {!!session.messages.length&&<CaptureButton origin={{thread_id:id,kind:'conversation',part:'dialogue',title:session.title,checkpoint_id:session.checkpoint_id}}/>}
         </div>}
       {showTrail&&canInspect&&<EvidenceBrowser key={trail.key} trail={trail} close={()=>setShowTrail(false)}/>}
-      {syncLost&&<div className="gen-failure" role="status">暂时无法同步对话，正在重新读取。请勿重复发送。<button onClick={()=>poll.current()}>立即同步</button></div>}
+      {syncLost&&<div className="gen-failure" role="status">{uiText("暂时无法同步对话，正在重新读取。请勿重复发送。")}<button onClick={()=>poll.current()}>{uiText("立即同步")}</button></div>}
       {active&&<button type="button" className="chat-now" onClick={()=>reading.current?.querySelector('[data-current-trace]')?.scrollIntoView({block:'start'})}>
         <span aria-hidden="true"/> {headline}
-        <small>查看动态 ↓</small>
+        <small>{uiText("查看动态 ↓")}</small>
       </button>}
       <Transcript key={id} requested={params.get('answer')||undefined} view={reading} follow={followBottom} latest={newest?.key||''}
         answer={!active&&last?.role==='assistant'?last.id||newest!.key:''} onAbove={setAbove}>
-        {readingTurn=><>{!partner&&!id && (harness==="native" ? <p>写下公司、期间和想核对的问题。助手可以查阅原始资料和财务指标。<br/><a href="/workspace/session?view=all&from=组织研究">打开我的组织对话，继续提问或新建研究 →</a></p> : <p>当前是试用执行方式。查询个人历史研究请切换到当前 Agent。</p>)}
+        {readingTurn=><>{!partner&&!id && (harness==="native" ? <p>{uiText("写下公司、期间和想核对的问题。助手可以查阅原始资料和财务指标。")}<br/><a href="/workspace/session?view=all&from=组织研究">{uiText("打开我的组织对话，继续提问或新建研究 →")}</a></p> : <p>{uiText("当前是试用执行方式。查询个人历史研究请切换到当前 Agent。")}</p>)}
         {funding.panel}
         {choice.panel}
         {!partner&&workProject.control}
-        {!id&&!embedded&&!excludeHistory&&workProject.id&&harness==='native'&&<label className="wb-grant"><input type="checkbox" checked={bookProject===workProject.id} disabled={sending} onChange={e=>permitBooks(e.target.checked?workProject.id||'':'')}/>允许本会话检索项目工作簿、读取公式与假设并新建回测副本。相关内容会发给所选模型，原件保持不变。</label>}
+        {!id&&!embedded&&!excludeHistory&&workProject.id&&harness==='native'&&<label className="wb-grant"><input type="checkbox" checked={bookProject===workProject.id} disabled={sending} onChange={e=>permitBooks(e.target.checked?workProject.id||'':'')}/>{uiText("允许本会话检索项目工作簿、读取公式与假设并新建回测副本。相关内容会发给所选模型，原件保持不变。")}</label>}
         {!id&&!embedded&&harness==='native'&&<HistoryScope checked={excludeHistory} change={setExcludeHistory} disabled={sending||funding.loading} conflict={conflict}/>}
-        <AssetContextBanner context={session?.asset_context}/>{session?.asset_input?.finsight_asset_memory && session.asset_input.finsight_asset_revision != null && <p className="aw-muted">最近一轮固定资料 r{session.asset_input.finsight_asset_revision} · 个人记忆 v{session.asset_input.finsight_asset_memory.version}。后续发送采用最新已保存记忆。</p>}{session?.handoff && <aside className="fs-assistant-handoff"><strong>从已保存的对话接续</strong><p>{session.handoff.note}</p><a href={`/workspace/assistant?thread=${session.handoff.source_thread}`}>查看原对话与依据 →</a><small>按需回读交接时的固定版本；旧回答不自动作为已核实事实。</small></aside>}
-        {canInspect&&(!!trail.error||!!trail.data?.items.length||!!trail.data?.citations.length||!!trail.data?.actions.length)&&<details className="flow-more"><summary>全部资料与引用</summary><EvidencePanel key={trail.key} trail={trail} compact={!!active}/></details>}
+        <AssetContextBanner context={session?.asset_context}/>{session?.asset_input?.finsight_asset_memory && session.asset_input.finsight_asset_revision != null && <p className="aw-muted">{uiText("最近一轮固定资料 r")}{session.asset_input.finsight_asset_revision}{" " + uiText("· 个人记忆 v")}{session.asset_input.finsight_asset_memory.version}{uiText("。后续发送采用最新已保存记忆。")}</p>}{session?.handoff && <aside className="fs-assistant-handoff"><strong>{uiText("从已保存的对话接续")}</strong><p>{session.handoff.note}</p><a href={`/workspace/assistant?thread=${session.handoff.source_thread}`}>{uiText("查看原对话与依据 →")}</a><small>{uiText("按需回读交接时的固定版本；旧回答不自动作为已核实事实。")}</small></aside>}
+        {canInspect&&(!!trail.error||!!trail.data?.items.length||!!trail.data?.citations.length||!!trail.data?.actions.length)&&<details className="flow-more"><summary>{uiText("全部资料与引用")}</summary><EvidencePanel key={trail.key} trail={trail} compact={!!active}/></details>}
         {!projectBar&&receipt}
-        {indexed&&trail.loading&&!trail.data&&<small role="status">正在核对资料与引用…</small>}
-        {trail.more&&<button type="button" disabled={trail.loading} onClick={()=>trail.more?.()}>继续载入较早的资料记录</button>}
+        {indexed&&trail.loading&&!trail.data&&<small role="status">{uiText("正在核对资料与引用…")}</small>}
+        {trail.more&&<button type="button" disabled={trail.loading} onClick={()=>trail.more?.()}>{uiText("继续载入较早的资料记录")}</button>}
         {!!older.length&&<details className="flow-more chat-archive" open={archive===id} onToggle={e=>setArchive(e.currentTarget.open?id:'')}>
-          <summary>未关联到具体提问的活动 · {older.length} 组</summary>
-          <p>这些记录缺少可核对的提问编号，或仍有资料未载入。相同的提问也可能来自不同轮次。</p>
+          <summary>{uiText("未关联到具体提问的活动 ·") + " "}{older.length}{" " + uiText("组")}</summary>
+          <p>{uiText("这些记录缺少可核对的提问编号，或仍有资料未载入。相同的提问也可能来自不同轮次。")}</p>
           {archive===id&&older.map(renderBlock)}
         </details>}
         {intro.map((m,i)=>renderMessage(m,i))}
-        {separate&&<section className="chat-unlinked-note">最近一次运行 · 尚未关联到具体提问{renderBlock(separate)}</section>}
+        {separate&&<section className="chat-unlinked-note">{uiText("最近一次运行 · 尚未关联到具体提问")}{renderBlock(separate)}</section>}
         {!currentRun&&incomplete&&<RequestFailure events={currentEvents}/>}
-        {session?.approvals?.map(item=><section className="fs-assistant-approval" key={item.id} aria-label="待批准的工具操作"><h2>执行前，先由你确认</h2><p>本次批准仅适用于下面这些已保存的操作；不会开放宿主文件或服务器权限。保存资料意味着允许未来同用户对话复用原始来源，不代表已核验金融结论。</p>{item.value.action_requests.map((action,i)=><div key={i}><strong>{action.name==="run_isolated_python"?"在隔离环境运行 Python":action.name==="save_sources_to_knowledge"?"保存到个人资料库":action.name}</strong><p>{action.description}</p>{action.name==="save_sources_to_knowledge" && Array.isArray(action.args.source_ids) && action.args.source_ids.map((raw:unknown)=>{const sourceId=String(raw),source=session.approval_sources?.[sourceId];return <article key={sourceId}><strong>{source?.title || "未找到已读来源，不能入库"}</strong><p>{source?.preview} {source?.unit}</p>{source?.period_end && <p>{source.period_start || "截至"} — {source.period_end}</p>}{!!source?.accession_numbers?.length && <p>申报编号：{source.accession_numbers.join("、")}</p>}<small>{source?.source_url || sourceId}</small></article>;})}{action.name==="save_sources_to_knowledge" ? <p>保存用途：{String(action.args.purpose || "")}</p> : <pre>{typeof action.args.code==="string"?action.args.code:JSON.stringify(action.args,null,2)}</pre>}</div>)}<div>{(["reject","approve"] as const).map(decision=><button key={decision} className={decision==="approve"?"fs-primary":""} disabled={sending || !!active || (decision==="approve" && item.value.action_requests.some(a=>a.name==="save_sources_to_knowledge" && (!Array.isArray(a.args.source_ids) || a.args.source_ids.some((key:unknown)=>!session.approval_sources?.[String(key)]))))} onClick={async()=>{setSending(true);setError("");try{await request(`/${id}/approvals`,{checkpoint_id:session.checkpoint_id,interrupt_id:item.id,decisions:item.value.action_requests.map(()=>decision)});await refresh();}catch(e){setError((e as Error).message);}finally{setSending(false);}}}>{decision==="approve"?"批准这些操作":"拒绝这些操作"}</button>)}</div></section>)}
+        {session?.approvals?.map(item=><section className="fs-assistant-approval" key={item.id} aria-label={uiText("待批准的工具操作")}><h2>{uiText("执行前，先由你确认")}</h2><p>{uiText("本次批准仅适用于下面这些已保存的操作；不会开放宿主文件或服务器权限。保存资料意味着允许未来同用户对话复用原始来源，不代表已核验金融结论。")}</p>{item.value.action_requests.map((action,i)=><div key={i}><strong>{action.name==="run_isolated_python"?uiText("在隔离环境运行 Python"):action.name==="save_sources_to_knowledge"?uiText("保存到个人资料库"):action.name}</strong><p>{action.description}</p>{action.name==="save_sources_to_knowledge" && Array.isArray(action.args.source_ids) && action.args.source_ids.map((raw:unknown)=>{const sourceId=String(raw),source=session.approval_sources?.[sourceId];return <article key={sourceId}><strong>{source?.title || uiText("未找到已读来源，不能入库")}</strong><p>{source?.preview} {source?.unit}</p>{source?.period_end && <p>{source.period_start || uiText("截至")} — {source.period_end}</p>}{!!source?.accession_numbers?.length && <p>{uiText("申报编号：")}{source.accession_numbers.join("、")}</p>}<small>{source?.source_url || sourceId}</small></article>;})}{action.name==="save_sources_to_knowledge" ? <p>{uiText("保存用途：")}{String(action.args.purpose || "")}</p> : <pre>{typeof action.args.code==="string"?action.args.code:JSON.stringify(action.args,null,2)}</pre>}</div>)}<div>{(["reject","approve"] as const).map(decision=><button key={decision} className={decision==="approve"?"fs-primary":""} disabled={sending || !!active || (decision==="approve" && item.value.action_requests.some(a=>a.name==="save_sources_to_knowledge" && (!Array.isArray(a.args.source_ids) || a.args.source_ids.some((key:unknown)=>!session.approval_sources?.[String(key)]))))} onClick={async()=>{setSending(true);setError("");try{await request(`/${id}/approvals`,{checkpoint_id:session.checkpoint_id,interrupt_id:item.id,decisions:item.value.action_requests.map(()=>decision)});await refresh();}catch(e){setError((e as Error).message);}finally{setSending(false);}}}>{decision==="approve"?uiText("批准这些操作"):uiText("拒绝这些操作")}</button>)}</div></section>)}
         {firstTurn>0&&<button type="button" className="chat-older" onClick={()=>{
           followBottom.current=false;showOlder(n=>n+3)
-        }}>查看更早的对话 · 还有 {firstTurn} 轮</button>}
+        }}>{uiText("查看更早的对话 · 还有") + " "}{firstTurn}{" " + uiText("轮")}</button>}
         {turns.map((t,i)=>{
           if(i<firstTurn&&i!==targetTurn&&readingTurn!==t.key)return null
           const latest=t===newest;
@@ -555,7 +556,7 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
             {latest&&previousId&&<button className="chat-older" type="button" onClick={()=>{
               const answer=reading.current?.querySelector<HTMLElement>('[data-quote-id="'+CSS.escape(previousId)+'"]')
               if(answer){followBottom.current=false;answer.scrollIntoView({block:'start'})}
-            }}>查看上一次已交付的回答 ↑</button>}
+            }}>{uiText("查看上一次已交付的回答 ↑")}</button>}
             {t.blocks.map(b=><Fragment key={b.key}>{renderBlock(events.length&&b.run?{...b,events:mergeEvents(b.events,events.filter(e=>e.run_id===b.run?.run_id))}:b)}
               {b.run&&<DirectionNotes rows={directions.items.filter(d=>d.run_id===b.run?.run_id)} active={b.run.run_id===active?.run_id}
                 follow={note=>{setText(old=>old?old+'\n'+note:note);document.getElementById('assistant-message')?.focus()}}/>}
@@ -566,21 +567,21 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
               const answer=renderMessage(m,j,recordedAt);
               const superseded=!m.final_answer&&rows.slice(j+2).some(after=>after.final_answer);
               if(superseded&&text.startsWith('**阶段判断（尚待核对）**')){
-                return <details className="cn-stage" key={m.id||j}><summary>查看复核前的判断</summary>{answer}</details>;
+                return <details className="cn-stage" key={m.id||j}><summary>{uiText("查看复核前的判断")}</summary>{answer}</details>;
               }
               const summary=!m.final_answer&&checkpointPreview(m.content);
               if(summary&&superseded&&announcements.size>=2){
-                return <details className="cn-stage" key={m.id||j}><summary>查看阶段底稿与依据</summary>{answer}</details>;
+                return <details className="cn-stage" key={m.id||j}><summary>{uiText("查看阶段底稿与依据")}</summary>{answer}</details>;
               }
-              if(summary)return <section className="cn-checkpoint" key={m.id||j} aria-label="阶段进展">
+              if(summary)return <section className="cn-checkpoint" key={m.id||j} aria-label={uiText("阶段进展")}>
                 <p>{summary[0]}</p>
-                <p><b>仍待核对</b> {summary[1]}</p>
+                <p><b>{uiText("仍待核对")}</b> {summary[1]}</p>
                 <details className="cn-stage" open={!rows.some(row=>row.final_answer)&&!active||undefined}>
-                  <summary>查看阶段底稿与依据</summary>{answer}
+                  <summary>{uiText("查看阶段底稿与依据")}</summary>{answer}
                 </details>
               </section>;
               if(!m.final_answer&&announcements.size&&text.length<=180&&/^(我先|我会|我将|接下来)/.test(text)){
-                return <details className="cn-stage" key={m.id||j}><summary>查看阶段说明</summary>{answer}</details>;
+                return <details className="cn-stage" key={m.id||j}><summary>{uiText("查看阶段说明")}</summary>{answer}</details>;
               }
               return answer;
             })}</>;
@@ -590,46 +591,46 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
           const body=deferred&&n!=null?<DeferredTurn key={index!.snapshot+':'+n} thread={id} index={n}
             snapshot={index!.snapshot!} checkpoint={session?.checkpoint_id} expected={rows} refresh={()=>poll.current()}>{renderTurn}</DeferredTurn>:renderTurn(rows);
           return <section className="chat-turn" key={t.key} data-turn={t.key} data-latest={latest?'':undefined}
-            aria-label={'第 '+(i+1)+' 轮'+(latest?' · 最新':'')}>
+            aria-label={(uiText("第") + " ")+(i+1)+(" " + uiText("轮"))+(latest?(" " + uiText("· 最新")):'')}>
             {body}
           </section>;
         })}
         {!syncLost&&id&&(confirming||!session)&&<div className="chat-readback" role="status">
           {confirming&&<p>{submitted.question}</p>}
-          <span>{confirming?'问题已提交，正在同步研究进度。':'正在读取这次会话…'}</span>
-          {confirming&&partner&&<small>可以收起助手继续工作。</small>}
+          <span>{confirming?uiText("问题已提交，正在同步研究进度。"):uiText("正在读取这次会话…")}</span>
+          {confirming&&partner&&<small>{uiText("可以收起助手继续工作。")}</small>}
         </div>}
         </>}
       </Transcript>
-      {above&&<button className="flow-jump" onClick={()=>{const v=reading.current;if(v)v.scrollTop=v.scrollHeight;followBottom.current=true;setAbove(false);}}>回到最新 ↓</button>}
-      <footer className="fs-assistant-compose" data-generating={!!active}>{awaitingApproval && <button className="fs-approval-jump" onClick={()=>reading.current?.querySelector(".fs-assistant-approval")?.scrollIntoView({block:"start",behavior:"smooth"})}>有待批准操作 · 查看内容</button>}
-        {embedded&&session&&<div className="aw-discussion-actions"><button disabled={sending||!!active||awaitingApproval||!session.checkpoint_id} onClick={async()=>{const question=text.trim()||[...session.messages].reverse().find(m=>m.role==='user')?.content||'';if(question.length<10){setError('请在输入框写下至少10字的研究问题，再交给研究团队。');return;}setSending(true);try{await embedded.onResearch(session.checkpoint_id!,question);}catch(e){setError((e as Error).message);}finally{setSending(false);}}}>交给研究团队</button><button onClick={()=>embedded.onRemember(text.trim())}>维护我的记忆</button><small>研究输入框或最近的提问，保留当前讨论与依据。</small></div>}
-        {id&&!embedded&&<details className="chat-extras" open={extras} onToggle={e=>showExtras(e.currentTarget.open)}><summary>工作底稿、记忆与对话设置</summary><div>
+      {above&&<button className="flow-jump" onClick={()=>{const v=reading.current;if(v)v.scrollTop=v.scrollHeight;followBottom.current=true;setAbove(false);}}>{uiText("回到最新 ↓")}</button>}
+      <footer className="fs-assistant-compose" data-generating={!!active}>{awaitingApproval && <button className="fs-approval-jump" onClick={()=>reading.current?.querySelector(".fs-assistant-approval")?.scrollIntoView({block:"start",behavior:"smooth"})}>{uiText("有待批准操作 · 查看内容")}</button>}
+        {embedded&&session&&<div className="aw-discussion-actions"><button disabled={sending||!!active||awaitingApproval||!session.checkpoint_id} onClick={async()=>{const question=text.trim()||[...session.messages].reverse().find(m=>m.role==='user')?.content||'';if(question.length<10){setError(uiText("请在输入框写下至少10字的研究问题，再交给研究团队。"));return;}setSending(true);try{await embedded.onResearch(session.checkpoint_id!,question);}catch(e){setError((e as Error).message);}finally{setSending(false);}}}>{uiText("交给研究团队")}</button><button onClick={()=>embedded.onRemember(text.trim())}>{uiText("维护我的记忆")}</button><small>{uiText("研究输入框或最近的提问，保留当前讨论与依据。")}</small></div>}
+        {id&&!embedded&&<details className="chat-extras" open={extras} onToggle={e=>showExtras(e.currentTarget.open)}><summary>{uiText("工作底稿、记忆与对话设置")}</summary><div>
         <UserContextMenu key={`settings:${id}`} endpoint={`/api/v1/conversations/${id}/user-context`}>{session?.harness!=='hermes' && session?.runs[0] && <ContextUsage usage={session.runs[0].context_usage} nodeName={() => "当前助理"}/>}</UserContextMenu>
-        {!embedded && id && <ConversationMemory key={id} thread={id} memory={(session as (Conversation & {context_memory?:ContextMemory})|null)?.context_memory}/>}{!embedded && id && <div className="fs-assistant-memory-actions"><button disabled={sending || !!active || !!session?.exclude_research_history} title={session?.exclude_research_history?"本对话关闭了历史查阅，请新建空白对话。":undefined} onClick={async()=>{try {const value=await request<HandoffPreview>(`/${id}/handoff-preview`);if(current.current!==id)return;setHandoff(value);setHandoffNote(value.latest_user_request);handoffDialog.current?.showModal();}catch(e){setError((e as Error).message);}}}><GitBranch size={15}/>保留进度并开新对话</button><button onClick={async()=>{try{await navigator.clipboard.writeText(`${location.origin}/workspace/assistant?thread=${id}`);setCopied(true);window.setTimeout(()=>setCopied(false),2000);}catch{setError("无法访问剪贴板，请复制浏览器地址栏中的对话链接。");}}}><Link size={15}/>{copied?"链接已复制":"复制对话链接"}</button></div>}
+        {!embedded && id && <ConversationMemory key={id} thread={id} memory={(session as (Conversation & {context_memory?:ContextMemory})|null)?.context_memory}/>}{!embedded && id && <div className="fs-assistant-memory-actions"><button disabled={sending || !!active || !!session?.exclude_research_history} title={session?.exclude_research_history?uiText("本对话关闭了历史查阅，请新建空白对话。"):undefined} onClick={async()=>{try {const value=await request<HandoffPreview>(`/${id}/handoff-preview`);if(current.current!==id)return;setHandoff(value);setHandoffNote(value.latest_user_request);handoffDialog.current?.showModal();}catch(e){setError((e as Error).message);}}}><GitBranch size={15}/>{uiText("保留进度并开新对话")}</button><button onClick={async()=>{try{await navigator.clipboard.writeText(`${location.origin}/workspace/assistant?thread=${id}`);setCopied(true);window.setTimeout(()=>setCopied(false),2000);}catch{setError(uiText("无法访问剪贴板，请复制浏览器地址栏中的对话链接。"));}}}><Link size={15}/>{copied?uiText("链接已复制"):uiText("复制对话链接")}</button></div>}
         <WorkingNotes sponsored={session?.thread_id===id?!!session.sponsorship:undefined} key={`notes:${id}`} endpoint={`/api/v1/conversations/${id}/working-notes`}/>
         </div></details>}
-        {incompatible&&<p role="alert">当前会话归属或执行方式不匹配，请重新打开项目对话。</p>}
+        {incompatible&&<p role="alert">{uiText("当前会话归属或执行方式不匹配，请重新打开项目对话。")}</p>}
         {error && <p role="alert">{error}</p>}
-        {!!session?.attachments?.length && <details><summary>本对话资料 · {session.attachments.length} 份</summary>{session.attachments.map(f=><p key={f.document_id}>{f.name}</p>)}</details>}
+        {!!session?.attachments?.length && <details><summary>{uiText("本对话资料 ·") + " "}{session.attachments.length}{" " + uiText("份")}</summary>{session.attachments.map(f=><p key={f.document_id}>{f.name}</p>)}</details>}
         {!!files.length && <div>{files.map((file,i)=><button key={i} disabled={sending} onClick={()=>setFiles(rows=>rows.filter(f=>f!==file))}>{file.name} <X size={12}/></button>)}</div>}
-        <input ref={uploadInput} type="file" multiple hidden aria-label="添加对话资料" disabled={sending || !!active} accept=".pdf,.docx,.md,.txt,.html,.htm,.png,.jpg,.jpeg,.webp" onChange={e=>{const added=Array.from(e.currentTarget.files||[]);e.currentTarget.value="";setFiles(rows=>[...rows,...added]);}}/>
-        {embedded&&<button onClick={()=>uploadInput.current?.click()}>添加资料</button>}
-        {!partner&&!id&&!embedded&&harness==="native"&&<button disabled={!!round.block||sending||choice.draftBlocked||personal.invalid||workProject.blocked||funding.loading||!!(excludeHistory&&conflict)} onClick={createEmpty} title="只创建会话，不发送输入框中的内容，不调用模型">创建空对话</button>}
-        {!id&&proposal&&<p>已保留原问题。<button onClick={()=>{setText(proposal);setProposal("");}}>换成知识库问题</button><button onClick={()=>setProposal("")}>保留原问题</button></p>}
-        <label className="fs-sr-only" htmlFor="assistant-message">发送消息</label><textarea id="assistant-message" value={text} onChange={e=>setText(e.target.value)} rows={3} maxLength={15500} placeholder={active&&directions.enabled?"想调整方向？写下补充，下一步读取，不会中断正在执行的操作。":active?"可以先写下一条，等本轮结束后发送":"输入问题，也可以继续修改刚才的回答…"}/>
+        <input ref={uploadInput} type="file" multiple hidden aria-label={uiText("添加对话资料")} disabled={sending || !!active} accept=".pdf,.docx,.md,.txt,.html,.htm,.png,.jpg,.jpeg,.webp" onChange={e=>{const added=Array.from(e.currentTarget.files||[]);e.currentTarget.value="";setFiles(rows=>[...rows,...added]);}}/>
+        {embedded&&<button onClick={()=>uploadInput.current?.click()}>{uiText("添加资料")}</button>}
+        {!partner&&!id&&!embedded&&harness==="native"&&<button disabled={!!round.block||sending||choice.draftBlocked||personal.invalid||workProject.blocked||funding.loading||!!(excludeHistory&&conflict)} onClick={createEmpty} title={uiText("只创建会话，不发送输入框中的内容，不调用模型")}>{uiText("创建空对话")}</button>}
+        {!id&&proposal&&<p>{uiText("已保留原问题。")}<button onClick={()=>{setText(proposal);setProposal("");}}>{uiText("换成知识库问题")}</button><button onClick={()=>setProposal("")}>{uiText("保留原问题")}</button></p>}
+        <label className="fs-sr-only" htmlFor="assistant-message">{uiText("发送消息")}</label><textarea id="assistant-message" value={text} onChange={e=>setText(e.target.value)} rows={3} maxLength={15500} placeholder={active&&directions.enabled?uiText("想调整方向？写下补充，下一步读取，不会中断正在执行的操作。"):active?uiText("可以先写下一条，等本轮结束后发送"):uiText("输入问题，也可以继续修改刚才的回答…")}/>
         {!embedded&&!excludeHistory&&(!id||session?.thread_id===id&&!session.exclude_research_history)&&
           (session?.harness||harness)==='native'&&<ResearchDiscovery key={bufferId} question={text} project={id?projectId:partner?.project||workProject.id||''}/>}
         {id&&session?.thread_id===id&&session.exclude_research_history&&<FixedHistoryScope/>}
-        <details className="rt-settings" data-existing={!!id} open={(!id&&!partner)||fixed.needsAttention||!!fixed.unsettled?.length||!!sponsored?.preferred_execution_id}><summary><Settings2 size={15}/>会话设置与费用{fixed.needsAttention&&<span className="chat-alert">需核对</span>}<ChevronDown size={15}/></summary>{id&&sponsored&&<SponsoredRecord value={sponsored} model={fixed.info}/>}
-        {id&&session?.thread_id===id&&!sponsored&&session.harness!=='hermes'&&session.reasoning_effort&&<small>本会话思维强度 · {fixedEffort(session.reasoning_effort)}（创建时固定）</small>}
+        <details className="rt-settings" data-existing={!!id} open={(!id&&!partner)||fixed.needsAttention||!!fixed.unsettled?.length||!!sponsored?.preferred_execution_id}><summary><Settings2 size={15}/>{uiText("会话设置与费用")}{fixed.needsAttention&&<span className="chat-alert">{uiText("需核对")}</span>}<ChevronDown size={15}/></summary>{id&&sponsored&&<SponsoredRecord value={sponsored} model={fixed.info}/>}
+        {id&&session?.thread_id===id&&!sponsored&&session.harness!=='hermes'&&session.reasoning_effort&&<small>{uiText("本会话思维强度 ·") + " "}{fixedEffort(session.reasoning_effort)}{uiText("（创建时固定）")}</small>}
         {personal.notice}
         {!id&&!sponsored&&harness==="native"&&budget.notice}
         {!sponsored&&keyStatus&&(keyStatus.personal_keys_enabled||keyStatus.personal_key_required)&&<details>
-          <summary>个人模型密钥</summary><PersonalResearchKey configuration={keyStatus} onChange={configured=>
+          <summary>{uiText("个人模型密钥")}</summary><PersonalResearchKey configuration={keyStatus} onChange={configured=>
             setKeyStatus(previous=>({...previous,personal_key_configured:configured}))}/></details>}
-        {!partner&&!sponsored&&<label className="fs-harness-selector">执行方式 <select aria-label="执行方式" value={id?(session?.harness||'native'):harness} disabled={!!id||sending||excludeHistory} onChange={e=>{setHarness(e.target.value);if(e.target.value==='hermes')setFiles([]);}}><option value="native">当前 Agent</option>{((session?.harness||harness)==='hermes' || (keyStatus && !keyStatus.personal_key_required && !keyStatus.personal_key_configured)) && <option value="hermes">Hermes · 工作底稿试用</option>}</select></label>}{(session?.harness||harness)==='hermes'&&<small>本试用支持普通问答和工作底稿读写检索；执行方式在本窗口固定，其他工具尚未接入。</small>}
-        {!(id&&sponsored)&&<small>{sponsored?"仅本人可见 · 由所选组织项目承担费用":session?.permissions_notice}</small>}</details><div className="fs-assistant-controls">{!embedded&&<RoundTools round={round} upload={(session?.harness||harness)==='hermes'?undefined:()=>uploadInput.current?.click()} notes={id?()=>{showExtras(true);requestAnimationFrame(()=>reading.current?.parentElement?.querySelector('.chat-extras')?.scrollIntoView({block:'nearest'}));}:undefined} settings={()=>{const e=reading.current?.parentElement?.querySelector<HTMLDetailsElement>('.rt-settings');if(e){e.open=true;e.scrollIntoView({block:'nearest'});}}}/>} {sponsored?(id?<button type="button" className="sp-model" title="查看固定模型、思维强度和费用" onClick={e=>{const el=e.currentTarget.closest('footer')?.querySelector<HTMLDetailsElement>('.rt-settings');if(el){el.open=!el.open;if(el.open)el.scrollIntoView({block:'nearest'});}}}>{fixed.label} · {fixed.checking?'核对额度中':'组织资助'}</button>:choice.shortcut):<label>模型 <select value={model} onChange={e=>{setModel(e.target.value);setEffort('default');}} disabled={sending || !!active || awaitingApproval}>{personal.options}</select></label>}{personal.picker}<label className="fs-permission-selector">权限 <select value={permission} onChange={e=>setPermission(e.target.value)} disabled={sending || !!active || awaitingApproval}><option value="request_standard">请求标准</option><option value="approve_for_me">代我批准</option><option value="full_access">完全访问权限</option></select></label>{active ? <button onClick={async()=>{try {await request(`/${id}/stop`,{}); await refresh();} catch(e){setError((e as Error).message);}}}><Square size={16}/>停止</button> : <button className="fs-primary" disabled={!!round.block || blocked || !text.trim() || sending || awaitingApproval} onClick={send}><ArrowUp size={17}/>{sending ? "发送中" : "发送"}</button>}
+        {!partner&&!sponsored&&<label className="fs-harness-selector">{uiText("执行方式") + " "}<select aria-label={uiText("执行方式")} value={id?(session?.harness||'native'):harness} disabled={!!id||sending||excludeHistory} onChange={e=>{setHarness(e.target.value);if(e.target.value==='hermes')setFiles([]);}}><option value="native">{uiText("当前 Agent")}</option>{((session?.harness||harness)==='hermes' || (keyStatus && !keyStatus.personal_key_required && !keyStatus.personal_key_configured)) && <option value="hermes">{uiText("Hermes · 工作底稿试用")}</option>}</select></label>}{(session?.harness||harness)==='hermes'&&<small>{uiText("本试用支持普通问答和工作底稿读写检索；执行方式在本窗口固定，其他工具尚未接入。")}</small>}
+        {!(id&&sponsored)&&<small>{sponsored?uiText("仅本人可见 · 由所选组织项目承担费用"):session?.permissions_notice}</small>}</details><div className="fs-assistant-controls">{!embedded&&<RoundTools round={round} upload={(session?.harness||harness)==='hermes'?undefined:()=>uploadInput.current?.click()} notes={id?()=>{showExtras(true);requestAnimationFrame(()=>reading.current?.parentElement?.querySelector('.chat-extras')?.scrollIntoView({block:'nearest'}));}:undefined} settings={()=>{const e=reading.current?.parentElement?.querySelector<HTMLDetailsElement>('.rt-settings');if(e){e.open=true;e.scrollIntoView({block:'nearest'});}}}/>} {sponsored?(id?<button type="button" className="sp-model" title={uiText("查看固定模型、思维强度和费用")} onClick={e=>{const el=e.currentTarget.closest('footer')?.querySelector<HTMLDetailsElement>('.rt-settings');if(el){el.open=!el.open;if(el.open)el.scrollIntoView({block:'nearest'});}}}>{fixed.label} · {fixed.checking?uiText("核对额度中"):uiText("组织资助")}</button>:choice.shortcut):<label>{uiText("模型") + " "}<select value={model} onChange={e=>{setModel(e.target.value);setEffort('default');}} disabled={sending || !!active || awaitingApproval}>{personal.options}</select></label>}{personal.picker}<label className="fs-permission-selector">{uiText("权限") + " "}<select value={permission} onChange={e=>setPermission(e.target.value)} disabled={sending || !!active || awaitingApproval}><option value="request_standard">{uiText("请求标准")}</option><option value="approve_for_me">{uiText("代我批准")}</option><option value="full_access">{uiText("完全访问权限")}</option></select></label>{active ? <button onClick={async()=>{try {await request(`/${id}/stop`,{}); await refresh();} catch(e){setError((e as Error).message);}}}><Square size={16}/>{uiText("停止")}</button> : <button className="fs-primary" disabled={!!round.block || blocked || !text.trim() || sending || awaitingApproval} onClick={send}><ArrowUp size={17}/>{sending ? uiText("发送中") : uiText("发送")}</button>}
         {active&&directions.enabled&&<SendDirection key={active.run_id} thread={id} run={active.run_id} text={text}
           blocked={!!files.length||sending||awaitingApproval||syncLost} error={msg=>{if(current.current===id)setError(msg)}}
           accepted={note=>{if(current.current===id){directions.remember([note]);setText(old=>old===text?'':old)}}}/>}
@@ -637,9 +638,9 @@ export default function ConversationWorkspace({embedded,partner}:{embedded?:Embe
 
       </footer>
     </main>
-    {project&&id&&session?.checkpoint_id&&!syncLost&&<MarkMenu key={'marks'+projectId+id} p={projectId} thread={id} checkpoint={session.checkpoint_id} append={quote=>{if(sending){setError("正在提交，请稍后添加引用。");return}if(text.length+quote.length+2>15500){setError('引用后超出输入长度，请缩短选文。');return}setText(old=>old+(old?'\n\n':'')+quote);requestAnimationFrame(()=>document.getElementById('assistant-message')?.focus())}}/>}
+    {project&&id&&session?.checkpoint_id&&!syncLost&&<MarkMenu key={'marks'+projectId+id} p={projectId} thread={id} checkpoint={session.checkpoint_id} append={quote=>{if(sending){setError(uiText("正在提交，请稍后添加引用。"));return}if(text.length+quote.length+2>15500){setError(uiText("引用后超出输入长度，请缩短选文。"));return}setText(old=>old+(old?'\n\n':'')+quote);requestAnimationFrame(()=>document.getElementById('assistant-message')?.focus())}}/>}
     {activePaper&&<div className="ss-slot ans-slot"><AnswerPaperReview key={activePaper.thread+activePaper.message+activePaper.paper.pid}
       target={activePaper} close={closePaper} updated={()=>refreshPaper(v=>({message:activePaper.message,tick:v.tick+1}))}/></div>}
     {project&&id&&session&&!syncLost&&(shelfOpen||visited===shelfKey)&&<div className="ss-slot" hidden={!shelfOpen||!!activePaper}><SessionShelf answer={session.messages.slice().reverse().find(m=>m.final_answer)?.id} key={projectId+id} p={projectId} thread={id} trail={trail} refs={session.desk_refs} memory={(session as Conversation&{context_memory?:ContextMemory}).context_memory} sponsored={!!session.sponsorship} close={toggleShelf}/></div>}
-    <dialog className="fs-handoff-dialog" ref={handoffDialog} aria-labelledby="handoff-title"><header><h2 id="handoff-title">在新窗口继续，保留原始依据</h2><button aria-label="关闭交接" onClick={()=>handoffDialog.current?.close()}><X size={18}/></button></header>{handoff && <><p>{handoff.title}</p><p>固定版本包含 {handoff.message_count} 条公开消息、{handoff.evidence_count} 条已读取凭证。</p><label htmlFor="handoff-note">接下来要做什么、必须保留哪些约束？</label><textarea id="handoff-note" rows={5} maxLength={2000} value={handoffNote} onChange={e=>setHandoffNote(e.target.value)}/><p>{handoff.notice}</p><small>这一步不调用模型；原窗口和失败记录保留。链接只用于导航，不授予其他用户访问权限。</small><button className="fs-primary" disabled={sending || !handoffNote.trim()} onClick={async()=>{setSending(true);try{const result=await request<{thread_id:string}>(`/${handoff.source_thread}/handoff`,{checkpoint_id:handoff.checkpoint_id,note:handoffNote});handoffDialog.current?.close();setBuffers(old=>new Map(old).set('chat-text:'+result.thread_id,'请根据交接说明继续，先核对原始约束和所需依据。'));setParams({thread:result.thread_id});}catch(e){setError((e as Error).message);handoffDialog.current?.close();}finally{setSending(false);}}}>创建接续窗口</button></>}</dialog></div>;
+    <dialog className="fs-handoff-dialog" ref={handoffDialog} aria-labelledby="handoff-title"><header><h2 id="handoff-title">{uiText("在新窗口继续，保留原始依据")}</h2><button aria-label={uiText("关闭交接")} onClick={()=>handoffDialog.current?.close()}><X size={18}/></button></header>{handoff && <><p>{handoff.title}</p><p>{uiText("固定版本包含") + " "}{handoff.message_count}{" " + uiText("条公开消息、")}{handoff.evidence_count}{" " + uiText("条已读取凭证。")}</p><label htmlFor="handoff-note">{uiText("接下来要做什么、必须保留哪些约束？")}</label><textarea id="handoff-note" rows={5} maxLength={2000} value={handoffNote} onChange={e=>setHandoffNote(e.target.value)}/><p>{handoff.notice}</p><small>{uiText("这一步不调用模型；原窗口和失败记录保留。链接只用于导航，不授予其他用户访问权限。")}</small><button className="fs-primary" disabled={sending || !handoffNote.trim()} onClick={async()=>{setSending(true);try{const result=await request<{thread_id:string}>(`/${handoff.source_thread}/handoff`,{checkpoint_id:handoff.checkpoint_id,note:handoffNote});handoffDialog.current?.close();setBuffers(old=>new Map(old).set('chat-text:'+result.thread_id,'请根据交接说明继续，先核对原始约束和所需依据。'));setParams({thread:result.thread_id});}catch(e){setError((e as Error).message);handoffDialog.current?.close();}finally{setSending(false);}}}>{uiText("创建接续窗口")}</button></>}</dialog></div>;
 }

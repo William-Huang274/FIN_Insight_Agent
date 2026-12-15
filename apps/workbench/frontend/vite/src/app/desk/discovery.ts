@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {asSource,inProject,normalize,roleNames,sourceNames,types,type Entry,type Material,type Source} from './records'
 import {changes,conflicts} from './organization'
 
@@ -45,7 +46,7 @@ export function discoverLocal(text:string,items:Entry[],materials:Material[],day
     if(!company&&!found.length&&!matched.length&&!year)return
     const score=(direct?12:company?9:0)+(year?11:0)+found.length*5+Math.min(matched.length*2,8)
       +(title.includes(query)?8:0)+(row?.starred?1:0)-(row?.origin==='replay'?6:0)
-    const reason=[company?'同一对象':'',year,...found,...(!found.length&&!company&&!year?matched.slice(0,2):[])].filter(Boolean).join(' · ')
+    const reason=[company?uiText("同一对象"):'',year,...found,...(!found.length&&!company&&!year?matched.slice(0,2):[])].filter(Boolean).join(' · ')
     results.push({source,group,label,score,reason,check,note,row})
   }
   for(const row of rows){

@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import type { Content, Figure } from "../EditorBridge";
 import { calculate } from "./calculation";
 import { chartKinds, plotData, type PlotData } from "./charts";
@@ -26,7 +27,7 @@ export function locatePlot(sheets: Worksheet[], previous: Figure) {
       (chart.title || sheet.name + " " + chartKinds[chart.type]) === previous.title
     : sheet.id === previous.sheetId && chart.id === previous.plotId
   ).map(chart => ({sheet, chart})));
-  if (matches.length !== 1) throw new Error("无法唯一定位原图。请回到工作簿选图，另存到图库。");
+  if (matches.length !== 1) throw new Error(uiText("无法唯一定位原图。请回到工作簿选图，另存到图库。"));
   return matches[0];
 }
 

@@ -1,3 +1,4 @@
+import { uiText } from './i18n/locale';
 import React from "react";
 import { createRoot } from "react-dom/client";
 
@@ -60,11 +61,11 @@ function Workspace() {
       if(window.dispatchEvent(new CustomEvent('finsight-away',{cancelable:true,detail:{url,go}})))go();
     }}>
       <div className="fs-workspace pw-shell fin-rail"><NavigationRail {...context}/></div>
- <div className="rail-grip" role="separator" aria-label="调整项目侧栏宽度" aria-orientation="vertical" tabIndex={0} aria-valuemin={172} aria-valuemax={460} aria-valuenow={Math.round(width)}
+ <div className="rail-grip" role="separator" aria-label={uiText("调整项目侧栏宽度")} aria-orientation="vertical" tabIndex={0} aria-valuemin={172} aria-valuemax={460} aria-valuenow={Math.round(width)}
  onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))changeWidth(e.clientX)}} onPointerUp={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}}
  onDoubleClick={()=>changeWidth(232)} onKeyDown={e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();changeWidth(e.key==='Home'?172:e.key==='End'?460:width+(e.key==='ArrowRight'?12:-12))}}}/>
       <div className="fin-body">
-        <React.Suspense fallback={<div className="fin-opening" role="status">正在载入内容…</div>}>
+        <React.Suspense fallback={<div className="fin-opening" role="status">{uiText("正在载入内容…")}</div>}>
           {models?<ModelDesk key={search}/>:<Page/>}
         </React.Suspense>
       </div>
@@ -119,9 +120,9 @@ createRoot(root).render(
   <React.StrictMode>
     <IdentityBoundary>
     {entry === "/operations" ? (
-      <React.Suspense fallback={<p role="status">正在打开运行状态…</p>}><OperationsConsole /></React.Suspense>
+      <React.Suspense fallback={<p role="status">{uiText("正在打开运行状态…")}</p>}><OperationsConsole /></React.Suspense>
     ) : window.location.pathname === "/workspace/evidence-packs" ? (
-      <React.Suspense fallback={<p role="status">正在读取历史证据工作台…</p>}><EvidencePackWorkspace /></React.Suspense>
+      <React.Suspense fallback={<p role="status">{uiText("正在读取历史证据工作台…")}</p>}><EvidencePackWorkspace /></React.Suspense>
     ) : <BrowserRouter><ProjectProvider><ProjectReadsProvider><Workspace/></ProjectReadsProvider></ProjectProvider></BrowserRouter>}
     </IdentityBoundary>
   </React.StrictMode>,

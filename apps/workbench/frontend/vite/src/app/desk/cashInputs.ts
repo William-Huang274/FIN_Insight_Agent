@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import Decimal from 'decimal.js'
 import {columns} from './cashOutlook'
 import {today} from './records'
@@ -17,7 +18,7 @@ async function verifiedAssets(entity:string,release:string,signal:AbortSignal){
   for(;;){
     const q=new URLSearchParams({kind:'financial',account:'cashflow',query:productive,view:'detail',limit:'100',offset:String(offset),as_of:today()})
     const res=await fetch('/api/v1/data-library/companies/'+encodeURIComponent(entity)+'/data?'+q,{signal})
-    if(!res.ok)throw Error('无法核对购建原始行名，请重试或逐期核对原件。')
+    if(!res.ok)throw Error(uiText("无法核对购建原始行名，请重试或逐期核对原件。"))
     const page:Grid=await res.json()
     for(const row of page.items as Detail[]){
       if(row.entity_id!==entity||row.concept!==productive||!release||row.statement_release_sha256!==release)continue
@@ -31,7 +32,7 @@ async function verifiedAssets(entity:string,release:string,signal:AbortSignal){
         verified.set(row.id,{...row,lineSource:[lines[0].source_id,lines[0].locator].filter(Boolean).join('#')})
     }
     if(page.next_offset===null)break
-    if(!page.items.length||page.next_offset!==offset+page.items.length||page.next_offset>=18000)throw Error('购建明细分页异常。')
+    if(!page.items.length||page.next_offset!==offset+page.items.length||page.next_offset>=18000)throw Error(uiText("购建明细分页异常。"))
     offset=page.next_offset
   }
   return verified
@@ -48,10 +49,10 @@ export async function loadSeries(entity:string,signal:AbortSignal){
   for(;;){
     const q=new URLSearchParams({kind:'financial',account:'cashflow',view:'statement',limit:'900',offset:String(offset),as_of:today()})
     const res=await fetch('/api/v1/data-library/companies/'+encodeURIComponent(entity)+'/data?'+q,{signal})
-    if(!res.ok)throw Error('现金流量表读取失败（'+res.status+'）')
+    if(!res.ok)throw Error(uiText("现金流量表读取失败（")+res.status+'）')
     const part:Grid=await res.json()
     if(!Array.isArray(part.items)||!Number.isSafeInteger(part.total)||part.total>18000||
-       offset&&((part.release||'')!==release||part.total!==total))throw Error('数据范围过大或版本已变，请重新核对原表。')
+       offset&&((part.release||'')!==release||part.total!==total))throw Error(uiText("数据范围过大或版本已变，请重新核对原表。"))
     release=part.release||''
     total=part.total
     for(const r of part.items){
@@ -65,11 +66,11 @@ export async function loadSeries(entity:string,signal:AbortSignal){
     }
     offset+=part.items.length
     if(part.next_offset===null&&offset===total)break
-    if(!part.items.length||part.next_offset!==offset||offset>=total)throw Error('原表分页不完整，请重读。')
+    if(!part.items.length||part.next_offset!==offset||offset>=total)throw Error(uiText("原表分页不完整，请重读。"))
   }
   const periods=Array.from(reports.keys()).sort()
   const first=periods.findIndex(v=>v.endsWith('03-31'))
-  if(first<0)throw Error('没有可核对的自然年累计原表。可改用下方的底稿输入。')
+  if(first<0)throw Error(uiText("没有可核对的自然年累计原表。可改用下方的底稿输入。"))
   const assets=periods.some(p=>reports.get(p)!.some(r=>r.concept===productive))?await verifiedAssets(entity,release,signal):undefined
   const lines=periods.slice(first).map(end=>{
     const all=reports.get(end)!
@@ -81,10 +82,10 @@ export async function loadSeries(entity:string,signal:AbortSignal){
       return proof&&proof.accession===r.accession&&proof.source_id===r.source_id&&proof.value===r.value&&
         proof.period_start===r.period_start&&proof.period_end===end&&proof.unit===r.unit
     })
-    if(!spend.length&&rows.some(r=>r.concept===productive))throw Error(end+' 的生产性资产可能包含软件或无形资产，未能确认单独的设备购建行。请查阅原表。')
+    if(!spend.length&&rows.some(r=>r.concept===productive))throw Error(end+(" " + uiText("的生产性资产可能包含软件或无形资产，未能确认单独的设备购建行。请查阅原表。")))
     if(oc.length!==1||spend.length!==1||oc[0].source_id!==spend[0].source_id||oc[0].accession!==spend[0].accession||
       rows.some(r=>!r.id||!r.source_id||!/^-?\d+(\.\d+)?$/.test(r.value)))
-      throw Error(end+' 同一首报的两行不唯一或有缺失，请核对公司和原表。')
+      throw Error(end+(" " + uiText("同一首报的两行不唯一或有缺失，请核对公司和原表。")))
     return [end.slice(0,4)+'Q'+Number(end.slice(5,7))/3,initial.filed_at,
       ...[oc[0],spend[0]].map(r=>new Decimal(r.value).div(1e6).toFixed()),filing(initial),
       [initial.accession,initial.source_id,oc[0].id,spend[0].id,release,spend[0].concept,assets?.get(spend[0].id)?.lineSource].filter(Boolean).join(' / ')].join('\t')

@@ -6,30 +6,30 @@ An analyst changes the weight of payables in an Amazon cash forecast. Average ab
 
 ## Start with an empty workbench
 
-1. Follow the [local quickstart](../../docs/public/quickstart.en.md). Open [Projects](http://127.0.0.1:8765/workspace/projects), expand **开始研究 · 示例和运行设置** and select **打开 Amazon 示例**. This saves a personal copy. Reopening uses the saved version. No model key is required.
+1. Follow the [local quickstart](../../docs/public/quickstart.en.md). Open [Projects](http://127.0.0.1:8765/workspace/projects?lang=en), expand **Get started · Example and setup** and select **Open Amazon example**. This saves a personal copy. Reopening uses the saved version. No model key is required.
 
-![Create the sample from Projects](../../docs/public/images/amazon-start.png)
+![Create the sample from Projects](../../docs/public/images/en/setup.jpg)
 
 2. Compare D in rows 6 and 8, G in rows 7 and 9. H through N cover the seven evaluation quarters. Rows 16–19 summarize MAE, RMSE and the largest miss. Compare N7 and N9 against N5 in millions of dollars.
 
-![Forecasts and calculated scores](../../docs/public/images/amazon-sheet.png)
+![Forecasts and calculated scores](../../docs/public/images/en/formula.jpg)
 
-3. Optional paid run. Enable native research per the quickstart. Return to Projects, configure a personal DeepSeek key under **配置个人 API**, choose **新建会话** on the project, select general chat and Flash, and authorize workbook access. This also permits the agent to save review copies. Ask it to find the Amazon workbook, compare the two changes over seven quarters and report original and revised MAE without editing files.
-4. After the workbook search, use **补充指令** to ask which revision to keep if large funding shortfalls matter most. Request RMSE and the difference on the revised model's worst quarter. If the run has ended, send a follow-up instead.
+3. Optional paid run. Enable native research per the quickstart. Return to Projects, configure a personal DeepSeek key under **Configure personal API**, choose **New chat** on the project, select general chat and Flash, and authorize workbook access. This also permits the agent to save review copies. Ask it to find the Amazon workbook, compare the two changes over seven quarters and report original and revised MAE without editing files.
+4. After the workbook search, use **Additional instructions** to ask which revision to keep if large funding shortfalls matter most. Request RMSE and the difference on the revised model's worst quarter. If the run has ended, send a follow-up instead.
 
-![The researcher redirects a live Flash run after workbook discovery](../../docs/public/images/amazon-steering.png)
+[Original DeepSeek Flash session with the mid-run instruction (Chinese)](../../docs/public/images/amazon-steering.png)
 
 In a fresh deployment the researcher created the example from Projects. Flash found the workbook, diagnosed the seven quarters and inspected the formulas. It incorporated the new criterion and recommended keeping the original G. The agent did not download the thirteen filings or attach a citation to every paragraph. Expand the actions to inspect the diagnostic, then verify the numbers below.
 
-5. In a paragraph or table row that mentions 672.5, select the matching-value hint (同值线索). Inspect actual N5, original N7 and revised N9. Read the formulas and open the saved revision. If wording or ambiguous matches prevent a shortcut, inspect the workbook records for that turn. An equal value helps with navigation only.
+5. In a paragraph or table row that mentions 672.5, select the **Matching values** shortcut. Inspect actual N5, original N7 and revised N9. Read the formulas and open the saved revision. If wording or ambiguous matches prevent a shortcut, inspect the workbook records for that turn. An equal value helps with navigation only.
 
-![Tracing the difference to three cells](../../docs/public/images/workbook-proof.png)
+![The cash flow calculation in N5 traces to two source inputs with the same quarter, unit and accession number.](../../docs/public/images/en/filing.jpg)
 
 **Three-minute walkthrough**
 
 Ask the audience to choose a model on MAE alone. Then introduce a large shortfall and check the worst quarter. Finally open the original formula and ask what evidence could reverse their decision. Without an API key, use the example sheet and label the chat screenshots as a recorded run. [Technical report](../../docs/public/research-verification.en.md)
 
-In [an earlier run](../../docs/public/images/amazon-decision.png) the general calculator rejected an extra calculation. The answer used workbook diagnostics. The updated diagnostic service recomputes statistics from the evaluated cells and pairs uniquely labelled original and revised series on the same sheet, actuals and periods. It does not audit the underlying disclosures or verify every sentence. Use the independent replay below.
+In [an earlier run (Chinese)](../../docs/public/images/amazon-decision.png) the general calculator rejected an extra calculation. The answer used workbook diagnostics. The updated diagnostic service recomputes statistics from the evaluated cells and pairs uniquely labelled original and revised series on the same sheet, actuals and periods. It does not audit the underlying disclosures or verify every sentence. Use the independent replay below.
 
 ## Reproduce the decision
 
@@ -70,9 +70,9 @@ To create an editable Excel workbook with formulas and plain-text SEC URLs, inst
 uv run --locked --extra workbench-delivery python examples/amazon-cash/replay.py --xlsx amazon-replay.xlsx
 ```
 
-1. [Start the workbench](../../docs/public/quickstart.en.md), open a project and create a workbook under 模型 → 新建工作簿. Choose the Excel import, select the file and confirm both sheets.
+1. [Start the workbench](../../docs/public/quickstart.en.md), open a project and create a workbook under Models → New workbook. Choose the Excel import, select the file and confirm both sheets.
 2. In Amazon, compare rows 6 and 8 for D, 7 and 9 for G. Columns H–N cover the seven test quarters. Rows 16–19 give summary statistics. Blue numbers are inputs in Excel.
-3. Optional live exercise with a configured [native research service](../../deploy/agent_server/README.md) and model budget. Save the workbook and start a native project chat with workbook access. Ask for an MAE comparison. After retrieval, use 补充指令 to ask the follow-up above. This may incur provider charges. The example combines both trials in one book and excludes private project history.
+3. Optional live exercise with a configured [native research service](../../deploy/agent_server/README.md) and model budget. Save the workbook and start a native project chat with workbook access. Ask for an MAE comparison. After retrieval, use Additional instructions to ask the follow-up above. This may incur provider charges. The example combines both trials in one book and excludes private project history.
 
 ## Method and limits
 

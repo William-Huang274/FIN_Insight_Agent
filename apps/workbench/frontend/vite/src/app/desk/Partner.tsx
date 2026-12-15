@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {Route,Routes} from 'react-router'
 import {ArrowUpRight,BookOpen,Check,ChevronDown,ClipboardCheck,FilePlus2,FileSpreadsheet,History,Link2,Maximize2,MessageSquarePlus,PenLine,Plus,Sparkles,Target,Unlink,X} from 'lucide-react'
@@ -17,7 +18,7 @@ type Target={focus:Focus;file?:FileData;source?:Source}
 type Job=SavedTask&{mode:Mode;target?:Target}
 const empty:ChatStatus={thread:'',run:'',checkpoint:'',title:'',answer:'',answerId:'',busy:false,waiting:false,incomplete:false,project:''}
 const emptyWork=(p:string)=>pref(p)+'.partner'
-const modes:[Mode,string][]=[['talk','讨论'],['edit','修改选区'],['task','委托研究']]
+const modes:[Mode,string][]=[['talk',uiText("讨论")],['edit',uiText("修改选区")],['task',uiText("委托研究")]]
 export function contextFor(mode:Mode,bound?:Target){
   const selected=bound?.focus.selection
   const rule=mode==='edit'?'请给出可直接替换选区的结果。仅返回替换内容，不写解释。表格保持行列数，列用制表符分隔，行用换行分隔。没有依据请说明，不能编造。':
@@ -59,7 +60,7 @@ export default function Partner({focus,visible,close,onBusy}:Props){
     update(next);onBusy(next.busy||next.waiting)
   },[onBusy])
   function attach(s?:Focus){
-    if(!s){fail('请在工作区选中要提问的文字、单元格或幻灯片。');return}
+    if(!s){fail(uiText("请在工作区选中要提问的文字、单元格或幻灯片。"));return}
     const file=d.pool.cached(s.id)?.file
     const src=s.id.startsWith('source/')?d.materials.find(m=>keyOf(m)===s.id.slice(7)):undefined
     bind({focus:s,file,source:src})
@@ -73,10 +74,10 @@ export default function Partner({focus,visible,close,onBusy}:Props){
     try{
       const buf=d.pool.at(current.id)
       const file=await buf.load()
-      if(!file)throw Error('文件暂时不可用。')
+      if(!file)throw Error(uiText("文件暂时不可用。"))
       const text=await asText(file)
-      if(!text.trim())throw Error('当前文件暂无可附加的文字。')
-      attach({id:current.id,epoch:Date.now(),selection:{label:'当前文件可读内容',text}})
+      if(!text.trim())throw Error(uiText("当前文件暂无可附加的文字。"))
+      attach({id:current.id,epoch:Date.now(),selection:{label:uiText("当前文件可读内容"),text}})
       inspect(true)
     }catch(e){fail(textOf(e))}finally{wait(false)}
   }
@@ -119,7 +120,7 @@ export default function Partner({focus,visible,close,onBusy}:Props){
       if(restoredTask(taskKey)?.run===job.run)sessionStorage.removeItem(taskKey)
       setReady(asSource(item))
       state.current.notify('委托已完成，独立草稿已保存到「文件与成果」。')
-    }).catch(e=>fail('原回答仍在会话中。草稿未保存。'+textOf(e)))
+    }).catch(e=>fail(uiText("原回答仍在会话中。草稿未保存。")+textOf(e)))
   },[jobDone,job,chat.checkpoint,d.ro,d.pending,d.locked])
   const target=jobDone?job?.target:undefined
   const editable=!!target?.focus.selection.apply&&!d.ro&&applied!==chat.answerId
@@ -131,16 +132,16 @@ export default function Partner({focus,visible,close,onBusy}:Props){
     try{
       const live=b.get()
       if(live.conflict||live.error||live.file?.archived||live.saving||live.file?.data!==target.file.data||!live.file)
-        throw Error('目标已更新或关闭。请复制建议，重新选择并核对后再应用。')
+        throw Error(uiText("目标已更新或关闭。请复制建议，重新选择并核对后再应用。"))
       const dest=live.file
       s.selection.apply(candidate)
       const next=b.get().file
-      if(!next||dest.data===next.data)throw Error('选区没有产生更改，请检查目标后再试。')
+      if(!next||dest.data===next.data)throw Error(uiText("选区没有产生更改，请检查目标后再试。"))
       const source=answerSource(chat)
       b.stagedAI()
       b.change(next.data,{sources:addSource(next.sources,source)})
       d.open(dest)
-      d.notify('已经写入指定选区。请核对后在文件顶部保存修改。')
+      d.notify(uiText("已经写入指定选区。请核对后在文件顶部保存修改。"))
       used(chat.answerId);propose(null)
     }catch(e){fail(textOf(e))}finally{wait(false)}
   }
@@ -150,41 +151,41 @@ export default function Partner({focus,visible,close,onBusy}:Props){
   }
   const projectChats=d.materials.filter(m=>m.kind==='thread'&&m.locator==='conversation')
   return <>
-    <div className="adk-chathead"><Sparkles/><strong>研究助手</strong>
+    <div className="adk-chathead"><Sparkles/><strong>{uiText("研究助手")}</strong>
       <div className="adk-grow"/>
-      <Menu title="切换项目对话" align="right" variant="adk-icon" label={<History/>}>
-        <small>项目对话</small>{projectChats.map(m=><button key={m.id} disabled={inFlight} title={m.title} onClick={()=>chooseExisting(m.id)}><span className="adk-ellipsis">{m.title}</span></button>)}
-        {!projectChats.length&&<p>暂无已保存对话</p>}
+      <Menu title={uiText("切换项目对话")} align="right" variant="adk-icon" label={<History/>}>
+        <small>{uiText("项目对话")}</small>{projectChats.map(m=><button key={m.id} disabled={inFlight} title={m.title} onClick={()=>chooseExisting(m.id)}><span className="adk-ellipsis">{m.title}</span></button>)}
+        {!projectChats.length&&<p>{uiText("暂无已保存对话")}</p>}
       </Menu>
-      <button className="adk-btn adk-icon" title="开启新的项目对话" disabled={inFlight} onClick={()=>chooseExisting('')}><MessageSquarePlus/></button>
-      <a className="adk-btn adk-icon" title="独立窗口打开对话" href={thread?threadRow({...chat,thread}):'/workspace/assistant?workProject='+encodeURIComponent(p)} target="_blank" rel="noreferrer"><ArrowUpRight/></a>
-      <button className="adk-btn adk-icon" title="收起助手，继续后台任务" onClick={close}><X/></button>
+      <button className="adk-btn adk-icon" title={uiText("开启新的项目对话")} disabled={inFlight} onClick={()=>chooseExisting('')}><MessageSquarePlus/></button>
+      <a className="adk-btn adk-icon" title={uiText("独立窗口打开对话")} href={thread?threadRow({...chat,thread}):'/workspace/assistant?workProject='+encodeURIComponent(p)} target="_blank" rel="noreferrer"><ArrowUpRight/></a>
+      <button className="adk-btn adk-icon" title={uiText("收起助手，继续后台任务")} onClick={close}><X/></button>
     </div>
-    {d.ro?<p>当前项目已归档，请先恢复项目再开始研究。</p>:<>
+    {d.ro?<p>{uiText("当前项目已归档，请先恢复项目再开始研究。")}</p>:<>
       <section className="adk-controls">
         <div className="adk-row">
-          <Filter label="协作方式" items={modes} value={mode} onChange={v=>{
+          <Filter label={uiText("协作方式")} items={modes} value={mode} onChange={v=>{
             const value=v as Mode
             if(value==='edit'&&!available){
               const focus=d.latestSelection()
               if(focus?.selection.apply)attach(focus)
-              else{fail('请先选定文稿段落、表格范围或幻灯片文字，再选择修改选区。');return}
+              else{fail(uiText("请先选定文稿段落、表格范围或幻灯片文字，再选择修改选区。"));return}
             }
             select(value);fail('')
           }}/>
           <div className="adk-grow"/>
-          <Menu title="添加上下文" align="right" label={<><Plus/>附加</>}>
-            <button onClick={()=>attach(d.latestSelection())}>当前选区</button>
-            <button disabled={!current} onClick={()=>void entire()}>当前文件的文字和数据</button>
+          <Menu title={uiText("添加上下文")} align="right" label={<><Plus/>{uiText("附加")}</>}>
+            <button onClick={()=>attach(d.latestSelection())}>{uiText("当前选区")}</button>
+            <button disabled={!current} onClick={()=>void entire()}>{uiText("当前文件的文字和数据")}</button>
           </Menu>
         </div>
         {bound?<div className="adk-chip">
-          <button className="adk-line" onClick={()=>inspect(true)}><Link2/><span className="adk-ellipsis">{bound.focus.selection.label}</span><small>{bound.focus.selection.text.length.toLocaleString()} 字</small></button>
-          <button className="adk-btn adk-icon" title="移除附加内容" onClick={()=>{bind(undefined);if(mode==='edit')select('talk')}}><X/></button>
-        </div>:<small>未附加选区或文件 · {d.project.name}</small>}
-        {mode==='task'&&<small>发送后可以继续其他工作，完成后会另存为 AI 草稿。</small>}
-        {mode==='edit'&&<small>返回建议后可预览差异，确认修改仅作用于本次选区。</small>}
-        {context.length>15500&&<small className="adk-error">附加内容超过单轮上限，请缩小范围。</small>}
+          <button className="adk-line" onClick={()=>inspect(true)}><Link2/><span className="adk-ellipsis">{bound.focus.selection.label}</span><small>{bound.focus.selection.text.length.toLocaleString()}{" " + uiText("字")}</small></button>
+          <button className="adk-btn adk-icon" title={uiText("移除附加内容")} onClick={()=>{bind(undefined);if(mode==='edit')select('talk')}}><X/></button>
+        </div>:<small>{uiText("未附加选区或文件 ·") + " "}{d.project.name}</small>}
+        {mode==='task'&&<small>{uiText("发送后可以继续其他工作，完成后会另存为 AI 草稿。")}</small>}
+        {mode==='edit'&&<small>{uiText("返回建议后可预览差异，确认修改仅作用于本次选区。")}</small>}
+        {context.length>15500&&<small className="adk-error">{uiText("附加内容超过单轮上限，请缩小范围。")}</small>}
         {problem&&candidate==null&&<div className="adk-problem" role="alert">{problem}<button className="adk-btn adk-icon" onClick={()=>fail('')}><X/></button></div>}
       </section>
       <div className="adk-chat">
@@ -193,21 +194,21 @@ export default function Partner({focus,visible,close,onBusy}:Props){
         }/></Routes>
       </div>
       {completed&&<div className="adk-foottools">
-        {editable&&<button className="adk-btn adk-primary" onClick={()=>{propose(stripFence(chat.answer));fail('')}}><PenLine/>查看修改</button>}
-        {ready&&<button className="adk-btn adk-border" onClick={()=>d.go('record',ready.id)}>打开委托草稿</button>}
-        {(['document','claim','deck'] as const).map(k=><button key={k} className="adk-btn" onClick={()=>d.show(answerDraft(k))}>{k==='document'?'存为文稿':k==='claim'?'记录判断':'生成汇报草稿'}</button>)}
+        {editable&&<button className="adk-btn adk-primary" onClick={()=>{propose(stripFence(chat.answer));fail('')}}><PenLine/>{uiText("查看修改")}</button>}
+        {ready&&<button className="adk-btn adk-border" onClick={()=>d.go('record',ready.id)}>{uiText("打开委托草稿")}</button>}
+        {(['document','claim','deck'] as const).map(k=><button key={k} className="adk-btn" onClick={()=>d.show(answerDraft(k))}>{k==='document'?uiText("存为文稿"):k==='claim'?uiText("记录判断"):uiText("生成汇报草稿")}</button>)}
       </div>}
     </>}
-    {preview&&bound&&<Modal title="本轮附加内容" onClose={()=>inspect(false)}>
-      <div className="adk-form-body"><pre className="adk-diff">{context}</pre><small>发送问题时一同提交。项目会话仍按当前的历史设置和权限工作。</small></div></Modal>}
-    {candidate!=null&&target&&<Modal title="核对选区修改" wide onClose={()=>propose(null)}>
+    {preview&&bound&&<Modal title={uiText("本轮附加内容")} onClose={()=>inspect(false)}>
+      <div className="adk-form-body"><pre className="adk-diff">{context}</pre><small>{uiText("发送问题时一同提交。项目会话仍按当前的历史设置和权限工作。")}</small></div></Modal>}
+    {candidate!=null&&target&&<Modal title={uiText("核对选区修改")} wide onClose={()=>propose(null)}>
       <div className="adk-form-body"><h3>{target.file?.title} · {target.focus.selection.label}</h3>
         <TextDiff before={target.focus.selection.text} after={candidate}/>
-        <Field label="准备写入的内容"><Note label="准备写入的内容" value={candidate} onChange={propose} rows={6} max={50000}/></Field>
-        <small>应用后仍需在原文件确认保存。已采用的模型需记录调整依据。</small>
+        <Field label={uiText("准备写入的内容")}><Note label={uiText("准备写入的内容")} value={candidate} onChange={propose} rows={6} max={50000}/></Field>
+        <small>{uiText("应用后仍需在原文件确认保存。已采用的模型需记录调整依据。")}</small>
         {problem&&<div className="adk-problem" role="alert">{problem}</div>}
-        <div className="adk-row"><button className="adk-btn adk-primary" disabled={busy||!candidate.trim()} onClick={()=>void apply()}><Check/>仅应用到原选区</button>
-          <button className="adk-btn" onClick={()=>propose(null)}>取消</button></div>
+        <div className="adk-row"><button className="adk-btn adk-primary" disabled={busy||!candidate.trim()} onClick={()=>void apply()}><Check/>{uiText("仅应用到原选区")}</button>
+          <button className="adk-btn" onClick={()=>propose(null)}>{uiText("取消")}</button></div>
       </div></Modal>}
   </>
 }

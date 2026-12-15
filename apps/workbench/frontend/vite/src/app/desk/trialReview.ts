@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import Decimal from 'decimal.js'
 import {address,parseAddress} from './sheets/addresses'
 import {parseFormula} from './sheets/formulas'
@@ -8,9 +9,9 @@ import {readEntry,type Entry,type FileData,type Source} from './records'
 type Params={id:string;revision:number;sheet:string;review_id:string;start:string;end:string;actual:string;period:string;driver?:string;unit:string;reason:string;replacement:string}
 type Validation={source:Source;parameters:Params;thread:string;run:string}
 export const baseOf=(e:Entry)=>e.sources.find(s=>s.kind==='entry'&&s.digest&&s.version&&e.links.includes(s.id))
-const check=(ok:unknown)=>{if(!ok)throw Error('版本、公式或实绩与原回执不一致。请打开原件核对，重新回测后再评审。')}
+const check=(ok:unknown)=>{if(!ok)throw Error(uiText("版本、公式或实绩与原回执不一致。请打开原件核对，重新回测后再评审。"))}
 function numeric(x:unknown){
-  if(!Decimal.isDecimal(x)||!x.isFinite()||x.abs().gte('1e50'))throw Error('复验数据缺失或无法计算，未按零处理。')
+  if(!Decimal.isDecimal(x)||!x.isFinite()||x.abs().gte('1e50'))throw Error(uiText("复验数据缺失或无法计算，未按零处理。"))
   return x
 }
 function stats(xs:Decimal[]){

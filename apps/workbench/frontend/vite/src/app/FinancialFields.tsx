@@ -1,3 +1,4 @@
+import { uiText, displayLocale } from '../i18n/locale';
 import { useEffect, useRef, useState } from 'react';
 import {Panel as UsagePanel,Impact} from './ResearchContinuity';
 import { useSearchParams } from 'react-router';
@@ -107,7 +108,7 @@ type Draft = {
   document_revision: number;
   occurrence: number;
 };
-const kinds = { sec: 'SEC 披露', external: '第三方', assumption: '假设', formula: '计算与衍生' };
+const kinds = { sec: uiText("SEC 披露"), external: uiText("第三方"), assumption: uiText("假设"), formula: uiText("计算与衍生") };
 const cls = (r: Row) =>
   r.kind !== 'formula'
     ? kinds[r.kind]
@@ -116,7 +117,7 @@ const cls = (r: Row) =>
       : r.flags.includes('external')
         ? '含第三方的计算'
         : '披露值衍生';
-const fmt = (s: string) => Number(s).toLocaleString('zh-CN', { maximumFractionDigits: 6 });
+const fmt = (s: string) => Number(s).toLocaleString(displayLocale, { maximumFractionDigits: 6 });
 const val = (r: Row) => fmt(r.value) + ' ' + r.unit;
 const blank = (kind: Kind): Draft => ({
   kind,
@@ -153,7 +154,7 @@ export async function fieldNames(p: string, day: string, bring?: string | null):
       kind: 'field',
       id: r.id,
       revision: r.revision,
-      title: r.title + ' · ' + r.period + ' · ' + val(r) + (r.pending ? ' · 待复核' : ''),
+      title: r.title + ' · ' + r.period + ' · ' + val(r) + (r.pending ? (" " + uiText("· 待复核")) : ''),
     }));
 }
 export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boolean; managed?: boolean }) {
@@ -509,25 +510,21 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
     <div className={'ff' + (wide ? ' ff-wide' : '')}>
       <header>
         <div>
-          <h2>财务数据库</h2>
+          <h2>{uiText("财务数据库")}</h2>
           <small>
             {data ? (
-              <>
-                本项目 {rows.length} 项 · {rows.filter((x) => x.pending).length} 项待复核{' '}
+              <>{uiText("本项目") + " "}{rows.length}{" " + uiText("项 ·") + " "}{rows.filter((x) => x.pending).length}{" " + uiText("项待复核")}{' '}
                 {!data.public_unavailable && pub.options?.counts && (
-                  <>
-                    　公共库{' '}
+                  <>{uiText("公共库")}{' '}
                     {Object.values(pub.options.counts)
                       .reduce((a, b) => a + b, 0)
-                      .toLocaleString()}{' '}
-                    项（含原表）
-                  </>
+                      .toLocaleString()}{' '}{uiText("项（含原表）")}</>
                 )}
               </>
             ) : listError ? (
-              '目录读取失败'
+              uiText("目录读取失败")
             ) : (
-              '正在核对目录和来源权限…'
+              uiText("正在核对目录和来源权限…")
             )}
           </small>
         </div>
@@ -545,26 +542,18 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
           target="_blank"
           rel="noopener noreferrer"
         >
-          <ExternalLink />
-          独立窗口
-        </a>
+          <ExternalLink />{uiText("独立窗口")}</a>
         <button aria-pressed={wide} onClick={() => expand(!wide)}>
           {wide ? (
             <>
-              <Minimize />
-              退出全屏
-            </>
+              <Minimize />{uiText("退出全屏")}</>
           ) : (
             <>
-              <Maximize />
-              全屏
-            </>
+              <Maximize />{uiText("全屏")}</>
           )}
         </button></>}
         <button disabled={busy} onClick={() => tick((x) => x + 1)}>
-          <RefreshCw />
-          刷新
-        </button>
+          <RefreshCw />{uiText("刷新")}</button>
         {!ro && (
           <>
             <button
@@ -575,21 +564,13 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                 show(undefined);
               }}
             >
-              <Database />
-              同步 SEC
-            </button>
+              <Database />{uiText("同步 SEC")}</button>
             <button disabled={busy} onClick={() => begin('external')}>
-              <BookOpen />
-              第三方记录
-            </button>
+              <BookOpen />{uiText("第三方记录")}</button>
             <button disabled={busy} onClick={() => begin('assumption')}>
-              <Plus />
-              假设
-            </button>
+              <Plus />{uiText("假设")}</button>
             <button disabled={busy} className="ff-primary" onClick={() => begin('formula')}>
-              <Calculator />
-              新建公式
-            </button>
+              <Calculator />{uiText("新建公式")}</button>
           </>
         )}
       </header>
@@ -597,41 +578,35 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
       {info && <p role="status">{info}</p>}
       {listError && (
         <p role="alert">
-          {listError} <button onClick={() => tick((x) => x + 1)}>重新读取</button>
+          {listError} <button onClick={() => tick((x) => x + 1)}>{uiText("重新读取")}</button>
         </p>
       )}
       {!!data?.unavailable && (
-        <p role="alert">{data.unavailable} 项来源已撤销或暂时无法核对，相关结果已隐藏。</p>
+        <p role="alert">{data.unavailable}{" " + uiText("项来源已撤销或暂时无法核对，相关结果已隐藏。")}</p>
       )}
       {!!stale.length && (
         <details className="ff-alert">
-          <summary>{stale.length} 次研究读取过旧版，建议复核相关判断</summary>
+          <summary>{stale.length}{" " + uiText("次研究读取过旧版，建议复核相关判断")}</summary>
           {stale.map((x, i) => (
             <p key={i}>
               <button onClick={() => select(x)}>
                 {rows.find((y) => y.id === x.id)?.title} v{x.revision} → v{x.current}
-              </button>
-              　会话 {x.thread.slice(0, 8)} · 运行 {x.run.slice(0, 8) || '未记录编号'}
+              </button>{uiText("会话") + " "}{x.thread.slice(0, 8)}{" " + uiText("· 运行") + " "}{x.run.slice(0, 8) || uiText("未记录编号")}
             </p>
           ))}
         </details>
       )}
       <details className="ff-watch" hidden={!data}>
-        <summary>
-          跟踪判断 · {new Set(data?.notes.map((x) => x.id)).size} 项 ·{' '}
+        <summary>{uiText("跟踪判断 ·") + " "}{new Set(data?.notes.map((x) => x.id)).size}{" " + uiText("项 ·")}{' '}
           {data?.notes.filter((x, i, a) => x.stale && a.findIndex((y) => y.id === x.id) === i).length ||
-            0}{' '}
-          项待复核
-        </summary>
-        <small>
-          选择判断实际依赖的字段。字段更新后这里会提醒复核，旧判断仍可查看。记录只供本人核对。
-        </small>
+            0}{' '}{uiText("项待复核")}</summary>
+        <small>{uiText("选择判断实际依赖的字段。字段更新后这里会提醒复核，旧判断仍可查看。记录只供本人核对。")}</small>
         {data?.notes.map((n, i, a) => {
           const old = a.findIndex((y) => y.id === n.id) !== i;
           return (
             <article key={n.id + n.revision}>
               <b>
-                {old ? '历史' : n.stale ? '待复核' : '与所选版本同步'} · v{n.revision}
+                {old ? uiText("历史") : n.stale ? uiText("待复核") : uiText("与所选版本同步")} · v{n.revision}
               </b>
               <p>{n.text}</p>
               {n.refs.map((x) => (
@@ -649,27 +624,21 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                     write(n.text);
                     pin(n.refs.map((x) => x.id));
                   }}
-                >
-                  按最新字段复核
-                </button>
+                >{uiText("按最新字段复核")}</button>
               )}
             </article>
           );
         })}
         {!ro && (
           <fieldset disabled={busy || !data}>
-            <h3>{watch ? '复核判断并保留旧版' : '新建跟踪判断'}</h3>
-            <label>
-              判断或待验证条件
-              <input value={memo} maxLength={500} onChange={(e) => write(e.target.value)} />
+            <h3>{watch ? uiText("复核判断并保留旧版") : uiText("新建跟踪判断")}</h3>
+            <label>{uiText("判断或待验证条件")}<input value={memo} maxLength={500} onChange={(e) => write(e.target.value)} />
             </label>
-            <label>
-              添加依据
-              <select
+            <label>{uiText("添加依据")}<select
                 value=""
                 onChange={(e) => pin([...new Set([...pins, e.target.value])].filter(Boolean))}
               >
-                <option value="">选择当前字段</option>
+                <option value="">{uiText("选择当前字段")}</option>
                 {rows.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.title} · {x.period} · {val(x)}
@@ -681,7 +650,7 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
               const x = rows.find((y) => y.id === k);
               return (
                 <button key={k} onClick={() => pin(pins.filter((y) => y !== k))}>
-                  {x ? x.title + ' v' + x.revision + ' · ' + val(x) : '来源不可用'} ×
+                  {x ? x.title + ' v' + x.revision + ' · ' + val(x) : uiText("来源不可用")} ×
                 </button>
               );
             })}
@@ -702,9 +671,7 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                   say('已按所列版本保存跟踪判断。');
                 })
               }
-            >
-              保存跟踪判断
-            </button>
+            >{uiText("保存跟踪判断")}</button>
             {watch && (
               <button
                 onClick={() => {
@@ -712,9 +679,7 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                   write('');
                   pin([]);
                 }}
-              >
-                取消复核
-              </button>
+              >{uiText("取消复核")}</button>
             )}
           </fieldset>
         )}
@@ -738,22 +703,22 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
           more(8);
         }}
       />
-      {data?.public_pending && <small role="status">{pub.phase || "正在后台核验公共库"}，可先使用项目字段。</small>}
+      {data?.public_pending && <small role="status">{pub.phase || uiText("正在后台核验公共库")}{uiText("，可先使用项目字段。")}</small>}
       {data?.public_unavailable && (
-        <p role="alert">公共库暂不可用。当前仅能核对项目字段，请稍后刷新。</p>
+        <p role="alert">{uiText("公共库暂不可用。当前仅能核对项目字段，请稍后刷新。")}</p>
       )}
       <div className="ff-grid">
         <button className="ff-fold" aria-expanded={!collapsed} onClick={() => collapse(!collapsed)}>
-          {collapsed ? '展开字段目录' : '收起字段目录'}
+          {collapsed ? uiText("展开字段目录") : uiText("收起字段目录")}
         </button>
         <aside className={collapsed ? 'ff-collapsed' : undefined}>
-          {scope !== 'public' && <h3>本项目 {data ? selected.length : ''}</h3>}
+          {scope !== 'public' && <h3>{uiText("本项目") + " "}{data ? selected.length : ''}</h3>}
           {selected.slice(0, limit).map((x) => (
             <button key={x.id} aria-current={x.id === id} disabled={busy} onClick={() => select(x)}>
               <small>
                 {cls(x)}
                 {x.kind !== 'sec' && ' · v' + x.revision}
-                {x.pending ? ' · 待复核' : ''}
+                {x.pending ? (" " + uiText("· 待复核")) : ''}
               </small>
               <b>{x.title}</b>
               <small>
@@ -763,14 +728,14 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
               <strong>{val(x)}</strong>
             </button>
           ))}
-          {selected.length > limit && <button onClick={() => more(limit + 40)}>再看 40 项</button>}
-          {!selected.length && data && scope !== 'public' && <small>没有匹配的项目字段</small>}
+          {selected.length > limit && <button onClick={() => more(limit + 40)}>{uiText("再看 40 项")}</button>}
+          {!selected.length && data && scope !== 'public' && <small>{uiText("没有匹配的项目字段")}</small>}
           {data && !data.public_unavailable && <PublicList state={pub} pick={pick} active={publicId} />}
         </aside>
         <section key={id || publicId}>
           {importing ? (
             <fieldset disabled={busy}>
-              <h3>同步公司披露</h3>
+              <h3>{uiText("同步公司披露")}</h3>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -781,42 +746,31 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                       ticker: String(form.get('ticker')).toUpperCase(),
                       cik: form.get('cik'),
                     });
-                    if (x.status !== 'complete') throw Error('同步未完成 ' + (x.failure_code || ''));
+                    if (x.status !== 'complete') throw Error((uiText("同步未完成") + " ") + (x.failure_code || ''));
                     versionSet(x.version);
                     say(x.financial_index?.message || '申报快照已保存，映射字段已入库。');
                     tick((v) => v + 1);
                   });
                 }}
               >
-                <label>
-                  股票代码
-                  <input name="ticker" placeholder="GOOG" required />
+                <label>{uiText("股票代码")}<input name="ticker" placeholder="GOOG" required />
                 </label>
-                <label>
-                  十位 CIK
-                  <input name="cik" placeholder="0001652044" required pattern="[0-9]{10}" />
+                <label>{uiText("十位 CIK")}<input name="cik" placeholder="0001652044" required pattern="[0-9]{10}" />
                 </label>
-                <button>从 SEC 获取新版本</button>
+                <button>{uiText("从 SEC 获取新版本")}</button>
               </form>
-              <h3>从已保存的申报提取字段</h3>
-              <label>
-                项目快照
-                <select value={version} onChange={(e) => versionSet(e.target.value)}>
-                  <option value="">请选择</option>
+              <h3>{uiText("从已保存的申报提取字段")}</h3>
+              <label>{uiText("项目快照")}<select value={version} onChange={(e) => versionSet(e.target.value)}>
+                  <option value="">{uiText("请选择")}</option>
                   {data?.sources.map((x) => (
                     <option key={x.version} value={x.version}>
-                      {x.ticker} · {x.captured_at} · {x.indexed ? '已索引' : '可补录'}
+                      {x.ticker} · {x.captured_at} · {x.indexed ? uiText("已索引") : uiText("可补录")}
                     </option>
                   ))}
                 </select>
               </label>
-              <small>
-                默认读取营业收入、营业利润、经营现金和现金购建的标准标签。保留原始版本与期间。可另填
-                Alphabet 申报编号，从原件核对未付购建款扩展字段。
-              </small>
-              <label>
-                扩展字段申报编号（可空）
-                <input
+              <small>{uiText("默认读取营业收入、营业利润、经营现金和现金购建的标准标签。保留原始版本与期间。可另填 Alphabet 申报编号，从原件核对未付购建款扩展字段。")}</small>
+              <label>{uiText("扩展字段申报编号（可空）")}<input
                   value={acc}
                   onChange={(e) => accession(e.target.value)}
                   placeholder="0001652044-26-000084"
@@ -837,27 +791,23 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                     tick((v) => v + 1);
                   })
                 }
-              >
-                核对并入库
-              </button>{' '}
-              <button onClick={() => sync(false)}>返回</button>
+              >{uiText("核对并入库")}</button>{' '}
+              <button onClick={() => sync(false)}>{uiText("返回")}</button>
             </fieldset>
           ) : draft ? (
             <fieldset disabled={busy || !data}>
               <h3>
-                {draft.id ? '修订' : '新建'}
+                {draft.id ? uiText("修订") : uiText("新建")}
                 {kinds[draft.kind]}
               </h3>
-              {field('title', '名称')}
-              {field('period', '适用期间', '例如 2027E')}
-              {field('unit', '单位', '亿美元或倍')}
+              {field('title', uiText("名称"))}
+              {field('period', uiText("适用期间"), '例如 2027E')}
+              {field('unit', uiText("单位"), '亿美元或倍')}
               {draft.kind === 'assumption' ? (
-                field('value', '假设值（十进制）')
+                field('value', uiText("假设值（十进制）"))
               ) : draft.kind === 'external' ? (
                 <>
-                  <label>
-                    项目文件中的固定选段
-                    <select
+                  <label>{uiText("项目文件中的固定选段")}<select
                       value={draft.document || ''}
                       onChange={(e) =>
                         patch({
@@ -867,7 +817,7 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                         })
                       }
                     >
-                      <option value="">请选择已摘录的文件段落</option>
+                      <option value="">{uiText("请选择已摘录的文件段落")}</option>
                       {docs.map((x) => (
                         <option key={x.id} value={x.id}>
                           {x.title} v{x.revision}
@@ -877,26 +827,21 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                   </label>
                   {docStatus && <small>{docStatus}</small>}
                   <p>{docs.find((x) => x.id === draft.document)?.preview}</p>
-                  <a href={link(p, 'network')} target="_blank" rel="noreferrer">
-                    去证据网摘录文件 ↗
-                  </a>
-                  <label>
-                    选段中第几个数字（从 1 开始）
-                    <input
+                  <a href={link(p, 'network')} target="_blank" rel="noreferrer">{uiText("去证据网摘录文件 ↗")}</a>
+                  <label>{uiText("选段中第几个数字（从 1 开始）")}<input
                       type="number"
                       min={1}
                       value={draft.occurrence + 1}
                       onChange={(e) => patch({ occurrence: +e.target.value - 1 })}
                     />
                   </label>
-                  <small>请在预览核对原文、单位和正负号。新记录默认禁止 Agent 复用。</small>
+                  <small>{uiText("请在预览核对原文、单位和正负号。新记录默认禁止 Agent 复用。")}</small>
                 </>
               ) : (
                 <>
-                  {field('expression', '公式 · A 至 P、括号及四则运算')}
+                  {field('expression', uiText("公式 · A 至 P、括号及四则运算"))}
                   {slots(draft.expression).map((k) => (
-                    <label key={k}>
-                      输入 {k}
+                    <label key={k}>{uiText("输入") + " "}{k}
                       <select
                         value={draft.args[k] || ''}
                         onChange={(e) => {
@@ -907,7 +852,7 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                           });
                         }}
                       >
-                        <option value="">选择固定字段</option>
+                        <option value="">{uiText("选择固定字段")}</option>
                         {rows
                           .filter((x) => x.id !== draft.id)
                           .map((x) => (
@@ -918,30 +863,28 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                       </select>
                     </label>
                   ))}
-                  {field('comparison', '跨期或跨公司时说明比较口径')}
+                  {field('comparison', uiText("跨期或跨公司时说明比较口径"))}
                 </>
               )}
-              {field('reason', draft.id ? '本次修改的理由' : '依据、假设或计算用途')}
+              {field('reason', draft.id ? uiText("本次修改的理由") : uiText("依据、假设或计算用途"))}
               {preview && (
                 <div className="ff-result">
-                  <b>试算 · 尚未写入</b>
+                  <b>{uiText("试算 · 尚未写入")}</b>
                   {preview.map((x) => (
                     <p key={x.id}>
                       {x.title}　{x.previous != null ? fmt(x.previous) + ' → ' : ''}
-                      <strong>{val(x)}</strong> · {cls(x)} {!x.allowed && '· 限制复用'}
+                      <strong>{val(x)}</strong> · {cls(x)} {!x.allowed && uiText("· 限制复用")}
                       {x.source?.quote && <small>{x.source.quote}</small>}
                     </p>
                   ))}
                 </div>
               )}
-              <button onClick={() => submit(false)}>预览结果与影响</button>{' '}
-              <button className="ff-primary" disabled={!preview} onClick={() => submit(true)}>
-                确认保存
-              </button>{' '}
-              <button onClick={() => edit(undefined)}>取消</button>
+              <button onClick={() => submit(false)}>{uiText("预览结果与影响")}</button>{' '}
+              <button className="ff-primary" disabled={!preview} onClick={() => submit(true)}>{uiText("确认保存")}</button>{' '}
+              <button onClick={() => edit(undefined)}>{uiText("取消")}</button>
             </fieldset>
           ) : publicId && (!data || data.public_pending || data.public_unavailable) ? (
-            <p>{listError || (data?.public_unavailable ? '公共库暂不可用' : '正在核对项目权限…')}</p>
+            <p>{listError || (data?.public_unavailable ? uiText("公共库暂不可用") : uiText("正在核对项目权限…"))}</p>
           ) : publicId ? (
             <PublicDetail
               key={publicId + edition + (data?.release || '')}
@@ -955,14 +898,11 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
             <>
               {r.kind === 'sec' ? (
                 <header>
-                  <small>
-                    SEC 披露 · {meta?.fy ? 'FY ' + meta.fy : '财年未核定'} · {r.period}
+                  <small>{uiText("SEC 披露 ·") + " "}{meta?.fy ? 'FY ' + meta.fy : uiText("财年未核定")} · {r.period}
                   </small>
                   {changes.length > 1 && (
-                    <label>
-                      披露数值变化
-                      <select
-                        aria-label="查看披露变化"
+                    <label>{uiText("披露数值变化")}<select
+                        aria-label={uiText("查看披露变化")}
                         value={r.revision}
                         onChange={(e) => select({ id: r.id, revision: +e.target.value })}
                       >
@@ -972,7 +912,7 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                           </option>
                         ))}
                       </select>
-                      <small>数值有变化，是否重述请核对申报。</small>
+                      <small>{uiText("数值有变化，是否重述请核对申报。")}</small>
                     </label>
                   )}
                 </header>
@@ -980,13 +920,11 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                 <header>
                   <small>
                     {cls(r)} · {r.period} · v{r.revision}
-                    {current?.revision !== r.revision ? ' · 历史版' : ''}
+                    {current?.revision !== r.revision ? (" " + uiText("· 历史版")) : ''}
                   </small>
                   <label>
-                    <History />
-                    版本
-                    <select
-                      aria-label="查看历史版本"
+                    <History />{uiText("版本")}<select
+                      aria-label={uiText("查看历史版本")}
                       value={r.revision}
                       onChange={(e) => select({ id: r.id, revision: +e.target.value })}
                     >
@@ -1011,46 +949,43 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                 <strong title={r.value}>{val(r)}</strong>
                 {r.kind !== 'sec' && (
                   <small>
-                    <small title="未按展示精度舍入">
-                      记录值 {r.value} {r.unit}
+                    <small title={uiText("未按展示精度舍入")}>{uiText("记录值") + " "}{r.value} {r.unit}
                     </small>
-                    　{r.allowed ? '允许按指定版本复用' : '限制复用 · 请核对第三方输入'}
-                    {r.pending ? ' · 上游有变化，请复核' : ''}
+                    　{r.allowed ? uiText("允许按指定版本复用") : uiText("限制复用 · 请核对第三方输入")}
+                    {r.pending ? (" " + uiText("· 上游有变化，请复核")) : ''}
                   </small>
                 )}
               </div>
-              {r.base && <button onClick={() => select(r.base)}>查看建立情景时的原始版本 ↗</button>}
+              {r.base && <button onClick={() => select(r.base)}>{uiText("查看建立情景时的原始版本 ↗")}</button>}
               {r.inputs && (
                 <>
-                  <h3>公式输入</h3>
+                  <h3>{uiText("公式输入")}</h3>
                   {Object.entries(r.inputs).map(([k, x]) => (
                     <button key={k} onClick={() => select(x)}>
-                      {k}　{rows.find((y) => y.id === x.id)?.title || '输入'}
+                      {k}　{rows.find((y) => y.id === x.id)?.title || uiText("输入")}
                       {rows.find((y) => y.id === x.id)?.kind !== 'sec' && ' · v' + x.revision} ·{' '}
                       {r.receipt?.operands[k]?.value_decimal} ↗
                     </button>
                   ))}
-                  <small>算术已复算，财务口径需独立审阅。展示最多六位小数。</small>
+                  <small>{uiText("算术已复算，财务口径需独立审阅。展示最多六位小数。")}</small>
                 </>
               )}
               {r.kind === 'sec' && r.source ? (
                 <dl className="dc-meta">
-                  <dt>披露日期</dt>
+                  <dt>{uiText("披露日期")}</dt>
                   <dd>{r.source.filed}</dd>
-                  <dt>来源文件</dt>
+                  <dt>{uiText("来源文件")}</dt>
                   <dd>
-                    <a href={r.source.url} target="_blank" rel="noreferrer">
-                      查看原始材料 ↗
-                    </a>{' '}
+                    <a href={r.source.url} target="_blank" rel="noreferrer">{uiText("查看原始材料 ↗")}</a>{' '}
                     · {r.source.form}
                   </dd>
-                  <dt>科目</dt>
+                  <dt>{uiText("科目")}</dt>
                   <dd>{topic(r)}</dd>
                   {meta?.catalog && (
                     <>
-                      <dt>公共库</dt>
+                      <dt>{uiText("公共库")}</dt>
                       <dd>
-                        <button onClick={() => pick(meta.catalog!.key)}>查阅同口径披露</button>
+                        <button onClick={() => pick(meta.catalog!.key)}>{uiText("查阅同口径披露")}</button>
                       </dd>
                     </>
                   )}
@@ -1058,21 +993,18 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
               ) : (
                 r.source && (
                   <>
-                    <h3>原始依据</h3>
+                    <h3>{uiText("原始依据")}</h3>
                     <p>
                       {r.source.form} {r.source.accn} {r.source.filed} {r.source.quote}
                     </p>
-                    <p>
-                      原值 {r.source.raw} {r.source.raw_unit}　
-                      {r.source.conversion && '换算 ' + r.source.conversion}
+                    <p>{uiText("原值") + " "}{r.source.raw} {r.source.raw_unit}　
+                      {r.source.conversion && (uiText("换算") + " ") + r.source.conversion}
                     </p>
                     <small>{r.source.locator}</small>
-                    <a href={r.source.url} target="_blank" rel="noreferrer">
-                      查看原始材料 ↗
-                    </a>
+                    <a href={r.source.url} target="_blank" rel="noreferrer">{uiText("查看原始材料 ↗")}</a>
                     {r.source.sha256 && (
                       <details>
-                        <summary>来源版本与摘要</summary>
+                        <summary>{uiText("来源版本与摘要")}</summary>
                         <p>{r.source.version}</p>
                         <code>{r.source.sha256}</code>
                       </details>
@@ -1082,7 +1014,7 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
               )}
               {r.kind !== 'sec' && (
                 <>
-                  <h3>依据与修订</h3>
+                  <h3>{uiText("依据与修订")}</h3>
                   <p>{r.reason}</p>
                   {r.change !== r.reason && <p>{r.change}</p>}
                 </>
@@ -1091,28 +1023,26 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                 {!ro &&
                   current?.revision === r.revision &&
                   ['formula', 'assumption'].includes(r.kind) && (
-                    <button onClick={() => begin(r.kind, r)}>修订并保留原版</button>
+                    <button onClick={() => begin(r.kind, r)}>{uiText("修订并保留原版")}</button>
                   )}
-                {!ro && <button onClick={() => begin('assumption', r)}>另建情景假设</button>}
+                {!ro && <button onClick={() => begin('assumption', r)}>{uiText("另建情景假设")}</button>}
                 {!ro && r.kind === 'external' && (
                   <button disabled={busy} onClick={() => decision(r.allowed ? 'deny' : 'allow')}>
-                    {r.allowed ? '撤销此版复用' : '允许 Agent 复用此版'}
+                    {r.allowed ? uiText("撤销此版复用") : uiText("允许 Agent 复用此版")}
                   </button>
                 )}
                 {!ro && r.pending && current?.revision === r.revision && (
-                  <button disabled={busy} onClick={() => decision('review')}>
-                    已复核本项
-                  </button>
+                  <button disabled={busy} onClick={() => decision('review')}>{uiText("已复核本项")}</button>
                 )}
                 {r.allowed && !ro && (
                   <a href={carry(p, { kind: 'field', id: r.id, revision: r.revision })}>
-                    {r.kind === 'sec' ? '引用此项提问' : '按此版本提问'} <ArrowUpRight />
+                    {r.kind === 'sec' ? uiText("引用此项提问") : uiText("按此版本提问")} <ArrowUpRight />
                   </a>
                 )}
               </div>
               <details>
-                <summary>查看关联公式与使用记录</summary>
-                {!data && <small>正在核对关联公式和会话…</small>}
+                <summary>{uiText("查看关联公式与使用记录")}</summary>
+                {!data && <small>{uiText("正在核对关联公式和会话…")}</small>}
                 {rows
                   .filter((x) =>
                     Object.values(x.inputs || {}).some(
@@ -1122,35 +1052,33 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                   .map((x) => (
                     <button key={x.id} onClick={() => select(x)}>
                       {x.title} · v{x.revision}
-                      {x.pending ? ' · 待复核' : ''}
+                      {x.pending ? (" " + uiText("· 待复核")) : ''}
                     </button>
                   ))}
                 <Impact key={r.id+r.revision} p={p} kind="field" ident={r.id} revision={r.revision}/>
-                <UsagePanel p={p} kind="field" ident={r.id} title="哪些会话读取过这个字段 · 含历史版本"/>
-                <small>上方列出直接下游公式。历史回答保留发送时的版本。</small>
+                <UsagePanel p={p} kind="field" ident={r.id} title={uiText("哪些会话读取过这个字段 · 含历史版本")}/>
+                <small>{uiText("上方列出直接下游公式。历史回答保留发送时的版本。")}</small>
               </details>
             </>
           ) : (
             <div className="ff-empty" aria-live="polite">
               <Database />
               {listError ? (
-                <h3>请重新读取目录</h3>
+                <h3>{uiText("请重新读取目录")}</h3>
               ) : id && !result ? (
-                <h3>正在读取所选字段与历史版本…</h3>
+                <h3>{uiText("正在读取所选字段与历史版本…")}</h3>
               ) : id ? (
                 <>
-                  <h3>{result?.error ? '未能读取字段' : '该版本暂不可读'}</h3>
-                  <p>{result?.error || '请核对来源权限和版本。'}</p>
-                  <button onClick={() => tick((x) => x + 1)}>重新核对</button>
+                  <h3>{result?.error ? uiText("未能读取字段") : uiText("该版本暂不可读")}</h3>
+                  <p>{result?.error || uiText("请核对来源权限和版本。")}</p>
+                  <button onClick={() => tick((x) => x + 1)}>{uiText("重新核对")}</button>
                 </>
               ) : !data ? (
-                <h3>正在读取财务字段与公式…</h3>
+                <h3>{uiText("正在读取财务字段与公式…")}</h3>
               ) : (
                 <>
-                  <h3>按来源浏览</h3>
-                  <small>
-                    公共库为已发布快照，项目内可另有更新的披露。按文件或披露日查找时分别列出两边的记录。
-                  </small>
+                  <h3>{uiText("按来源浏览")}</h3>
+                  <small>{uiText("公共库为已发布快照，项目内可另有更新的披露。按文件或披露日查找时分别列出两边的记录。")}</small>
                   <div className="ff-groups">
                     {Object.entries(data.public_unavailable ? {} : pub.options?.counts || {}).map(
                       ([k, n]) => (
@@ -1168,10 +1096,8 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                       ),
                     )}
                   </div>
-                  <small>
-                    公共库按科目、期间、单位和口径归并，保留每次披露。全库查询中，与项目同口径同值的公开数字优先显示项目字段，可从详情查看公开披露。原文表格供核对，未逐格确认为财务事实。
-                  </small>
-                  <h3>匹配的记录</h3>
+                  <small>{uiText("公共库按科目、期间、单位和口径归并，保留每次披露。全库查询中，与项目同口径同值的公开数字优先显示项目字段，可从详情查看公开披露。原文表格供核对，未逐格确认为财务事实。")}</small>
+                  <h3>{uiText("匹配的记录")}</h3>
                   {data &&
                     !data.public_unavailable &&
                     pub.visible &&
@@ -1179,7 +1105,7 @@ export function FinancialFields({ p, ro, managed = false }: { p: string; ro: boo
                       <button key={x.key} className="ff-recent" onClick={() => pick(x.key, x.edition)}>
                         {x.issuer} ·{' '}
                         {x.kind === 'table'
-                          ? (x.form || '原文表格') + ' · 表内节选 ' + x.title
+                          ? (x.form || uiText("原文表格")) + (" " + uiText("· 表内节选") + " ") + x.title
                           : x.title}
                         <b>{x.end || x.day}</b>
                       </button>

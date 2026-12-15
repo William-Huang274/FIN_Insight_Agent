@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {useSyncExternalStore} from 'react'
 import type {Content,Figure} from './EditorBridge'
 import type {PublicationSheet} from './sheets/publication'
@@ -72,9 +73,9 @@ export class Buffer {
     while(this.pending)await this.pending
     const {file,dirty,conflict,appliedAI}=this.state
     if(!file||!dirty)return file
-    if(conflict)throw Error('存在版本冲突。请先另存或重新读取。')
-    if(file.state==='adopted'&&!options.confirm)throw Error('正式模型的修改需明确确认。')
-    if(appliedAI&&!options.confirm)throw Error('请确认本次 AI 修改。')
+    if(conflict)throw Error(uiText("存在版本冲突。请先另存或重新读取。"))
+    if(file.state==='adopted'&&!options.confirm)throw Error(uiText("正式模型的修改需明确确认。"))
+    if(appliedAI&&!options.confirm)throw Error(uiText("请确认本次 AI 修改。"))
     const body:Change={id:this.id,base:file.revision,card:cardOf(file),data:file.data,action:appliedAI?'assistant':'edit',...options}
     this.patch({saving:true,error:''})
     this.pending=save(this.pool.project,body).then(latest=>{
@@ -115,7 +116,7 @@ export class Buffers{
     const exact=(f:FileData)=>f.id===row.id&&f.revision===row.revision&&f.digest===row.digest&&f.kind===row.kind
     const item=state?.file&&!state.dirty&&!state.saving&&exact(state.file)?Promise.resolve(state.file):readEntry(this.project,row.id,row.revision)
     const job=item.then(file=>{
-      if(!exact(file))throw Error('版本已变化，请刷新项目。')
+      if(!exact(file))throw Error(uiText("版本已变化，请刷新项目。"))
       return make(file)
     }).catch(e=>{if(this.previews.get(key)===job)this.previews.delete(key);throw e})
     if(this.previews.size>=12)this.previews.delete(this.previews.keys().next().value!)

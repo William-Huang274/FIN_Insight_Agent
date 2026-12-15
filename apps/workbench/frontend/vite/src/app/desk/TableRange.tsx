@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import React from 'react';
 import type { TableSeed } from './EditorBridge';
 import type { PublicationSheet } from './sheets/publication';
@@ -76,28 +77,28 @@ export function TableRange({sheet, back, submit, busy, isDeck, study}: RangeMode
       const picked=sheet.links.filter((_,i)=>selectedLinks.includes(i));
       submit(picked.length ? {...table,sources:[...table.sources||[],...picked]} : table);
     }
-    catch(err){fail(err instanceof Error?err.message:'请重新选择数据区域。');}
+    catch(err){fail(err instanceof Error?err.message:uiText("请重新选择数据区域。"));}
   }
   return <form className="fp-range" onSubmit={insert}>
-    <div className="fp-range-row"><button className="fp-button" type="button" onClick={back}>{study?'取消':'返回素材'}</button>
+    <div className="fp-range-row"><button className="fp-button" type="button" onClick={back}>{study?uiText("取消"):uiText("返回素材")}</button>
       <strong>{sheet.book} · v{sheet.revision}</strong></div>
     <div className="fp-range-inputs">
-      <label>工作表区域<input value={draft} maxLength={28} aria-label="工作表区域" placeholder="A1:D5"
+      <label>{uiText("工作表区域")}<input value={draft} maxLength={28} aria-label={uiText("工作表区域")} placeholder="A1:D5"
         onChange={e=>move(e.target.value)} onFocus={e=>e.currentTarget.select()} aria-invalid={!valid}/></label>
-      <label>数据区<select value={sections.find(s=>s.location===location)?.location ?? (all===location?all:'')}
-        aria-label="快速选择数据区" onChange={e=>move(e.target.value)}>
-        <option value="" disabled>自选区域</option>
-        <option value={all}>整张表 · {all}</option>
+      <label>{uiText("数据区")}<select value={sections.find(s=>s.location===location)?.location ?? (all===location?all:'')}
+        aria-label={uiText("快速选择数据区")} onChange={e=>move(e.target.value)}>
+        <option value="" disabled>{uiText("自选区域")}</option>
+        <option value={all}>{uiText("整张表 ·") + " "}{all}</option>
         {sections.filter(s=>s.location!==all).map(s=><option key={s.location} value={s.location}>{s.name} · {s.location}</option>)}
       </select></label>
-      <label>数字格式<select value={raw?'raw':'display'} aria-label="插入数字格式" onChange={e=>precise(e.target.value==='raw')}>
-        <option value="display">沿用工作表</option><option value="raw">原始数值</option>
+      <label>{uiText("数字格式")}<select value={raw?'raw':'display'} aria-label={uiText("插入数字格式")} onChange={e=>precise(e.target.value==='raw')}>
+        <option value="display">{uiText("沿用工作表")}</option><option value="raw">{uiText("原始数值")}</option>
       </select></label>
     </div>
-    <label className="fp-range-row">表格标题<input value={title} onChange={e=>rename(e.target.value)} maxLength={180}
-      aria-label="插入表格标题" placeholder={sheet.name}/></label>
+    <label className="fp-range-row">{uiText("表格标题")}<input value={title} onChange={e=>rename(e.target.value)} maxLength={180}
+      aria-label={uiText("插入表格标题")} placeholder={sheet.name}/></label>
     {!!sheet.links.length&&<details className="fp-range-links">
-      <summary>附上原始资料链接 · 已选 {selectedLinks.length} / {sheet.links.length}</summary>
+      <summary>{uiText("附上原始资料链接 · 已选") + " "}{selectedLinks.length} / {sheet.links.length}</summary>
       <div>{sheet.links.map((s,i)=><label key={i} title={s.url}>
         <input type="checkbox" checked={selectedLinks.includes(i)}
           onChange={e=>pickLinks(e.target.checked?[...selectedLinks,i]:selectedLinks.filter(n=>n!==i))}/>
@@ -105,14 +106,14 @@ export function TableRange({sheet, back, submit, busy, isDeck, study}: RangeMode
       </label>)}</div>
     </details>}
     <div className="fp-range-row fp-help">
-      <span>{sheet.name} · 拖选单元格，或按住 Shift 点击终点。首行用作表头。</span>
-      {extent.bottom>=height&&<><button type="button" className="fp-button" disabled={!top} onClick={()=>shift(true,-1)}>上一组行</button>
-        <button type="button" className="fp-button" disabled={top+height>extent.bottom} onClick={()=>shift(true,1)}>下一组行</button></>}
-      {extent.right>=width&&<><button type="button" className="fp-button" disabled={!left} onClick={()=>shift(false,-1)}>上一组列</button>
-        <button type="button" className="fp-button" disabled={left+width>extent.right} onClick={()=>shift(false,1)}>下一组列</button></>}
+      <span>{sheet.name}{" " + uiText("· 拖选单元格，或按住 Shift 点击终点。首行用作表头。")}</span>
+      {extent.bottom>=height&&<><button type="button" className="fp-button" disabled={!top} onClick={()=>shift(true,-1)}>{uiText("上一组行")}</button>
+        <button type="button" className="fp-button" disabled={top+height>extent.bottom} onClick={()=>shift(true,1)}>{uiText("下一组行")}</button></>}
+      {extent.right>=width&&<><button type="button" className="fp-button" disabled={!left} onClick={()=>shift(false,-1)}>{uiText("上一组列")}</button>
+        <button type="button" className="fp-button" disabled={left+width>extent.right} onClick={()=>shift(false,1)}>{uiText("下一组列")}</button></>}
     </div>
     <div ref={viewport} className="fp-range-view" tabIndex={0}>
-      <table aria-label="工作表区域预览">
+      <table aria-label={uiText("工作表区域预览")}>
         <thead><tr><th scope="col"></th>{cols.map(c=><th key={c} scope="col">{columnName(c)}</th>)}</tr></thead>
         <tbody>{rows.map(r=><tr key={r}><th scope="row">{r+1}</th>
           {cols.map(c=>{
@@ -135,10 +136,9 @@ export function TableRange({sheet, back, submit, busy, isDeck, study}: RangeMode
       </table>
     </div>
     <div className="fp-range-row">
-      {error||!valid||large ? <span className="fp-error" role="alert">{error||(!valid?'请填写 '+all+' 内的连续区域。':'区域超过 3,000 格，请分段插入。')}</span>
-        : <span className="fp-help">{location} · {box!.bottom-box!.top+1} 行 × {box!.right-box!.left+1} 列
-            {isDeck&&(box!.bottom-box!.top>8||box!.right-box!.left>=7)?' · 将拆页并保留表头和首列':''}</span>}
-      <button type="submit" disabled={busy||!valid||large} className="fp-button fp-primary">{study?'应用到研究页':'插入选区'}</button>
+      {error||!valid||large ? <span className="fp-error" role="alert">{error||(!valid?(uiText("请填写") + " ")+all+(" " + uiText("内的连续区域。")):uiText("区域超过 3,000 格，请分段插入。"))}</span>
+        : <span className="fp-help">{location} · {box!.bottom-box!.top+1}{" " + uiText("行 ×") + " "}{box!.right-box!.left+1}{" " + uiText("列")}{isDeck&&(box!.bottom-box!.top>8||box!.right-box!.left>=7)?(" " + uiText("· 将拆页并保留表头和首列")):''}</span>}
+      <button type="submit" disabled={busy||!valid||large} className="fp-button fp-primary">{study?uiText("应用到研究页"):uiText("插入选区")}</button>
     </div>
   </form>;
 }

@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import { Client } from "@langchain/langgraph-sdk";
 import { submissionFetch } from './submissionFetch';
 
@@ -248,7 +249,7 @@ async function request<T>(url: string, body?: unknown): Promise<T> {
     throw new Error(
       typeof result.detail === "string"
         ? result.detail
-        : `请求未完成 (${response.status})`,
+        : uiText("请求未完成 ({0})", response.status),
     );
   return result as T;
 }
@@ -263,7 +264,7 @@ export const sessionsApi = {
       const items=[...byId.values()];
       onPage?.(items);
       if(page.length<50)return items;
-      if(byId.size===previous)throw Error('研究接口重复返回同一页，较早记录尚未读取。请刷新重试。');
+      if(byId.size===previous)throw Error(uiText("研究接口重复返回同一页，较早记录尚未读取。请刷新重试。"));
     }
   },
   create: (body: { desk_refs?:import("./desk").Ref[]; research_as_of?:string; reasoning_effort?:string; personal_project_id?:string; exclude_research_history?:boolean; sponsorship?: Sponsorship; mode?: "review" | "research"; title?: string; question?: string; defer_start?: boolean; studio_assistant_id?:string; execution?: ExecutionOptions; project_materials?:{project_id:string;document_ids:string[];sec_version?:string} } = {}) =>
@@ -276,7 +277,7 @@ export const sessionsApi = {
     const response = await fetch(`${base}/${id}/attachments`, { method: "POST", body: file,
       headers: { "X-Workbench-Request": "1", "X-Filename": encodeURIComponent(file.name), "Content-Type": "application/octet-stream" } });
     const value = await response.json();
-    if (!response.ok) throw new Error(typeof value.detail === "string" ? value.detail : "资料上传失败，研究尚未开始");
+    if (!response.ok) throw new Error(typeof value.detail === "string" ? value.detail : uiText("资料上传失败，研究尚未开始"));
     return value;
   },
   state: (id: string) => request<Session>(`${base}/${id}`),

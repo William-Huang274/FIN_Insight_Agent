@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import type { Content, TableSeed, TableSource } from '../EditorBridge';
 import { address, area, parseAddress, rangeName, region, type Bounds, type Point } from './addresses';
 import { calculate, display, isFormula, plain } from './calculation';
@@ -61,8 +62,8 @@ export function publicationSheets(data: Content, book: {id: string; title: strin
 
     function extract(box: Bounds, raw: boolean, title: string): TableSeed {
       if (box.top < 0 || box.left < 0 || box.bottom > extent.bottom || box.right > extent.right
-          || box.left > box.right || box.top > box.bottom) throw Error('请选择这张表内的连续区域。');
-      if (area(box) > 3000) throw Error('一次排版最多 3,000 格，请缩小区域或分段插入。');
+          || box.left > box.right || box.top > box.bottom) throw Error(uiText("请选择这张表内的连续区域。"));
+      if (area(box) > 3000) throw Error(uiText("一次排版最多 3,000 格，请缩小区域或分段插入。"));
       const sourceRange = rangeName(region(box));
       const rows: TableSeed['rows'] = [];
       const sourceCells: Record<string,TableSource> = {};
@@ -90,7 +91,7 @@ export function publicationSheets(data: Content, book: {id: string; title: strin
         }
         rows.push(row);
       }
-      if(!content)throw Error('所选区域没有可插入的内容。');
+      if(!content)throw Error(uiText("所选区域没有可插入的内容。"));
       return {title:title.trim() || sheet.name, sheetId:sheet.id, originId:book.id,
         originRevision:book.revision, sourceRange, rows, sourceCells, sources:[...sources.values()]};
     }

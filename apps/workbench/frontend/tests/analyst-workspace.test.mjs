@@ -1803,8 +1803,14 @@ test('research pages are editable, ordered and reversible and use one saved prev
 
 test('a delivery plan previews its editable checklist and the researcher may also start blank',async t=>{
   const {page:p,create,form}=await open(t);
-  await nav(p,'工作计划');
-  await button(visible(p),'新建工作').click();
+  const newAssignment=async()=>{
+    await nav(p,'工作计划');
+    // The overview has a button with the same name. Do not bind to it
+    // while navigation is still activating the work plan.
+    const plan=visible(p).filter({has:p.getByRole('heading',{name:'工作计划',exact:true})});
+    await button(plan,'新建工作').click();
+  };
+  await newAssignment();
   await button(form,'财报更新').click();
   await form.getByText(/和披露前预测差在哪里/).waitFor();
   await form.getByText('预览 5 个步骤',{exact:true}).click();
@@ -1812,8 +1818,7 @@ test('a delivery plan previews its editable checklist and the researcher may als
   const planned=await create('从季报拆解增量');
   assert.equal(planned.data.steps[1].label,'记录原预测与实际差额');
   assert.equal(planned.data.blocks.length,4);
-  await nav(p,'工作计划');
-  await button(visible(p),'新建工作').click();
+  await newAssignment();
   await button(form,'临时问答').click();
   await form.getByRole('checkbox',{name:/会前快答/}).uncheck();
   const blank=await create('临时回复');

@@ -16,7 +16,7 @@ const result={...call,event:'outcome',status:'success'};
 test('navigation, drafts, paginated discovery and reconnect use a single document and no writes',async()=>{
   const browser=await chromium.launch({channel:process.env.FINSIGHT_TEST_BROWSER||undefined});
   try{
-    const page=await browser.newPage({viewport:{width:1440,height:900}});
+    const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}});
     const errors=[],writes=[];
     let documents=0,identities=0;
     page.on('pageerror',e=>errors.push(e.message));

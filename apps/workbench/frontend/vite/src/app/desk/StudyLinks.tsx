@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {useMemo,useState} from 'react'
 import {ArrowDown,ArrowUp,X} from 'lucide-react'
 import {connected,type Block} from './organization'
@@ -33,13 +34,13 @@ export function StudyLinks({item,block,save,close}:Props){
   const total=scope==='source'?docs.length:pool.length
   const sources=keys.flatMap(k=>fixed.get(k)?[refOf(fixed.get(k)!)]:[])
   const full=new Set([...item.links,...value]).size>160||new Set([...item.sources.map(keyOf),...keys]).size>160
-  return <Modal title="选择展示内容" onClose={close} wide>
+  return <Modal title={uiText("选择展示内容")} onClose={close} wide>
     <div className="adk-form">
       <div className="adk-form-body">
-        <Filter label="组件类型" value={scope} onChange={k=>{select(k);more(50)}} items={[
-          ['all','工作台'],['metrics','图表和表格'],['reason','判断、预测和工作'],['files','文稿和对象'],['source','原始资料'],['web','添加网页'],
+        <Filter label={uiText("组件类型")} value={scope} onChange={k=>{select(k);more(50)}} items={[
+          ['all',uiText("工作台")],['metrics',uiText("图表和表格")],['reason',uiText("判断、预测和工作")],['files',uiText("文稿和对象")],['source',uiText("原始资料")],['web',uiText("添加网页")],
         ]}/>
-        {scope!=='web'&&<SearchBox label={scope==='source'?'查找资料、出处、日期或网址':'查找成果、预测、判断或工作'} value={filter} onChange={k=>{search(k);more(50)}}/>}
+        {scope!=='web'&&<SearchBox label={scope==='source'?uiText("查找资料、出处、日期或网址"):uiText("查找成果、预测、判断或工作")} value={filter} onChange={k=>{search(k);more(50)}}/>}
         <div className="adk-link-options">
           <div>
             <div hidden={scope!=='web'}>
@@ -54,35 +55,35 @@ export function StudyLinks({item,block,save,close}:Props){
             {docs.slice(0,limit).map(([k,s])=><PickButton key={k} icon={sourceIcon[s.kind]} title={s.title}
               active={keys.includes(k)} hint={sourceHint(s)}
               onPick={()=>choose(keys.includes(k)?keys.filter(v=>v!==k):[...keys,k])}/>)}
-            {scope!=='web'&&!total&&<Empty>没有找到匹配内容</Empty>}
-            {total>limit&&<button className="adk-btn adk-more" onClick={()=>more(limit+50)}>更多（剩 {total-limit}）</button>}
+            {scope!=='web'&&!total&&<Empty>{uiText("没有找到匹配内容")}</Empty>}
+            {total>limit&&<button className="adk-btn adk-more" onClick={()=>more(limit+50)}>{uiText("更多（剩") + " "}{total-limit}）</button>}
           </div>
           <div className="adk-chosen">
-            <strong>章节中的展示顺序</strong>
+            <strong>{uiText("章节中的展示顺序")}</strong>
             {value.map((id,i)=>{
-              const title=lookup.get(id)?.title||'项目中不可见的内容'
+              const title=lookup.get(id)?.title||uiText("项目中不可见的内容")
               return <div className="adk-row" key={id}>
                 <span className="adk-ellipsis" title={title}>{title}</span>
-                <button className="adk-btn adk-icon" title={'上移 '+title} disabled={!i} onClick={()=>set(arrange(value,i,-1))}><ArrowUp/></button>
-                <button className="adk-btn adk-icon" title={'下移 '+title} disabled={i===value.length-1} onClick={()=>set(arrange(value,i,1))}><ArrowDown/></button>
-                <button className="adk-btn adk-icon" title={'取消展示 '+title} onClick={()=>set(value.filter(v=>v!==id))}><X/></button>
+                <button className="adk-btn adk-icon" title={(uiText("上移") + " ")+title} disabled={!i} onClick={()=>set(arrange(value,i,-1))}><ArrowUp/></button>
+                <button className="adk-btn adk-icon" title={(uiText("下移") + " ")+title} disabled={i===value.length-1} onClick={()=>set(arrange(value,i,1))}><ArrowDown/></button>
+                <button className="adk-btn adk-icon" title={(uiText("取消展示") + " ")+title} onClick={()=>set(value.filter(v=>v!==id))}><X/></button>
               </div>
             })}
-            {keys.length>0&&<strong>固定在章节末尾的依据</strong>}
-            {keys.map((id,i)=><div key={id} className="adk-row"><span className="adk-ellipsis" title={fixed.get(id)?.locator}>{fixed.get(id)?.title||'原资料暂不可用'}</span>
+            {keys.length>0&&<strong>{uiText("固定在章节末尾的依据")}</strong>}
+            {keys.map((id,i)=><div key={id} className="adk-row"><span className="adk-ellipsis" title={fixed.get(id)?.locator}>{fixed.get(id)?.title||uiText("原资料暂不可用")}</span>
               {keys.length>1&&<>
-                <button className="adk-btn adk-icon" title={'上移依据 '+fixed.get(id)?.title} disabled={!i} onClick={()=>choose(arrange(keys,i,-1))}><ArrowUp/></button>
-                <button className="adk-btn adk-icon" title={'下移依据 '+fixed.get(id)?.title} disabled={i===keys.length-1} onClick={()=>choose(arrange(keys,i,1))}><ArrowDown/></button>
+                <button className="adk-btn adk-icon" title={(uiText("上移依据") + " ")+fixed.get(id)?.title} disabled={!i} onClick={()=>choose(arrange(keys,i,-1))}><ArrowUp/></button>
+                <button className="adk-btn adk-icon" title={(uiText("下移依据") + " ")+fixed.get(id)?.title} disabled={i===keys.length-1} onClick={()=>choose(arrange(keys,i,1))}><ArrowDown/></button>
               </>}
-              <button className="adk-btn adk-icon" title="取消展示此依据" onClick={()=>choose(keys.filter(v=>v!==id))}><X/></button></div>)}
-            {!value.length&&!keys.length&&<small>选择图表、工作簿、判断或原始依据，在章节正文后展示。</small>}
+              <button className="adk-btn adk-icon" title={uiText("取消展示此依据")} onClick={()=>choose(keys.filter(v=>v!==id))}><X/></button></div>)}
+            {!value.length&&!keys.length&&<small>{uiText("选择图表、工作簿、判断或原始依据，在章节正文后展示。")}</small>}
           </div>
         </div>
-        <small>工作台内容随已保存版本更新。项目资料按版本固定，网页保留链接和说明。移出本节后仍保留研究关联。</small>
+        <small>{uiText("工作台内容随已保存版本更新。项目资料按版本固定，网页保留链接和说明。移出本节后仍保留研究关联。")}</small>
       </div>
-      <footer>{editing?<span role="status">请先将网页加入本节，或清空网页输入。</span>:full?<span role="alert">每项研究最多关联 160 项工作和 160 份依据。</span>:<span>已选 {value.length+keys.length} 项</span>}
-        <button className="adk-btn" onClick={close}>取消</button>
-        <button className="adk-btn adk-primary" disabled={full||editing} onClick={()=>{save(value,keys,sources);close()}}>应用</button></footer>
+      <footer>{editing?<span role="status">{uiText("请先将网页加入本节，或清空网页输入。")}</span>:full?<span role="alert">{uiText("每项研究最多关联 160 项工作和 160 份依据。")}</span>:<span>{uiText("已选") + " "}{value.length+keys.length}{" " + uiText("项")}</span>}
+        <button className="adk-btn" onClick={close}>{uiText("取消")}</button>
+        <button className="adk-btn adk-primary" disabled={full||editing} onClick={()=>{save(value,keys,sources);close()}}>{uiText("应用")}</button></footer>
     </div>
   </Modal>
 }

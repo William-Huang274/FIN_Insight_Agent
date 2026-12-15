@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useRef,useState} from 'react'
 import {FileSpreadsheet,ExternalLink,X} from 'lucide-react'
 import {readEntry} from './desk/records'
@@ -8,7 +9,7 @@ type Pair={original:string;revised:string;index:number;actual:string;vertical:bo
 type Segment={comparison?:Pair;start:string;end:string;label:string;metrics:Record<string,string>;count?:number;vertical?:boolean;period?:string}
 export type BookRead={project:string;id:string;revision:number;digest:string;sheet:string;title:string;segments:Segment[]}
 export type Match={book:BookRead;parts:Segment[];reason:string}
-const names:Record<string,string>={mae:'平均绝对误差',rmse:'均方根误差',bias:'平均偏差',increase:'最差期绝对误差增量',worst_error:'最差期误差',worst_forecast:'最差期预测',value:'读取值'}
+const names:Record<string,string>={mae:uiText("平均绝对误差"),rmse:uiText("均方根误差"),bias:uiText("平均偏差"),increase:uiText("最差期绝对误差增量"),worst_error:uiText("最差期误差"),worst_forecast:uiText("最差期预测"),value:uiText("读取值")}
 function keys(part:Segment){
   const a=parseAddress(part.start),b=parseAddress(part.end)
   if(!a||!b||!valid(a)||!valid(b)||(a.r!==b.r&&a.c!==b.c))return []
@@ -101,22 +102,22 @@ export function ProofDialog({item,close}:{item:Match;close:()=>void}){
    return ()=>{alive=false;d.close()}
  },[b,parts])
  const href='/workspace/projects?'+new URLSearchParams({project:b.project,view:'studio',section:'source',id:'entry/'+b.id+'/'+b.revision})
- return <dialog ref={ref} className="wb-proof" aria-label="工作簿依据" onCancel={close}>
-   <header><div><strong>{b.title}</strong><small>{b.sheet} · 固定版本 v{b.revision}</small></div><button type="button" onClick={close} aria-label="关闭工作簿依据"><X size={18}/></button></header>
-   {failed?<p role="alert">无法核对原版本。请检查项目权限、文件状态和版本，未使用新版替代。</p>:!rows?<p role="status">正在核对版本和公式…</p>:<>
-    <p>{reason==='同值线索'?'按段落中的数字与本轮计算回执匹配，存在同值的可能，请核对口径。':reason==='单元格'?'段落提到了本轮读取的单元格。':'本轮工具读取的工作簿。'} 数值来自所选版本，不能据此确认整段判断。</p>
+ return <dialog ref={ref} className="wb-proof" aria-label={uiText("工作簿依据")} onCancel={close}>
+   <header><div><strong>{b.title}</strong><small>{b.sheet}{" " + uiText("· 固定版本 v")}{b.revision}</small></div><button type="button" onClick={close} aria-label={uiText("关闭工作簿依据")}><X size={18}/></button></header>
+   {failed?<p role="alert">{uiText("无法核对原版本。请检查项目权限、文件状态和版本，未使用新版替代。")}</p>:!rows?<p role="status">{uiText("正在核对版本和公式…")}</p>:<>
+    <p>{reason==='同值线索'?uiText("按段落中的数字与本轮计算回执匹配，存在同值的可能，请核对口径。"):reason==='单元格'?uiText("段落提到了本轮读取的单元格。"):uiText("本轮工具读取的工作簿。")}{" " + uiText("数值来自所选版本，不能据此确认整段判断。")}</p>
     {pair&&comp&&focus.every(k=>rows.has(k))&&<section className="wb-compare">
-      <strong>{pair.period} · 修改版偏差最大的期间</strong>
+      <strong>{pair.period}{" " + uiText("· 修改版偏差最大的期间")}</strong>
       <div>{focus.map((k,i)=><div key={k}><small>{['实际值','原版预测','修改版预测'][i]} · {k}</small><b>{rows.get(k)?.value}</b></div>)}</div>
-      <p>绝对误差变化 <b>{pair.metrics.increase}</b>　按工作表原单位，正值表示误差扩大。</p>
+      <p>{uiText("绝对误差变化") + " "}<b>{pair.metrics.increase}</b>{" " + uiText("按工作表原单位，正值表示误差扩大。")}</p>
     </section>}
-    <a href={href} target="_blank" rel="noreferrer">打开只读原版 <ExternalLink size={13}/></a>
+    <a href={href} target="_blank" rel="noreferrer">{uiText("打开只读原版") + " "}<ExternalLink size={13}/></a>
     {parts.map((part,i)=>{
       const addresses=keys(part),first=addresses[0]
       return <details key={i} open={i===0}>
        <summary>{part.label} · {first}{addresses.length>1?' – '+addresses.at(-1):''} {part.period}</summary>
        <div>{Object.entries(part.metrics).filter(([k])=>k!=='increase').map(([k,v])=><span key={k}>{names[k]||k} <b>{v}</b></span>)}</div>
-       <table><thead><tr><th>位置</th><th>值</th><th>公式或来源</th></tr></thead>
+       <table><thead><tr><th>{uiText("位置")}</th><th>{uiText("值")}</th><th>{uiText("公式或来源")}</th></tr></thead>
         <tbody>{addresses.map(key=>{const c=rows.get(key);return <tr className={focus.includes(key)?'wb-focus':''} key={key}><th>{key}</th><td>{c?.value??'—'}</td><td><code>{c?.formula||c?.source||'—'}</code></td></tr>})}</tbody></table>
       </details>
     })}

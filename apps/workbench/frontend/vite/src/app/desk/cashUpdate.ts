@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import Decimal from 'decimal.js'
 import {fmt,pair,parseSeries,positive,references,type CashRow} from './cashOutlook'
 import {asSource,today,validSourceUrl,type Entry,type Start,type Source} from './records'
@@ -17,9 +18,9 @@ function estimate(history:CashRow[],target:string){
 export function inspectUpdate(raw:string,anchor:string){
   const rows=parseSeries(raw)
   const i=rows.findIndex(r=>r.period===anchor)
-  if(i<3||i>=rows.length-1)throw Error('请选择已有四季记录、且至少还有一季新披露的基期。')
+  if(i<3||i>=rows.length-1)throw Error(uiText("请选择已有四季记录、且至少还有一季新披露的基期。"))
   const stamp=rows[i].date
-  if(rows.some((r,k)=>k&&rows[k-1].date>=r.date))throw Error('资料齐备日没有按季度递增，请核对补报、修订和实际可用时间。')
+  if(rows.some((r,k)=>k&&rows[k-1].date>=r.date))throw Error(uiText("资料齐备日没有按季度递增，请核对补报、修订和实际可用时间。"))
   const prior=total(rows.slice(i-3,i+1))
   const tests=rows.slice(i+1).map((actual,k)=>{
     const j=i+k+1,history=rows.slice(0,j)
@@ -46,9 +47,9 @@ export type Guidance={proceeds:string;annual:string;url:string}
 export function netCheck(r:Result,g:Guidance){
   if(!g.proceeds&&!g.annual&&!g.url)return ''
   const a=r.last.actual
-  if(!a.period.endsWith('Q3')||!r.next)throw Error('净额指引校验需三季报及完整的第四季模型基数。')
+  if(!a.period.endsWith('Q3')||!r.next)throw Error(uiText("净额指引校验需三季报及完整的第四季模型基数。"))
   if(!validSourceUrl(g.url)||![g.proceeds,g.annual].every(x=>/^\d{1,15}(\.\d{1,6})?$/.test(x)))
-    throw Error('请同时核对前三季累计处置与激励、全年净购建指引和披露网址。')
+    throw Error(uiText("请同时核对前三季累计处置与激励、全年净购建指引和披露网址。"))
   const paid=a.ytd.cap.minus(g.proceeds)
   const remaining=new D(g.annual).minus(paid)
   const oc=a.ytd.oc.plus(r.next.oc)
@@ -56,8 +57,8 @@ export function netCheck(r:Result,g:Guidance){
     '若全年净购建约为 '+fmt(new D(g.annual))+'，第四季隐含净购建约 '+fmt(remaining)+'。沿用经营现金试算，第四季净口径余量约 '+fmt(r.next.oc.minus(remaining))+'，全年约 '+fmt(oc.minus(g.annual))+'。',
     '要使毛购建模型与指引同时成立，第四季出售及激励回款需约 '+fmt(r.next.cap.minus(remaining))+'。这只是差额检验，不能当作回款预测。'].join(' ')
 }
-export const columns=['期间','单季经营现金','单季购建','单季余量','平衡门槛¹','滚动四季余量']
-export const drivers=['期间','模型余量','实际余量','偏差','经营现金贡献','购建贡献','去年同季余量']
+export const columns=[uiText("期间"),uiText("单季经营现金"),uiText("单季购建"),uiText("单季余量"),uiText("平衡门槛¹"),uiText("滚动四季余量")]
+export const drivers=[uiText("期间"),uiText("模型余量"),uiText("实际余量"),uiText("偏差"),uiText("经营现金贡献"),uiText("购建贡献"),uiText("去年同季余量")]
 export const cashTable=(r:Result)=>r.tests.map(t=>[t.actual.period,...[t.actual.oc,t.actual.cap,t.actual.net,t.threshold,t.after].map(fmt)])
 export const errorTable=(r:Result)=>r.tests.map(t=>[t.actual.period,...[t.model?.net,t.actual.net,t.error,t.oc,t.cap,t.model?.same.net].map(n=>n?fmt(n):'—')])
 const table=(head:string[],rows:string[][])=>[head,head.map(()=>'---'),...rows].map(x=>'| '+x.join(' | ')+' |').join('\n')
@@ -66,7 +67,7 @@ export function eventSource(event:UpdateEvent,stamp:string):Source|undefined{
   if(!event.date&&!event.url&&!event.note.trim())return
   const {date,url,note}=event
   if(!validSourceUrl(url)||!note.trim()||!date||date<=stamp||date>today()||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)
-    throw Error('补充事件请填写基期披露后、截至今天的公开日期、原件网址和影响说明。')
+    throw Error(uiText("补充事件请填写基期披露后、截至今天的公开日期、原件网址和影响说明。"))
   return {kind:'web',title:date+' · '+note.trim().slice(0,72),id:crypto.randomUUID(),url,period:date,locator:note.trim()}
 }
 export function buildUpdate(r:Result,name:string,original:Entry,linked:Entry[],event:UpdateEvent,opinion:string,manual:boolean,g:Guidance):Start{
@@ -75,7 +76,7 @@ export function buildUpdate(r:Result,name:string,original:Entry,linked:Entry[],e
   const refs=[asSource(original),...linked.map(asSource),...references(name,r.rows),...(extra?[extra]:[])]
   if(guidance)refs.push({kind:'web',title:name+' · 净购建指引核对',id:crypto.randomUUID(),period:r.last.actual.period,url:g.url,locator:guidance})
   const next=r.next,old=original.next_check||original.forecast?.next_check
-  const title=name+'｜'+r.last.actual.period+' 扩建现金复核与下一季门槛'
+  const title=name+'｜'+r.last.actual.period+(" " + uiText("扩建现金复核与下一季门槛"))
   const markdown=[
     r.brief,scope,'**原判断与检验范围**　'+original.title+' · v'+original.revision+'。基期 '+r.anchor+'，资料齐备日 '+r.stamp+'。最新原表 '+r.last.actual.date+'。'+(manual?'使用手工输入，需对照原件。':'使用数据库自然年累计首报。')+'历史回放，不能计为披露前的实盘预测。',
     original.brief,old?'原先待核对　'+old:'',

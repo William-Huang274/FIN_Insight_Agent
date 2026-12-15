@@ -1,17 +1,18 @@
+import { uiText } from '../i18n/locale';
 import type { Resolved } from '../api/desk';
 import {ReadableCopy} from './ResearchMarkdown';
 const labels: Record<string, string> = {
-  ocf: '经营现金流',
-  capex: '购建支出',
-  ocf_growth: '经营现金流增速',
-  capex_growth: '购建支出增速',
-  coverage: '覆盖倍数',
-  gap: '剩余现金',
-  open: '待核对',
-  watching: '跟踪中',
-  verified: '已验证',
-  rejected: '已否定',
-  closed: '已关闭',
+  ocf: uiText("经营现金流"),
+  capex: uiText("购建支出"),
+  ocf_growth: uiText("经营现金流增速"),
+  capex_growth: uiText("购建支出增速"),
+  coverage: uiText("覆盖倍数"),
+  gap: uiText("剩余现金"),
+  open: uiText("待核对"),
+  watching: uiText("跟踪中"),
+  verified: uiText("已验证"),
+  rejected: uiText("已否定"),
+  closed: uiText("已关闭"),
 };
 function origin(project: string, url: string) {
   try {
@@ -33,7 +34,7 @@ export function VersionText({ row, project }: { row: Resolved; project: string }
     original = <p style={{ whiteSpace: 'pre-wrap' }}>{row.text}</p>;
   function body() {
     if (row.kind === 'item') return <ReadableCopy text={row.text}/>;
-    if(row.kind==='field'){try{const v=JSON.parse(row.text);return <>{v.records.map((x:any)=><p key={x.id+x.revision}><b>{x.title} · v{x.revision}</b>　{x.period}　{x.value} {x.unit}<br/>{x.expression} {x.reason}</p>)}<small>{v.notice}</small><details><summary>完整输入与来源</summary>{original}</details></>}catch{return original}}
+    if(row.kind==='field'){try{const v=JSON.parse(row.text);return <>{v.records.map((x:any)=><p key={x.id+x.revision}><b>{x.title} · v{x.revision}</b>　{x.period}　{x.value} {x.unit}<br/>{x.expression} {x.reason}</p>)}<small>{v.notice}</small><details><summary>{uiText("完整输入与来源")}</summary>{original}</details></>}catch{return original}}
     try {
       const v = JSON.parse(row.text),
         q = row.kind === 'question' ? v : v.question;
@@ -47,14 +48,14 @@ export function VersionText({ row, project }: { row: Resolved; project: string }
               </strong>
               <p>{str(q.hypothesis)}</p>
               {Array.isArray(q.conditions) &&
-                q.conditions.map((x: unknown, i: number) => <p key={i}>核对条件 · {str(x)}</p>)}
-              {q.review_on && <small>复查日 · {str(q.review_on)}</small>}
+                q.conditions.map((x: unknown, i: number) => <p key={i}>{uiText("核对条件 ·") + " "}{str(x)}</p>)}
+              {q.review_on && <small>{uiText("复查日 ·") + " "}{str(q.review_on)}</small>}
             </>
           )}
           {row.kind === 'model' && (
             <>
               <strong>
-                {str(v.period)} 情景假设 · {str(v.unit)}
+                {str(v.period)}{" " + uiText("情景假设 ·") + " "}{str(v.unit)}
               </strong>
               {v.parameters.map((a: Record<string, unknown>) => (
                 <p key={str(a.key)}>
@@ -63,24 +64,22 @@ export function VersionText({ row, project }: { row: Resolved; project: string }
                 </p>
               ))}
               {Object.entries(v.results || {}).map(([k, value]) => (
-                <p key={k}>
-                  测算 · {labels[k] || k} {value == null ? '无法计算' : str(value)}{' '}
-                  {k === 'coverage' ? '倍' : str(v.unit)}
+                <p key={k}>{uiText("测算 ·") + " "}{labels[k] || k} {value == null ? uiText("无法计算") : str(value)}{' '}
+                  {k === 'coverage' ? uiText("倍") : str(v.unit)}
                 </p>
               ))}
               {(v.source_excerpts || []).map((a: Record<string, unknown>, i: number) => (
                 <details key={i}>
-                  <summary>
-                    依据 · {str(a.title)} · v{String(a.item_revision)}
+                  <summary>{uiText("依据 ·") + " "}{str(a.title)} · v{String(a.item_revision)}
                   </summary>
                   <ReadableCopy text={str(a.text)}/>
                 </details>
               ))}
             </>
           )}
-          {v.reason && <p>版本说明 · {str(v.reason)}</p>}
+          {v.reason && <p>{uiText("版本说明 ·") + " "}{str(v.reason)}</p>}
           <details>
-            <summary>查看带入的完整记录</summary>
+            <summary>{uiText("查看带入的完整记录")}</summary>
             {original}
           </details>
         </>
@@ -93,9 +92,7 @@ export function VersionText({ row, project }: { row: Resolved; project: string }
     <div className="version-body">
       {body()}
       {url && (
-        <a href={url} target="_blank" rel="noopener noreferrer">
-          在工作台查看 ↗
-        </a>
+        <a href={url} target="_blank" rel="noopener noreferrer">{uiText("在工作台查看 ↗")}</a>
       )}
     </div>
   );

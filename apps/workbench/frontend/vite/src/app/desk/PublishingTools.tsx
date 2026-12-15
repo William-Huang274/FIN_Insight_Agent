@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import { TableRange } from './TableRange';
 import { ExtraMedia } from './MediaContext';
 import React from 'react';
@@ -30,7 +31,7 @@ export function Dialog({title, close, children, kind = ''}: {
     onCancel={e => {e.preventDefault(); close();}}
     onMouseDown={e => {if (e.target === e.currentTarget) close();}}>
     <div className="fp-dialog-body">
-      <div className="fp-heading"><strong>{title}</strong><Tool icon={X} label="关闭对话框" action={close}/></div>
+      <div className="fp-heading"><strong>{title}</strong><Tool icon={X} label={uiText("关闭对话框")} action={close}/></div>
       {children}
     </div>
   </dialog>;
@@ -49,18 +50,18 @@ export function download(name: string, extension: string, file: Blob) {
 
 export function checkSize(data: unknown) {
   if (new Blob([JSON.stringify(data)]).size > 16 * 1024 * 1024 - 8192) {
-    throw new Error('总大小将超过 16 MiB，请压缩图片或拆成多个文件。');
+    throw new Error(uiText("总大小将超过 16 MiB，请压缩图片或拆成多个文件。"));
   }
 }
 
 export function imageSize(src: string): Promise<{width: number; height: number}> {
   return new Promise((resolve, reject) => {
     const local = imageData(src);
-    const invalid = () => reject(new Error('图片无效，请选择可读取的 PNG 或 JPEG 文件。'));
+    const invalid = () => reject(new Error(uiText("图片无效，请选择可读取的 PNG 或 JPEG 文件。")));
     if (!local) {invalid(); return;}
     const image = new Image();
     image.onload = () => {
-      if (image.naturalWidth * image.naturalHeight > 30000000) reject(new Error('图片分辨率过大，请缩小后再试。'));
+      if (image.naturalWidth * image.naturalHeight > 30000000) reject(new Error(uiText("图片分辨率过大，请缩小后再试。")));
       else resolve({width: image.naturalWidth, height: image.naturalHeight});
     };
     image.onerror = invalid;
@@ -69,11 +70,11 @@ export function imageSize(src: string): Promise<{width: number; height: number}>
 }
 
 export async function localFigure(file: File): Promise<Figure> {
-  if (file.size > 8 * 1024 * 1024) throw new Error('单张图片最大 8 MiB，请先压缩。');
+  if (file.size > 8 * 1024 * 1024) throw new Error(uiText("单张图片最大 8 MiB，请先压缩。"));
   const png = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('图片读取失败。'));
+    reader.onerror = () => reject(new Error(uiText("图片读取失败。")));
     reader.readAsDataURL(file);
   });
   await imageSize(png);
@@ -111,58 +112,56 @@ export function MediaPicker({figures, tables, insert, close, isDeck, replacing}:
       extra?.inserted('figure' in media ? media.figure : media.table);
       close();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '插入失败，请检查素材。');
+      setError(e instanceof Error ? e.message : uiText("插入失败，请检查素材。"));
     } finally {
       setBusy(false);
     }
   }
-  if(sheet)return <Dialog title="选择表格区域" close={close} kind="fp-range-dialog">
+  if(sheet)return <Dialog title={uiText("选择表格区域")} close={close} kind="fp-range-dialog">
     {error && <div role="alert" className="fp-error">{error}</div>}
     <TableRange key={sheet.key} sheet={sheet} back={()=>{open('');setError('');}}
       submit={table=>void choose({table})} isDeck={isDeck} busy={busy}/>
   </Dialog>;
-  return <Dialog title={replacing ? '替换图表与出处' : '插入图片或项目数据'} close={close} kind="fp-media-dialog">
-    {replacing ? <p className="fp-help">选择新图将同时替换原图和图注「{replacing}」。可以撤销。</p> : <>
-    <label className="fp-local"><FileImage size={18}/>本地图片
-      <input type="file" aria-label="选择本地图片" accept="image/png,image/jpeg" disabled={busy}
+  return <Dialog title={replacing ? uiText("替换图表与出处") : uiText("插入图片或项目数据")} close={close} kind="fp-media-dialog">
+    {replacing ? <p className="fp-help">{uiText("选择新图将同时替换原图和图注「")}{replacing}{uiText("」。可以撤销。")}</p> : <>
+    <label className="fp-local"><FileImage size={18}/>{uiText("本地图片")}<input type="file" aria-label={uiText("选择本地图片")} accept="image/png,image/jpeg" disabled={busy}
         onChange={e => {const file = e.target.files?.[0]; e.target.value = ''; if (file) void choose(file);}}/>
     </label>
-    <p className="fp-help">支持 PNG 和 JPEG，单张最大 8 MiB。{isDeck ? '大表会按行列拆页并保留表头。' : '项目数据按插入时的版本保存。'}</p>
+    <p className="fp-help">{uiText("支持 PNG 和 JPEG，单张最大 8 MiB。")}{isDeck ? uiText("大表会按行列拆页并保留表头。") : uiText("项目数据按插入时的版本保存。")}</p>
     </>}
     {error && <div role="alert" className="fp-error">{error}</div>}
-    {extra && !!entries.length && <label className="aw-field">从项目中读取
-      <select className="aw-input" disabled={busy} value="" onChange={e=>{
+    {extra && !!entries.length && <label className="aw-field">{uiText("从项目中读取")}<select className="aw-input" disabled={busy} value="" onChange={e=>{
         const row=entries.find(r=>r.id===e.target.value);
         if(!row)return;
         setBusy(true);setError('');
         extra.select(row).catch(err=>setError(err.message)).finally(()=>setBusy(false));
       }}>
-        <option value="">{replacing ? '选择图库里的图表…' : '选择已有工作簿或图表…'}</option>
+        <option value="">{replacing ? uiText("选择图库里的图表…") : uiText("选择已有工作簿或图表…")}</option>
         {entries.map(r=><option key={r.id} value={r.id}>{r.title} · v{r.revision}</option>)}
       </select>
     </label>}
     <div className="fp-media-list">
-      <strong><ChartColumn size={15}/>项目图表 · {figures.length + available}</strong>
-      {figures.length === 0 && <p className="fp-help">{available ? '从上方选择图表以预览并插入。' : '在工作簿中点击「加入图库」后，可在这里插入。'}</p>}
+      <strong><ChartColumn size={15}/>{uiText("项目图表 ·") + " "}{figures.length + available}</strong>
+      {figures.length === 0 && <p className="fp-help">{available ? uiText("从上方选择图表以预览并插入。") : uiText("在工作簿中点击「加入图库」后，可在这里插入。")}</p>}
       {figures.map((figure, i) => {
         const src = imageData(figure.png);
         return <button key={i} type="button" disabled={busy || !src} onClick={() => void choose({figure})}>
           {src && <img src={src} alt="" loading="lazy"/>}
-          <span>{figure.title}<small>{src ? figureCaption(figure) : '图片不可用'}</small></span>
+          <span>{figure.title}<small>{src ? figureCaption(figure) : uiText("图片不可用")}</small></span>
         </button>;
       })}
       {!replacing && <>
-      <strong><Table2 size={15}/>已读数据表 · {tables.length + sheets.length}</strong>
+      <strong><Table2 size={15}/>{uiText("已读数据表 ·") + " "}{tables.length + sheets.length}</strong>
       {sheets.map(t=><button key={t.key} type="button" disabled={busy} onClick={()=>{setError('');open(t.key);}}>
         <Table2 size={20}/><span>{t.book} / {t.name}
-          <small>v{t.revision} · {t.extent.bottom+1} 行 × {t.extent.right+1} 列　选择区域 →</small>
+          <small>v{t.revision} · {t.extent.bottom+1}{" " + uiText("行 ×") + " "}{t.extent.right+1}{" " + uiText("列　选择区域 →")}</small>
         </span>
       </button>)}
-      {tables.length + sheets.length === 0 && <p className="fp-help">{books ? '从上方选择工作簿以查看其中的数据表。' : '项目中暂无可用的数据表。'}</p>}
+      {tables.length + sheets.length === 0 && <p className="fp-help">{books ? uiText("从上方选择工作簿以查看其中的数据表。") : uiText("项目中暂无可用的数据表。")}</p>}
       {tables.map((table, i) => <button key={i} type="button" disabled={busy || !table.rows.length}
         onClick={() => void choose({table})}>
         <Table2 size={20}/><span>{table.title}
-          <small>{table.rows.length} 行 · {table.rows.reduce((max, r) => Math.max(max, r.length), 0)} 列　{table.rows[0]?.slice(0, 5).join('　')}</small>
+          <small>{table.rows.length}{" " + uiText("行 ·") + " "}{table.rows.reduce((max, r) => Math.max(max, r.length), 0)}{" " + uiText("列") + " "}{table.rows[0]?.slice(0, 5).join('　')}</small>
         </span>
       </button>)}
       </>}

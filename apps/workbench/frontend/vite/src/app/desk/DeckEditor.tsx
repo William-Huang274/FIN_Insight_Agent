@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import React from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Bold, ChartColumn, ChevronDown, ChevronUp,
@@ -26,9 +27,7 @@ function Draft(props: EditorProps) {
     try {return initialDeck(props.data, props.title);}
     catch {return null;}
   });
-  if (!initial) return <div className="fp-editor"><div className="fp-bar" role="alert">
-    部分页面无法读取。本次未进入编辑，请检查历史版本中的表格和图片。
-  </div></div>;
+  if (!initial) return <div className="fp-editor"><div className="fp-bar" role="alert">{uiText("部分页面无法读取。本次未进入编辑，请检查历史版本中的表格和图片。")}</div></div>;
   return <Studio initial={initial} {...props}/>;
 }
 
@@ -46,11 +45,11 @@ function Thumbnails({desk, readOnly}: {desk: Desk; readOnly: boolean}) {
     <div className="fp-rail-head">
       <span>{index + 1} / {deck.slides.length}</span>
       {!readOnly && <div>
-        <Tool label="上移一页" disabled={!index} action={() => move(index, index - 1)} icon={ArrowUp}/>
-        <Tool label="下移一页" disabled={index + 1 === deck.slides.length} action={() => move(index, index + 1)} icon={ArrowDown}/>
+        <Tool label={uiText("上移一页")} disabled={!index} action={() => move(index, index - 1)} icon={ArrowUp}/>
+        <Tool label={uiText("下移一页")} disabled={index + 1 === deck.slides.length} action={() => move(index, index + 1)} icon={ArrowDown}/>
       </div>}
     </div>
-    <div className="fp-thumbs" ref={rail} aria-label="幻灯片列表" role="navigation"
+    <div className="fp-thumbs" ref={rail} aria-label={uiText("幻灯片列表")} role="navigation"
       onKeyDown={e => {
         if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
           e.preventDefault();
@@ -60,7 +59,7 @@ function Thumbnails({desk, readOnly}: {desk: Desk; readOnly: boolean}) {
         }
       }}>
       {deck.slides.map((item, i) => <button type="button" key={item.id} aria-pressed={i === index}
-        aria-label={'选择第 ' + (i + 1) + ' 页'} title={item.title || '空白页'} onClick={() => go(i)}
+        aria-label={uiText("选择第 {0} 页",i+1)} title={item.title || uiText("空白页")} onClick={() => go(i)}
         className={target === i ? 'fp-drop' : ''} draggable={!readOnly}
         onDragStart={e => {
           dragged.current = i;
@@ -96,34 +95,34 @@ function Details({desk, readOnly, project}: {desk: Desk; readOnly: boolean; proj
   ];
   const area = (field: SlideField, label: string, placeholder: string, lines: number) =>
     <textarea key={field} value={slide[field] ?? ''} rows={lines} aria-label={label}
-      readOnly={readOnly} placeholder={readOnly ? '暂无' + label : placeholder}
+      readOnly={readOnly} placeholder={readOnly ? uiText("暂无") + label : placeholder}
       onChange={e => {edit(field, e.target.value); select(field, e.target.selectionStart, e.target.selectionEnd);}}
       onFocus={e => select(field, e.target.selectionStart, e.target.selectionEnd)}
       onSelect={e => select(field, e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}/>;
   return <div className="fp-detail">
     <div className="fp-detail-head">
-      {([['notes', '演讲者备注'], ['copy', '文案'], ['source', '来源与页眉']] as const).map(([key, label]) =>
+      {([['notes', uiText("演讲者备注")], ['copy', uiText("文案")], ['source', uiText("来源与页眉")]] as const).map(([key, label]) =>
         <button type="button" className="fp-tool" aria-pressed={visible && tab === key} key={key}
           onClick={() => {setTab(key); show(true);}}>{label}</button>)}
       <span className="fp-spacer"/>
       <span className="fp-help">16 ∶ 9</span>
-      <Tool icon={visible ? ChevronDown : ChevronUp} label={visible ? '收起详情' : '展开详情'} action={() => show(!visible)}/>
+      <Tool icon={visible ? ChevronDown : ChevronUp} label={visible ? uiText("收起详情") : uiText("展开详情")} action={() => show(!visible)}/>
     </div>
     {visible && <div className={'fp-detail-box fp-detail-' + tab}>
-      {tab === 'notes' && area('notes', '本页演讲者备注', '写下讲解要点，仅随 PowerPoint 备注导出', 3)}
+      {tab === 'notes' && area('notes', uiText("本页演讲者备注"), uiText("写下讲解要点，仅随 PowerPoint 备注导出"), 3)}
       {tab === 'copy' && <>
-        {area('title', '编辑标题', '标题', 2)}
-        {area('body', '编辑正文', '正文，换行分隔各项要点', 4)}
+        {area('title', uiText("编辑标题"), uiText("标题"), 2)}
+        {area('body', uiText("编辑正文"), uiText("正文，换行分隔各项要点"), 4)}
       </>}
       {tab === 'source' && <>
-        <label>栏目<input value={slide.series ?? ''} readOnly={readOnly} placeholder="研究简报" maxLength={36}
+        <label>{uiText("栏目")}<input value={slide.series ?? ''} readOnly={readOnly} placeholder={uiText("研究简报")} maxLength={36}
           onChange={e => desk.patch({series: e.target.value}, slide.id + ':series')}/></label>
-        {area('source', '补充来源', '补充原始出处、期间、单位和链接', 2)}
+        {area('source', uiText("补充来源"), uiText("补充原始出处、期间、单位和链接"), 2)}
         {!!links.length && <div className="fp-edition-links">
           {links.map(({label,url},i) => <a key={i} href={url} title={label} target="_blank" rel="noreferrer">{label}</a>)}
         </div>}
         {!!sources.length && <div className="fp-source-list">
-          {sources.map((s, i) => <div key={i}>原始来源 {i + 1}　{s}</div>)}
+          {sources.map((s, i) => <div key={i}>{uiText("原始来源") + " "}{i + 1}　{s}</div>)}
         </div>}
       </>}
     </div>}
@@ -172,75 +171,75 @@ function Studio(props: EditorProps & {initial: Deck}) {
       desk.duplicate();
     }
   }}>
-    <div className="fp-bar fp-deck-tools" role="toolbar" aria-label="演示工具">
+    <div className="fp-bar fp-deck-tools" role="toolbar" aria-label={uiText("演示工具")}>
       <div className="fp-group">
-        <Tool icon={PanelLeft} label="幻灯片列表" active={rail} action={() => setRail(!rail)}/>
+        <Tool icon={PanelLeft} label={uiText("幻灯片列表")} active={rail} action={() => setRail(!rail)}/>
         {!readOnly && <>
-          <Tool icon={Undo2} label="撤销" shortcut="Ctrl+Z" disabled={!desk.canUndo} action={() => desk.undo()}/>
-          <Tool icon={Redo2} label="重做" shortcut="Ctrl+Y" disabled={!desk.canRedo} action={() => desk.undo(true)}/>
+          <Tool icon={Undo2} label={uiText("撤销")} shortcut="Ctrl+Z" disabled={!desk.canUndo} action={() => desk.undo()}/>
+          <Tool icon={Redo2} label={uiText("重做")} shortcut="Ctrl+Y" disabled={!desk.canRedo} action={() => desk.undo(true)}/>
         </>}
       </div>
       {!readOnly && <>
         <div className="fp-group">
-          <Tool icon={Plus} label="新增幻灯片" shortcut="Ctrl+M" caption="新建页" action={desk.add}/>
-          <Tool icon={Copy} label="复制当前页" action={desk.duplicate}/>
-          <Tool icon={Trash2} label="删除当前页" action={desk.remove} disabled={blank}/>
+          <Tool icon={Plus} label={uiText("新增幻灯片")} shortcut="Ctrl+M" caption={uiText("新建页")} action={desk.add}/>
+          <Tool icon={Copy} label={uiText("复制当前页")} action={desk.duplicate}/>
+          <Tool icon={Trash2} label={uiText("删除当前页")} action={desk.remove} disabled={blank}/>
         </div>
         <div className="fp-group">
-          <Tool icon={LayoutPanelLeft} label="选择演示模板" caption="模板" action={() => setMode('templates')}/>
-          <Tool icon={ChartColumn} label="插入图片或项目数据" caption="图表与数据" action={() => setMode('media')}/>
-          <Tool icon={Table2} label="插入空白表格" action={() => setMode('table')}/>
+          <Tool icon={LayoutPanelLeft} label={uiText("选择演示模板")} caption={uiText("模板")} action={() => setMode('templates')}/>
+          <Tool icon={ChartColumn} label={uiText("插入图片或项目数据")} caption={uiText("图表与数据")} action={() => setMode('media')}/>
+          <Tool icon={Table2} label={uiText("插入空白表格")} action={() => setMode('table')}/>
         </div>
       </>}
       <div className="fp-spacer"/>
       <div className="fp-group">
-        <Tool icon={Sparkles} label="向 AI 提问或编辑选区" caption="AI" action={desk.ask}/>
-        <Tool icon={Play} label="从当前页放映" caption="放映" action={() => setMode('show')}/>
-        <Tool icon={Download} label="导出 PowerPoint" caption={busy ? '导出中' : 'PPTX'} primary disabled={busy} action={save}/>
+        <Tool icon={Sparkles} label={uiText("向 AI 提问或编辑选区")} caption="AI" action={desk.ask}/>
+        <Tool icon={Play} label={uiText("从当前页放映")} caption={uiText("放映")} action={() => setMode('show')}/>
+        <Tool icon={Download} label={uiText("导出 PowerPoint")} caption={busy ? uiText("导出中") : 'PPTX'} primary disabled={busy} action={save}/>
       </div>
     </div>
-    {!readOnly && <div className="fp-bar fp-layout-bar" role="toolbar" aria-label="幻灯片格式">
+    {!readOnly && <div className="fp-bar fp-layout-bar" role="toolbar" aria-label={uiText("幻灯片格式")}>
       <div className="fp-group">
-        <select value={slide.layout} title="页面版式" aria-label="页面版式"
+        <select value={slide.layout} title={uiText("页面版式")} aria-label={uiText("页面版式")}
           onChange={e => desk.patch({layout: e.target.value as Slide['layout']})}>
           {Object.entries(layouts).map(([key, label]) => <option value={key} key={key}
-            disabled={media && (key === 'cover' || key === 'section' || (key === 'analysis' && !!slide.table))}>{label}</option>)}
+            disabled={media && (key === 'cover' || key === 'section' || (key === 'analysis' && !!slide.table))}>{uiText(label)}</option>)}
         </select>
         <span className="fp-swatch" style={{background: themes[deck.theme].deep, borderColor: themes[deck.theme].light}}/>
-        <select title="整份主题" aria-label="整份主题" value={deck.theme} onChange={e => desk.setTheme(e.target.value as ThemeName)}>
-          {Object.entries(themes).map(([key, t]) => <option value={key} key={key}>{t.name}</option>)}
+        <select title={uiText("整份主题")} aria-label={uiText("整份主题")} value={deck.theme} onChange={e => desk.setTheme(e.target.value as ThemeName)}>
+          {Object.entries(themes).map(([key, t]) => <option value={key} key={key}>{uiText(t.name)}</option>)}
         </select>
       </div>
       <div className="fp-group">
-        <select title="正文最大字号" aria-label="正文最大字号" value={slide.size ?? ''}
+        <select title={uiText("正文最大字号")} aria-label={uiText("正文最大字号")} value={slide.size ?? ''}
           onChange={e => desk.patch({size: Number(e.target.value) || undefined})}>
-          <option value="">自动字号</option>
-          {[14, 16, 18, 20, 22, 24, 28, 32].map(n => <option key={n} value={Math.round(n * 4 / 3)}>{n} 磅</option>)}
+          <option value="">{uiText("自动字号")}</option>
+          {[14, 16, 18, 20, 22, 24, 28, 32].map(n => <option key={n} value={Math.round(n * 4 / 3)}>{n}{" " + uiText("磅")}</option>)}
         </select>
-        <Tool icon={Bold} label="正文加粗" active={!!slide.bold} action={() => desk.patch({bold: !slide.bold})}/>
-        <Tool icon={Italic} label="正文斜体" active={!!slide.italic} action={() => desk.patch({italic: !slide.italic})}/>
-        <Tool icon={List} label="正文项目符号" active={bullets} action={() => desk.patch({
+        <Tool icon={Bold} label={uiText("正文加粗")} active={!!slide.bold} action={() => desk.patch({bold: !slide.bold})}/>
+        <Tool icon={Italic} label={uiText("正文斜体")} active={!!slide.italic} action={() => desk.patch({italic: !slide.italic})}/>
+        <Tool icon={List} label={uiText("正文项目符号")} active={bullets} action={() => desk.patch({
           body: !slide.body ? '• ' : lines.map(line => !line.trim() ? line : bullets
             ? line.replace(/^•\s/, '') : /^•\s/.test(line) ? line : '• ' + line).join('\n')
         })}/>
-        {([['left', '左对齐', AlignLeft], ['center', '居中', AlignCenter], ['right', '右对齐', AlignRight]] as const).map(([key, label, icon]) =>
+        {([['left', uiText("左对齐"), AlignLeft], ['center', uiText("居中"), AlignCenter], ['right', uiText("右对齐"), AlignRight]] as const).map(([key, label, icon]) =>
           <Tool key={key} icon={icon} label={label} active={(slide.align ?? 'left') === key} action={() => desk.patch({align: key})}/>)}
       </div>
       {media && <div className="fp-group">
-        <Tool icon={PencilLine} label="编辑图表或表格" caption={slide.table ? '编辑表格' : '图表信息'} action={editMedia}/>
-        <Tool icon={X} label="移除图表或表格" action={() => desk.patch({
+        <Tool icon={PencilLine} label={uiText("编辑图表或表格")} caption={slide.table ? uiText("编辑表格") : uiText("图表信息")} action={editMedia}/>
+        <Tool icon={X} label={uiText("移除图表或表格")} action={() => desk.patch({
           figure: undefined, table: undefined, tableSlice: undefined, editedTable: undefined, layout: 'analysis',
         })}/>
       </div>}
       <span className="fp-spacer"/>
-      <span className="fp-help">第 {index + 1} / {deck.slides.length} 页</span>
+      <span className="fp-help">{uiText("第 {0} / {1} 页",index+1,deck.slides.length)}</span>
     </div>}
     <div className="fp-deck-layout">
       {rail && <Thumbnails readOnly={readOnly} desk={desk}/>}
       <div className="fp-center">
         {problem && <div className="fp-warning" role="alert">
           {problem}
-          {!readOnly && slidePlan(slide).body.overflow && <Tool icon={ListOrdered} label="拆分长文" caption="拆分长文" action={desk.split}/>}
+          {!readOnly && slidePlan(slide).body.overflow && <Tool icon={ListOrdered} label={uiText("拆分长文")} caption={uiText("拆分长文")} action={desk.split}/>}
         </div>}
         <div className="fp-stage">
           <div className="fp-canvas">

@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {useLocation,useNavigate} from 'react-router'
 import {ArrowUpRight,ChevronDown,ChevronLeft,ChevronRight,Columns2,FileSearch,Folder,Maximize2,Minimize2,PanelLeft,Plus,Rows2,Settings2,Sparkles,X} from 'lucide-react'
@@ -125,15 +126,15 @@ export function useTabLabel(windows:Windows){
     if(tab.screen==='source'){
       const s=windows.sources.get(tab.id)||d.materials.find(m=>keyOf(m)===tab.id)||referencedSource(tab.id,d.index)
       if(s)return [s.kind==='entry'?s.title+' · v'+s.version:s.title,sourceIcon[s.kind]]
-      return ['资料原文',FileSearch]
+      return [uiText("资料原文"),FileSearch]
     }
-    return labels[tab.screen]||['研究工作台',Folder]
+    return labels[tab.screen]||[uiText("研究工作台"),Folder]
   }
 }
 export function Divider({value,change,vertical=false,reverse=false,label,min=22,max=78,reset=50}:{value:number;change:(size:number)=>void;vertical?:boolean;reverse?:boolean;label:string;min?:number;max?:number;reset?:number}){
   const set=(n:number)=>change(Math.min(max,Math.max(min,Math.round(n))))
   return <div className={'adk-divider '+(vertical?'adk-horizontal':'adk-vertical')} role="separator" aria-label={label}
-    aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} aria-orientation={vertical?'horizontal':'vertical'} title={label+'，双击还原'}
+    aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} aria-orientation={vertical?'horizontal':'vertical'} title={label+uiText("，双击还原")}
     tabIndex={0} onKeyDown={e=>{
       const delta=({ArrowLeft:-2,ArrowUp:-2,ArrowRight:2,ArrowDown:2} as Record<string,number>)[e.key]
       if(delta){e.preventDefault();set(value+delta*(reverse?-1:1))}
@@ -161,25 +162,25 @@ export function TabBar({windows:w}:{windows:Windows}){
     try{
       const state=d.pool.cached(t.key)
       if(state?.dirty||state?.saving)await d.pool.at(t.key).flush()
-      if(d.pool.cached(t.key)?.dirty)throw Error('请先保存本次更改。')
+      if(d.pool.cached(t.key)?.dirty)throw Error(uiText("请先保存本次更改。"))
       w.closeTab(t.key)
       d.pool.close(t.key)
       d.noteSelection(t.key,null)
     }catch(e){w.pick(t);d.notify((e as Error).message)}
   }
   return <div className="adk-tabbar">
-    <div className="adk-tabstrip" role="tablist" aria-label="已打开的工作区" ref={ref} onWheel={e=>{
+    <div className="adk-tabstrip" role="tablist" aria-label={uiText("已打开的工作区")} ref={ref} onWheel={e=>{
       if(!e.deltaX&&e.currentTarget.scrollWidth>e.currentTarget.clientWidth)e.currentTarget.scrollLeft+=e.deltaY
     }}>{w.list.map(t=>{
       const [label,Glyph]=describe(t)
       return <div key={t.key} className={'adk-tab'+(t.key===w.active.key?' adk-current':w.anchor===t.key?' adk-reference':'')}>
         <button role="tab" aria-selected={t.key===w.active.key} title={label} onClick={()=>w.pick(t)}>
           <Glyph/><span className="adk-ellipsis">{label}</span></button>
-        {(w.list.length>1||t.screen!=='home')&&<button title={'关闭 '+label} aria-label={'关闭 '+label} onClick={()=>void close(t)}><X/></button>}
+        {(w.list.length>1||t.screen!=='home')&&<button title={(uiText("关闭") + " ")+label} aria-label={(uiText("关闭") + " ")+label} onClick={()=>void close(t)}><X/></button>}
       </div>
     })}</div>
-    <button className="adk-btn adk-icon" title="所有已打开的页面" onClick={()=>d.modal({mode:'tabs'})}><ChevronDown/></button>
-    {!d.ro&&<button className="adk-btn adk-icon" title="新建" onClick={()=>d.modal({mode:'create'})}><Plus/></button>}
+    <button className="adk-btn adk-icon" title={uiText("所有已打开的页面")} onClick={()=>d.modal({mode:'tabs'})}><ChevronDown/></button>
+    {!d.ro&&<button className="adk-btn adk-icon" title={uiText("新建")} onClick={()=>d.modal({mode:'create'})}><Plus/></button>}
   </div>
 }
 const libraryGroups=[['database','fields','quote','receipts'],['library','materials','archive','papers'],['models','scenarios','ongoing','network','memory','work','events','results','review']]
@@ -201,39 +202,39 @@ export function DeskHeader({windows:w,compact,collapse,assistant,busy}:{windows:
   },[full])
   const open='/workspace/projects'+w.active.search
   return <header className="adk-header" data-full={full}>
-    <button className="adk-btn adk-icon adk-collapse" onClick={collapse} title={compact?'展开左侧导航':'收起左侧导航'} aria-pressed={compact}>{compact?<PanelLeft/>:<PanelLeft/>}</button>
-    <Menu title="当前项目" label={<><Folder/><strong className="adk-ellipsis">{d.project.name}</strong><ChevronDown/></>} variant="adk-project">
-      <button onClick={()=>d.go('home')}>研究首页</button>
-      {destinations(['project','settings'])}<a href="/workspace/projects">切换或新建项目</a>
-      <hr/><button onClick={()=>d.modal({mode:'preferences'})}><Settings2/>整理偏好</button>
+    <button className="adk-btn adk-icon adk-collapse" onClick={collapse} title={compact?uiText("展开左侧导航"):uiText("收起左侧导航")} aria-pressed={compact}>{compact?<PanelLeft/>:<PanelLeft/>}</button>
+    <Menu title={uiText("当前项目")} label={<><Folder/><strong className="adk-ellipsis">{d.project.name}</strong><ChevronDown/></>} variant="adk-project">
+      <button onClick={()=>d.go('home')}>{uiText("研究首页")}</button>
+      {destinations(['project','settings'])}<a href="/workspace/projects">{uiText("切换或新建项目")}</a>
+      <hr/><button onClick={()=>d.modal({mode:'preferences'})}><Settings2/>{uiText("整理偏好")}</button>
     </Menu>
-    {d.ro&&<small>只读</small>}
+    {d.ro&&<small>{uiText("只读")}</small>}
     <div className="adk-headlinks">{destinations(['database','library','models'])}</div>
-    <Menu title="数据与资料" label={<>研究工具<ChevronDown/></>}>
+    <Menu title={uiText("数据与资料")} label={<>{uiText("研究工具")}<ChevronDown/></>}>
       {libraryGroups.map((g,i)=><div key={i} className="adk-menu-group">{destinations(g)}</div>)}
-      <hr/>{destinations(['researchRun','highlights'])}<a href="/workspace/assistant" target="_blank" rel="noreferrer">自由对话<ArrowUpRight/></a>
+      <hr/>{destinations(['researchRun','highlights'])}<a href="/workspace/assistant" target="_blank" rel="noreferrer">{uiText("自由对话")}<ArrowUpRight/></a>
     </Menu>
     <div className="adk-grow"/>
-    <button className="adk-btn adk-icon adk-full" title={full?'退出专注':'全屏工作台'} aria-pressed={full} onClick={()=>focus(!full)}>
+    <button className="adk-btn adk-icon adk-full" title={full?uiText("退出专注"):uiText("全屏工作台")} aria-pressed={full} onClick={()=>focus(!full)}>
       {full?<Minimize2/>:<Maximize2/>}
     </button>
-    <Menu title="分屏布局" align="right" variant={w.anchor?'adk-picked':''} label={<>{w.stacked?<Rows2/>:<Columns2/>}<span>分屏</span><ChevronDown/></>}>
-      {w.anchor&&<><button onClick={()=>w.changeSplit('',false)}>取消分屏</button>
-      <button onClick={()=>w.changeSplit(w.anchor,!w.stacked)}>{w.stacked?'改为左右分屏':'改为上下分屏'}</button><hr/></>}
-      <small>选择对照页</small>
+    <Menu title={uiText("分屏布局")} align="right" variant={w.anchor?'adk-picked':''} label={<>{w.stacked?<Rows2/>:<Columns2/>}<span>{uiText("分屏")}</span><ChevronDown/></>}>
+      {w.anchor&&<><button onClick={()=>w.changeSplit('',false)}>{uiText("取消分屏")}</button>
+      <button onClick={()=>w.changeSplit(w.anchor,!w.stacked)}>{w.stacked?uiText("改为左右分屏"):uiText("改为上下分屏")}</button><hr/></>}
+      <small>{uiText("选择对照页")}</small>
       {peers.map(t=>{
         const [title,Glyph]=describe(t)
         return <div className="adk-peer" key={t.key}>
           <button onClick={()=>w.changeSplit(t.key,false)} title={title}><Glyph/><span className="adk-ellipsis">{title}</span></button>
-          <button title={'左右分屏 '+title} onClick={()=>w.changeSplit(t.key,false)}><Columns2/></button>
-          <button title={'上下分屏 '+title} onClick={()=>w.changeSplit(t.key,true)}><Rows2/></button>
+          <button title={(uiText("左右分屏") + " ")+title} onClick={()=>w.changeSplit(t.key,false)}><Columns2/></button>
+          <button title={(uiText("上下分屏") + " ")+title} onClick={()=>w.changeSplit(t.key,true)}><Rows2/></button>
         </div>
       })}
-      {!peers.length&&<p>先打开另一份文件，或在右侧对照以下内容。</p>}
+      {!peers.length&&<p>{uiText("先打开另一份文件，或在右侧对照以下内容。")}</p>}
       {['database','files','research'].filter(t=>t!==w.active.screen&&!peers.some(i=>i.screen===t)).map(t=>
         <button key={t} onClick={()=>{w.changeSplit(w.active.key,false);d.go(t)}}><Columns2/>{labels[t][0]}</button>)}
-      <hr/><a href={open} target="_blank" rel="noreferrer" aria-label="在独立窗口打开当前工作"><ArrowUpRight/>独立窗口打开当前页</a>
+      <hr/><a href={open} target="_blank" rel="noreferrer" aria-label={uiText("在独立窗口打开当前工作")}><ArrowUpRight/>{uiText("独立窗口打开当前页")}</a>
     </Menu>
-    <button className={'adk-btn adk-ai-toggle'+(assistant?' adk-picked':'')} aria-pressed={assistant} title="AI 助手" onClick={d.assist}><Sparkles/><span>AI 助手</span>{busy&&<i/>}</button>
+    <button className={'adk-btn adk-ai-toggle'+(assistant?' adk-picked':'')} aria-pressed={assistant} title={uiText("AI 助手")} onClick={d.assist}><Sparkles/><span>{uiText("AI 助手")}</span>{busy&&<i/>}</button>
   </header>
 }

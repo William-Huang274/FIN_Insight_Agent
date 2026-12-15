@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import React from 'react';
 import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -91,16 +92,16 @@ export function FindBar({editor, close, readOnly}: {editor: Editor; close: () =>
       else replace(false);
     }
   }}>
-    <input ref={input} aria-label="查找内容" placeholder="查找" value={query} onChange={e => navigate(0, e.target.value)}/>
+    <input ref={input} aria-label={uiText("查找内容")} placeholder={uiText("查找")} value={query} onChange={e => navigate(0, e.target.value)}/>
     <span className="fp-help" aria-live="polite">{count ? active + 1 : 0} / {count}</span>
-    <Tool label="上一个匹配" icon={ChevronUp} action={() => navigate(active - 1)} disabled={!count}/>
-    <Tool label="下一个匹配" icon={ChevronDown} action={() => navigate(active + 1)} disabled={!count}/>
+    <Tool label={uiText("上一个匹配")} icon={ChevronUp} action={() => navigate(active - 1)} disabled={!count}/>
+    <Tool label={uiText("下一个匹配")} icon={ChevronDown} action={() => navigate(active + 1)} disabled={!count}/>
     {!readOnly && <>
-      <input aria-label="替换内容" placeholder="替换为" value={replacement} onChange={e => setReplacement(e.target.value)}/>
-      <button type="button" className="fp-button" disabled={!count} onClick={() => replace(false)}>替换</button>
-      <button type="button" className="fp-button" disabled={!count} onClick={() => replace(true)}>全部替换</button>
+      <input aria-label={uiText("替换内容")} placeholder={uiText("替换为")} value={replacement} onChange={e => setReplacement(e.target.value)}/>
+      <button type="button" className="fp-button" disabled={!count} onClick={() => replace(false)}>{uiText("替换")}</button>
+      <button type="button" className="fp-button" disabled={!count} onClick={() => replace(true)}>{uiText("全部替换")}</button>
     </>}
     <span className="fp-spacer"/>
-    <Tool label="关闭查找" icon={X} action={close}/>
+    <Tool label={uiText("关闭查找")} icon={X} action={close}/>
   </div>;
 }

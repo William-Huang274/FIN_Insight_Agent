@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import React from 'react';
 import { ChartColumn } from 'lucide-react';
 import type { TableSeed } from './EditorBridge';
@@ -49,8 +50,8 @@ function CanvasField({field, slide, area, color, input}: {
     input!.select(field, fieldNode.selectionStart, fieldNode.selectionEnd);
   }
   return <textarea className="fp-slide-text" style={styles} value={slide[field]} spellCheck={false}
-    aria-label={heading ? '幻灯片标题' : '幻灯片正文'}
-    placeholder={heading ? '输入标题' : '输入本页要点'}
+    aria-label={heading ? uiText("幻灯片标题") : uiText("幻灯片正文")}
+    placeholder={heading ? uiText("输入标题") : uiText("输入本页要点")}
     onChange={e => {input.edit(field, e.target.value); selection(e.target);}}
     onFocus={e => selection(e.target)} onSelect={e => selection(e.currentTarget)}
     onKeyDown={e => {
@@ -76,7 +77,7 @@ export const DeckCanvas = React.memo(function DeckCanvas({slide, index, count, t
   const image = slide.figure;
   const table = slide.table;
   const controls = input ? {
-    role: 'button', tabIndex: 0, 'aria-label': table ? '编辑幻灯片表格' : '编辑图表信息',
+    role: 'button', tabIndex: 0, 'aria-label': table ? uiText("编辑幻灯片表格") : uiText("编辑图表信息"),
     onClick: input.openMedia,
     onKeyDown: (e: React.KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {e.preventDefault(); input.openMedia();}
@@ -86,7 +87,7 @@ export const DeckCanvas = React.memo(function DeckCanvas({slide, index, count, t
     style={{background: plan.dark ? colors.deep : '#fff', '--slide-focus': accent} as React.CSSProperties}>
     <div style={{...place({x: 66, y: 44, w: 10, h: 20}), background: accent}}/>
     <div className="fp-slide-tag" style={{...place({...plan.marker, x: 90}), fontSize: px(18), color: accent}}>
-      {slide.series || '研究简报'}
+      {slide.series || uiText("研究简报")}
     </div>
     <div className="fp-slide-counter" style={{...place(plan.counter), fontSize: px(18), color: muted}}>{slideNumber(index, count)}</div>
     {plan.dark ? <>
@@ -98,8 +99,7 @@ export const DeckCanvas = React.memo(function DeckCanvas({slide, index, count, t
     <CanvasField field="body" slide={slide} area={plan.body} color={body} input={input}/>
     {!image && !table && slide.layout === 'evidence' && input &&
       <button className="fp-media-prompt" type="button" style={place(plan.media)} onClick={input.openMedia}>
-        <ChartColumn size={22}/>插入图表或项目数据
-      </button>}
+        <ChartColumn size={22}/>{uiText("插入图表或项目数据")}</button>}
     {(image || table) && <>
       <div className="fp-slide-media" style={place(plan.media)} {...controls}>
         {image && <img src={image.png} loading={thumbnail ? 'lazy' : 'eager'} alt={thumbnail ? '' : image.title}/>}

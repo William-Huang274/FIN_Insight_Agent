@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useRef,useState} from 'react'
 import {ChevronRight, X} from 'lucide-react'
 import {assetRequest} from '../api/assetWorkspace'
@@ -41,12 +42,12 @@ export function AnswerChanges({project,thread,message,text,latest,refresh,open}:
   const comparison=text.split(/(?<=[。！？])|\n/).map(s=>s.trim()).find(s=>
     s.length<=480&&/本轮(?:改变|修正|调整|改判)的是|相较上次.{0,48}(?:调整为|改为)|本轮判断由.{1,80}调整为/.test(s))
   const reason=comparison||value?.revisions.find(r=>r.rationale)?.rationale||value?.reason
-  return <div ref={anchor} className="ans-change">{error?<button onClick={()=>retry(i=>i+1)}>重新读取本轮底稿变化</button>:
-    (comparison||value?.revisions.length||value?.status)?<section aria-label="本轮判断变化">
-    <strong>{(value?.revisions.length||comparison)?'本轮判断变化':value?.status==='keep'?'本轮保留原判断':'本轮底稿'}</strong>
+  return <div ref={anchor} className="ans-change">{error?<button onClick={()=>retry(i=>i+1)}>{uiText("重新读取本轮底稿变化")}</button>:
+    (comparison||value?.revisions.length||value?.status)?<section aria-label={uiText("本轮判断变化")}>
+    <strong>{(value?.revisions.length||comparison)?uiText("本轮判断变化"):value?.status==='keep'?uiText("本轮保留原判断"):uiText("本轮底稿")}</strong>
     {reason&&<Markdown>{reason}</Markdown>}
     {value?.revisions.map(paper=><button className="ans-review-link" key={paper.pid} onClick={()=>open({project,thread,message,paper,writable:value.writable})}>
-      <span>{paper.title}</span><b>{paper.decisions?'查看 '+paper.total+' 处审阅记录':paper.total+' 处修改待审'}</b><ChevronRight size={15}/></button>)}
+      <span>{paper.title}</span><b>{paper.decisions?(uiText("查看") + " ")+paper.total+(" " + uiText("处审阅记录")):paper.total+(" " + uiText("处修改待审"))}</b><ChevronRight size={15}/></button>)}
     </section>:null}</div>
 }
 
@@ -72,7 +73,7 @@ export function AnswerPaperReview({target,close,updated}:{target:ReviewTarget;cl
           choose(old=>v.decisions??(old.length===len?old:Array(len).fill(undefined)))
           set(v);verify(true);fail('')
         }
-      }catch{if(seq===token){set(undefined);fail('暂时无法核对这份底稿，请重新读取。')}}
+      }catch{if(seq===token){set(undefined);fail(uiText("暂时无法核对这份底稿，请重新读取。"))}}
     }
     void read();document.addEventListener('visibilitychange',read)
     return ()=>{token++;document.removeEventListener('visibilitychange',read)}
@@ -89,28 +90,28 @@ export function AnswerPaperReview({target,close,updated}:{target:ReviewTarget;cl
     try{
       await assetRequest(path,'POST',{choices,acknowledge:ack})
       verify(false);updated();reload(i=>i+1)
-    }catch(e){fail((e as Error).message||'提交未确认，请重新读取审阅状态。');verify(false)}
+    }catch(e){fail((e as Error).message||uiText("提交未确认，请重新读取审阅状态。"));verify(false)}
     finally{wait(false)}
   }
-  return <aside className="ss-shelf ans-panel" aria-label="本轮底稿审阅" onKeyDown={e=>{if(e.key==='Escape'&&!busy)close()}}>
-    <header><div><small>本轮底稿审阅</small><h2 ref={heading} tabIndex={-1}>{paper.title}</h2></div><button disabled={busy} onClick={close} aria-label="关闭本轮审阅"><X size={18}/></button></header>
-    {error&&<p role="alert">{error} <button onClick={()=>reload(i=>i+1)}>重新读取</button></p>}
-    {!verified||!item?(!error&&<p role="status">正在核对底稿版本…</p>):<>
-      <div className="ans-version" aria-live="polite"><b>当前生效 · 第 {item.version} 版</b>
-        <span>{item.decisions?(item.decisions.some(Boolean)?'本次合入第 '+item.result+' 版':'本次全部否决，保留原稿'):'这 '+rows.length+' 处建议基于第 '+item.base+' 版'}</span></div>
-      <div className="ans-edits">{rows.map((c,i)=><section key={i} aria-label={'第 '+(i+1)+' 处修改'}>
-        <div className="ans-rowhead"><strong>第 {i+1} 处</strong><small>{({fact:'事实',method:'方法',judgment:'判断',other:'其他',assumption:'假设'} as Record<string,string>)[c.kind||'']}</small></div>
-        <div className="ans-diff"><div><small>原文</small><RevisionText text={c.old||'（新增）'}/></div><div><small>建议改为</small><RevisionText text={c.new||'（删除）'}/></div></div>
-        <details><summary>理由与依据</summary><PassageBasis edit={c} project={project} thread={thread}/></details>
+  return <aside className="ss-shelf ans-panel" aria-label={uiText("本轮底稿审阅")} onKeyDown={e=>{if(e.key==='Escape'&&!busy)close()}}>
+    <header><div><small>{uiText("本轮底稿审阅")}</small><h2 ref={heading} tabIndex={-1}>{paper.title}</h2></div><button disabled={busy} onClick={close} aria-label={uiText("关闭本轮审阅")}><X size={18}/></button></header>
+    {error&&<p role="alert">{error} <button onClick={()=>reload(i=>i+1)}>{uiText("重新读取")}</button></p>}
+    {!verified||!item?(!error&&<p role="status">{uiText("正在核对底稿版本…")}</p>):<>
+      <div className="ans-version" aria-live="polite"><b>{uiText("当前生效 · 第") + " "}{item.version}{" " + uiText("版")}</b>
+        <span>{item.decisions?(item.decisions.some(Boolean)?(uiText("本次合入第") + " ")+item.result+(" " + uiText("版")):uiText("本次全部否决，保留原稿")):(uiText("这") + " ")+rows.length+(" " + uiText("处建议基于第") + " ")+item.base+(" " + uiText("版"))}</span></div>
+      <div className="ans-edits">{rows.map((c,i)=><section key={i} aria-label={(uiText("第") + " ")+(i+1)+(" " + uiText("处修改"))}>
+        <div className="ans-rowhead"><strong>{uiText("第") + " "}{i+1}{" " + uiText("处")}</strong><small>{({fact:'事实',method:'方法',judgment:'判断',other:'其他',assumption:'假设'} as Record<string,string>)[c.kind||'']}</small></div>
+        <div className="ans-diff"><div><small>{uiText("原文")}</small><RevisionText text={c.old||uiText("（新增）")}/></div><div><small>{uiText("建议改为")}</small><RevisionText text={c.new||uiText("（删除）")}/></div></div>
+        <details><summary>{uiText("理由与依据")}</summary><PassageBasis edit={c} project={project} thread={thread}/></details>
         {links.filter(l=>l.rows.includes(i)).map((l,j)=><p key={j}>{relation(l)}</p>)}
         {item.prior?.filter(l=>l.row===i).map((l,j)=><PriorBasis key={j} endpoint={'/api/v1/'+endpoint} l={l}/>)}
-        {item.decisions?<b>{item.decisions[i]?'已接受':'已否决'}</b>:<div className="ans-options">{[true,false].map(v=><button key={String(v)} aria-pressed={choices[i]===v}
-          disabled={busy||!target.writable||(v&&(stale||item.prior?.some(l=>l.row===i&&l.status!=='accepted')))} onClick={()=>{acknowledge(false);choose(old=>old.map((w,j)=>i===j?v:w))}}>{v?'接受':'否决'}</button>)}</div>}
+        {item.decisions?<b>{item.decisions[i]?uiText("已接受"):uiText("已否决")}</b>:<div className="ans-options">{[true,false].map(v=><button key={String(v)} aria-pressed={choices[i]===v}
+          disabled={busy||!target.writable||(v&&(stale||item.prior?.some(l=>l.row===i&&l.status!=='accepted')))} onClick={()=>{acknowledge(false);choose(old=>old.map((w,j)=>i===j?v:w))}}>{v?uiText("接受"):uiText("否决")}</button>)}</div>}
       </section>)}</div>
-      {!item.decisions&&<footer>{stale&&<small>底稿已更新，旧建议可否决。</small>}{missing&&<small>请先处理上方标出的前置或成组修改。</small>}
-        {split&&<label><input type="checkbox" checked={ack} onChange={e=>acknowledge(e.target.checked)}/>已核对关联修改的不同选择</label>}
-        <span>{target.writable?(remaining?'还有 '+remaining+' 处待选择':'已选完 '+rows.length+' 处'):'只读'}</span>
-        <button className="fs-primary" disabled={!target.writable||busy||!!remaining||blocked||missing||(split&&!ack)} onClick={()=>void submit()}>{busy?'提交中…':'提交审阅'}</button></footer>}
+      {!item.decisions&&<footer>{stale&&<small>{uiText("底稿已更新，旧建议可否决。")}</small>}{missing&&<small>{uiText("请先处理上方标出的前置或成组修改。")}</small>}
+        {split&&<label><input type="checkbox" checked={ack} onChange={e=>acknowledge(e.target.checked)}/>{uiText("已核对关联修改的不同选择")}</label>}
+        <span>{target.writable?(remaining?(uiText("还有") + " ")+remaining+(" " + uiText("处待选择")):(uiText("已选完") + " ")+rows.length+(" " + uiText("处"))):uiText("只读")}</span>
+        <button className="fs-primary" disabled={!target.writable||busy||!!remaining||blocked||missing||(split&&!ack)} onClick={()=>void submit()}>{busy?uiText("提交中…"):uiText("提交审阅")}</button></footer>}
     </>}
   </aside>
 }

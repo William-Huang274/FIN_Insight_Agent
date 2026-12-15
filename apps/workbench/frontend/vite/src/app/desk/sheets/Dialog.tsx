@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import React, { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 
@@ -14,7 +15,7 @@ export function Dialog({ title, close, children, className = "" }: {
     onCancel={e => { e.preventDefault(); close(); }} onClick={e => { if (e.target === e.currentTarget) close(); }}>
     <section>
       <div className="fsx-heading"><strong>{title}</strong>
-        <button type="button" aria-label="关闭" onClick={close}><X size={17} /></button>
+        <button type="button" aria-label={uiText("关闭")} onClick={close}><X size={17} /></button>
       </div>
       {children}
     </section>
@@ -22,7 +23,7 @@ export function Dialog({ title, close, children, className = "" }: {
 }
 
 export function errorText(reason: unknown) {
-  return reason instanceof Error ? reason.message : "操作未完成，请核对输入后重试";
+  return reason instanceof Error ? reason.message : uiText("操作未完成，请核对输入后重试");
 }
 
 export function download(name: string, blob: Blob) {

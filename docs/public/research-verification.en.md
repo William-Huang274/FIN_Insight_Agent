@@ -25,9 +25,9 @@ Errors are actual minus forecast. Mean absolute error (MAE) weights each absolut
 
 In 2026Q3 actual N5 was 42,422 − 77,259 = −34,837. Original G in N7 predicted −13,637.5 and revised G in N9 predicted −12,965. Both understated the shortfall. The increase in absolute error was 21,872 − 21,199.5 = **672.5**. That difference measures the extra miss.
 
-![Tracing the actual and both estimates to the saved revision](images/workbook-proof.png)
+![The cash flow calculation in N5 traces to two source inputs with the same quarter, unit and accession number.](images/en/filing.jpg)
 
-For an authorized conversation, the workbench extracts the workbook identifier, revision, digest and sheet from successful tool responses for the current turn. Cell addresses can point to inspected ranges. A matching-value hint (同值线索) helps locate a number when it identifies a single sheet and revision. Matches can include rounded values. Opening a match fetches the specified revision and checks its identity and digest. Missing evidence stays missing. Review the period, unit and economic meaning before citing a number.
+For an authorized conversation, the workbench extracts the workbook identifier, revision, digest and sheet from successful tool responses for the current turn. Cell addresses can point to inspected ranges. A **Matching values** shortcut helps locate a number when it identifies a single sheet and revision. Matches can include rounded values. Opening a match fetches the specified revision and checks its identity and digest. Missing evidence stays missing. Review the period, unit and economic meaning before citing a number.
 
 ## Reproduction and failure cases
 
@@ -43,7 +43,7 @@ python examples/amazon-cash/replay.py --workbook
 
 The first command computes the replay independently in Python. The final command compares forecasts, errors and scores with the workbook engine. [CI](../../.github/workflows/) also generates and imports an Excel copy. All paths share inputs. Check filings, row labels, units and restatements separately. The example excludes private chat history. Repeating the agent exercise requires [native mode](quickstart.en.md) and may incur charges.
 
-On a fresh deployment, a researcher created the example and DeepSeek Flash located the workbook. After a mid-run change of criterion it recommended keeping original G. An [earlier run](images/amazon-decision.png) failed an extra calculator check. A separate answer confused the two baselines. The diagnostic service now pairs uniquely labelled rows on the same sheet with the same periods and actuals and recomputes metrics from evaluated cells. A generated explanation can still be wrong. Screenshots document individual runs and cannot establish a success rate.
+On a fresh deployment, a researcher created the example and DeepSeek Flash located the workbook. After a mid-run change of criterion it recommended keeping original G. An [earlier run (Chinese)](images/amazon-decision.png) failed an extra calculator check. A separate answer confused the two baselines. The diagnostic service now pairs uniquely labelled rows on the same sheet with the same periods and actuals and recomputes metrics from evaluated cells. A generated explanation can still be wrong. Screenshots document individual runs and cannot establish a success rate.
 
 ## Next prospective test
 

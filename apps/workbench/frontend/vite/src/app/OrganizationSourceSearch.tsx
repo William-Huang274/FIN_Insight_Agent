@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect, useState} from 'react';
 import {assetRequest} from '../api/assetWorkspace';
 
@@ -51,22 +52,22 @@ export function OrganizationSourceSearch({project, draft, execution}: {project: 
     } finally {setBusy(false);}
   }
   if (!enabled) return null;
-  return <section aria-label="检索本次研究资料">
-    <h4>检索本次研究资料</h4>
+  return <section aria-label={uiText("检索本次研究资料")}>
+    <h4>{uiText("检索本次研究资料")}</h4>
     <form className="pw-toolbar" onSubmit={e => {e.preventDefault(); void search();}}>
-      <label>检索方式<select value={mode} disabled={busy} onChange={e => {setMode(e.target.value); clearResults();}}>
-        <option value="bm25">关键词 BM25 · 本地免费</option><option value="hybrid">混合检索 · 可能产生服务商费用</option>
+      <label>{uiText("检索方式")}<select value={mode} disabled={busy} onChange={e => {setMode(e.target.value); clearResults();}}>
+        <option value="bm25">{uiText("关键词 BM25 · 本地免费")}</option><option value="hybrid">{uiText("混合检索 · 可能产生服务商费用")}</option>
       </select></label>
-      <label>关键词<input type="search" maxLength={600} value={query} disabled={busy}
+      <label>{uiText("关键词")}<input type="search" maxLength={600} value={query} disabled={busy}
         onChange={e => {setQuery(e.target.value); clearResults();}} /></label>
-      <button disabled={busy || !query.trim()}>搜索资料</button>
+      <button disabled={busy || !query.trim()}>{uiText("搜索资料")}</button>
     </form>
     {error && <p role="alert">{error}</p>}
-    {hits && <><p role="status">共 {hits.total_matches} 个匹配片段</p>
+    {hits && <><p role="status">{uiText("共") + " "}{hits.total_matches}{" " + uiText("个匹配片段")}</p>
       <ul>{hits.items.map(item => <li key={item.node_id}><strong>{item.title}</strong><p>{item.preview}</p>
-        <button disabled={busy} onClick={() => void read({...item.readback, character_offset: 0, max_characters: 4000})}>读取原文</button></li>)}</ul>
-      {hits.next_offset !== null && <button disabled={busy} onClick={() => void search(hits.next_offset!)}>下一页匹配</button>}</>}
-    {passage && <section aria-label="原文片段"><p>{passage.passage}</p>
-      {passage.next_readback && <button disabled={busy} onClick={() => void read(passage.next_readback!)}>继续阅读</button>}</section>}
+        <button disabled={busy} onClick={() => void read({...item.readback, character_offset: 0, max_characters: 4000})}>{uiText("读取原文")}</button></li>)}</ul>
+      {hits.next_offset !== null && <button disabled={busy} onClick={() => void search(hits.next_offset!)}>{uiText("下一页匹配")}</button>}</>}
+    {passage && <section aria-label={uiText("原文片段")}><p>{passage.passage}</p>
+      {passage.next_readback && <button disabled={busy} onClick={() => void read(passage.next_readback!)}>{uiText("继续阅读")}</button>}</section>}
   </section>;
 }

@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useMemo,useState} from 'react';
 import {ArrowRight,FileText,FolderOpen,History,Pin,RefreshCw,Search} from 'lucide-react';
 import {useSearchParams} from 'react-router';
@@ -26,11 +27,11 @@ async function pages<T>(read:(offset:number)=>Promise<Page<T>>,accept:(rows:T[])
     if(!active())return;
     accept(page.items);
     if(page.next_offset==null)return;
-    if(page.next_offset<=offset)throw Error('目录分页未继续，请重试。');
+    if(page.next_offset<=offset)throw Error(uiText("目录分页未继续，请重试。"));
     offset=page.next_offset;
   }
 }
-const message=(e:unknown)=>e instanceof Error?e.message:'暂时无法读取';
+const message=(e:unknown)=>e instanceof Error?e.message:uiText("暂时无法读取");
 export function ResearchIndex({reports=false,personal,personalLoading=false,personalError,reloadPersonal}:{
   reports?:boolean;personal?:Session[];personalLoading?:boolean;personalError?:string;reloadPersonal?:()=>Promise<void>;
 }){
@@ -65,14 +66,14 @@ export function ResearchIndex({reports=false,personal,personalLoading=false,pers
         status:v.access_status==='active'?archiveLabel(v.title)||'项目留存':'使用受限',report:true,
         archive:!!archiveLabel(v.title),version:archiveLabel(v.title)?undefined:v.sequence,
         url:'/workspace/assets?'+new URLSearchParams({view:'files',project:project_id,asset:v.ref.version_id}),
-      }))),active).catch(e=>warn('archive','项目报告',e));
+      }))),active).catch(e=>warn('archive',uiText("项目报告"),e));
     // Historical questions have no run or report. Keep them searchable without inventing either.
     const questions=reports?Promise.resolve():pages<Saved>(
       offset=>assetRequest('asset-workspace/catalog?role=document&query='+encodeURIComponent('【历史题目】')+'&limit=100&offset='+offset+projectQuery),
       items=>append(items.filter(x=>archiveLabel(x.current.title)==='历史题目').map(({project_id,project_name,current:v})=>({
         key:'question/'+project_id+'/'+v.ref.version_id,title:v.title,project:project_name,personalProject:project_id,origin:'历史题目',archive:true,
         status:'仅题目',report:false,url:'/workspace/assets?'+new URLSearchParams({view:'files',project:project_id,asset:v.ref.version_id}),
-      }))),active).catch(e=>warn('archive','历史题目',e));
+      }))),active).catch(e=>warn('archive',uiText("历史题目"),e));
     const organization=async()=>{
       if(projectId)return;
       const config=await businessRequest<{organization_projects?:boolean}>('config');
@@ -98,10 +99,10 @@ export function ResearchIndex({reports=false,personal,personalLoading=false,pers
       };
       await Promise.all([worker(),worker(),worker()]);
     };
-    const native=supplied?Promise.resolve():sessionsApi.list(items=>{if(live)setOwn(items);}).catch(e=>warn('personal','个人研究',e));
+    const native=supplied?Promise.resolve():sessionsApi.list(items=>{if(live)setOwn(items);}).catch(e=>warn('personal',uiText("个人研究"),e));
     void native.finally(()=>done('personal'));
     void Promise.all([files,questions]).finally(()=>done('archive'));
-    void organization().catch(e=>warn('organization','组织研究',e)).finally(()=>done('organization'));
+    void organization().catch(e=>warn('organization',uiText("组织研究"),e)).finally(()=>done('organization'));
     return ()=>{live=false;};
   },[revision,supplied,reports,projectId]);
   const all=useMemo(()=>{
@@ -128,9 +129,9 @@ export function ResearchIndex({reports=false,personal,personalLoading=false,pers
   const scoped=available.filter(r=>(!unresolved||r.report==null||r.record_state==='unknown')&&(!origin||(origin==='历史研究'?r.archive:r.origin===origin))&&
     (!query||searchable(r).includes(query)));
   const states=scoped.filter(r=>!state||r.status===state);
-  const flags=[['running','运行中',(r:RecordRow)=>!!r.running],
-    ['attention','待处理',(r:RecordRow)=>!!r.attention],
-    ['unknown','待核实',(r:RecordRow)=>r.record_state==='unknown']] as const;
+  const flags=[['running',uiText("运行中"),(r:RecordRow)=>!!r.running],
+    ['attention',uiText("待处理"),(r:RecordRow)=>!!r.attention],
+    ['unknown',uiText("待核实"),(r:RecordRow)=>r.record_state==='unknown']] as const;
   const matches=states.filter(flags.find(([id])=>id===focus)?.[2]||(()=>true));
   const groups=questionGroups(available,new Set(matches.map(r=>r.key)),grouped);
   const groupedCount=groups.filter(g=>grouped&&identified(g.primary)).length;
@@ -190,55 +191,55 @@ export function ResearchIndex({reports=false,personal,personalLoading=false,pers
   const renderRow=(r:RecordRow,matched=false,openingTitle?:string)=><article key={r.key} className={matched?'qg-match':undefined}>
       <a href={r.origin==='项目报告'||r.origin==='历史题目'?r.url+'&directory='+encodeURIComponent(directory.toString()):focus==='running'&&r.activityUrl?r.activityUrl:r.url}>{r.report?<FileText size={19}/>:<History size={19}/>}<span><strong>{openingTitle?r.status:archiveTitle(r.title)}{openingTitle&&r.version?' · v'+r.version:''}</strong>
         {openingTitle&&r.title!==openingTitle&&<small>{r.title} · </small>}
-        <small>{!openingTitle&&r.origin+' · '+r.project}{r.archive&&archiveVersion(r.title)&&' · '+archiveVersion(r.title)}{!openingTitle&&r.version?' · v'+r.version:''}{openingTitle?(r.activity_at?'更新于 ':'')+activityDate(r,true):(r.activity_at||r.date)&&(r.archive?' · 归档于 ':r.activity_at?' · 更新于 ':' · ')+activityDate(r)}{r.code&&' · '+r.code.slice(-8)}{r.is_reference&&' · 我的参考'}{matched&&' · 符合筛选'}</small>{r.note&&<small style={{display:'block'}}>{r.note}</small>}</span>
+        <small>{!openingTitle&&uiText(r.origin)+' · '+r.project}{r.archive&&archiveVersion(r.title)&&' · '+archiveVersion(r.title)}{!openingTitle&&r.version?' · v'+r.version:''}{openingTitle?(r.activity_at?(uiText("更新于") + " "):'')+activityDate(r,true):(r.activity_at||r.date)&&(r.archive?(" " + uiText("· 归档于") + " "):r.activity_at?(" " + uiText("· 更新于") + " "):' · ')+activityDate(r)}{r.code&&' · '+r.code.slice(-8)}{r.is_reference&&(" " + uiText("· 我的参考"))}{matched&&(" " + uiText("· 符合筛选"))}</small>{r.note&&<small style={{display:'block'}}>{r.note}</small>}</span>
         {!openingTitle&&<small>{r.status}</small>}<ArrowRight size={16}/></a>
       {(r.thread||editable(r))&&<div>{editable(r)&&<>
-        {(!grouped||reports)&&<button onClick={()=>openFollow(r)}>追踪新一期</button>}
-        <button onClick={()=>modal('organize',r.key)}>整理</button></>}
-        {r.thread&&<><button disabled={!projects.ready||projects.saving} aria-label={'置顶 '+r.title} aria-pressed={index.pinned.includes(r.thread)} onClick={()=>save(r.thread!)}><Pin size={14}/></button>
-        <label><FolderOpen size={14}/><select disabled={!projects.ready||projects.saving} aria-label={'项目归属 '+r.title} value={index.assignments[r.thread]||''} onChange={e=>save(r.thread!,e.target.value)}>
-          <option value="">未分组</option>{index.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></>}</div>}
+        {(!grouped||reports)&&<button onClick={()=>openFollow(r)}>{uiText("追踪新一期")}</button>}
+        <button onClick={()=>modal('organize',r.key)}>{uiText("整理")}</button></>}
+        {r.thread&&<><button disabled={!projects.ready||projects.saving} aria-label={(uiText("置顶") + " ")+r.title} aria-pressed={index.pinned.includes(r.thread)} onClick={()=>save(r.thread!)}><Pin size={14}/></button>
+        <label><FolderOpen size={14}/><select disabled={!projects.ready||projects.saving} aria-label={(uiText("项目归属") + " ")+r.title} value={index.assignments[r.thread]||''} onChange={e=>save(r.thread!,e.target.value)}>
+          <option value="">{uiText("未分组")}</option>{index.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></>}</div>}
     </article>;
-  return <section className="ri-list" aria-label={reports?'研究报告':'我的研究'}>
-    <header><div>{!reports&&<span className="pr-label">RESEARCH HISTORY</span>}<h1>{reports?'研究报告':'我的研究'}</h1>
-      <p>{reports?'报告生成后自动出现在这里。打开原研究可查看版本、引用和审阅状态。':'同一道问题的历次研究放在一起，优先显示参考稿、已提交报告和问答。没有明确关联的旧文件单独保留。'}</p></div>
-      <a className="ri-new" href="/workspace/session?view=new">＋ 新建个人研究</a></header>
-    {projectId&&<p>当前项目 · {index.projects.find(p=>p.id===projectId)?.name||'个人项目'}　<a href={reports?'/workspace/assets?view=reports':'/workspace/session?view=all'}>查看所有项目</a></p>}
-    <nav>{reports?<a href={'/workspace/session?view=all'+projectLink}>全部研究记录</a>:<><a href={'/workspace/assets?view=reports'+projectLink}>研究报告</a><a href="/workspace/session?view=inbox">个人待审阅</a><a href="/workspace/session?view=completed">个人已完成</a></>}</nav>
-    {unresolved&&<p>正在查看报告状态待核实的记录。<a href="/workspace/session?view=all">返回完整列表</a></p>}
+  return <section className="ri-list" aria-label={reports?uiText("研究报告"):uiText("我的研究")}>
+    <header><div>{!reports&&<span className="pr-label">RESEARCH HISTORY</span>}<h1>{reports?uiText("研究报告"):uiText("我的研究")}</h1>
+      <p>{reports?uiText("报告生成后自动出现在这里。打开原研究可查看版本、引用和审阅状态。"):uiText("同一道问题的历次研究放在一起，优先显示参考稿、已提交报告和问答。没有明确关联的旧文件单独保留。")}</p></div>
+      <a className="ri-new" href="/workspace/session?view=new">{uiText("＋ 新建个人研究")}</a></header>
+    {projectId&&<p>{uiText("当前项目 ·") + " "}{index.projects.find(p=>p.id===projectId)?.name||uiText("个人项目")}　<a href={reports?'/workspace/assets?view=reports':'/workspace/session?view=all'}>{uiText("查看所有项目")}</a></p>}
+    <nav>{reports?<a href={'/workspace/session?view=all'+projectLink}>{uiText("全部研究记录")}</a>:<><a href={'/workspace/assets?view=reports'+projectLink}>{uiText("研究报告")}</a><a href="/workspace/session?view=inbox">{uiText("个人待审阅")}</a><a href="/workspace/session?view=completed">{uiText("个人已完成")}</a></>}</nav>
+    {unresolved&&<p>{uiText("正在查看报告状态待核实的记录。")}<a href="/workspace/session?view=all">{uiText("返回完整列表")}</a></p>}
     <div className="ri-scope">
-      <div className="ri-sources" role="group" aria-label="快速查看研究">
-        <button aria-pressed={!origin&&!unresolved} onClick={()=>showSource('')}>全部记录 <b>{count(available.length)}</b></button>
-        <button aria-pressed={origin==='历史研究'} onClick={()=>showSource('历史研究')}>历史研究 <b>{count(archiveCount,'archive')}</b></button>
-        {!projectId&&<button aria-pressed={origin==='组织研究'} onClick={()=>showSource('组织研究')}>组织研究 <b>{count(orgCount,'organization')}</b></button>}
+      <div className="ri-sources" role="group" aria-label={uiText("快速查看研究")}>
+        <button aria-pressed={!origin&&!unresolved} onClick={()=>showSource('')}>{uiText("全部记录") + " "}<b>{count(available.length)}</b></button>
+        <button aria-pressed={origin==='历史研究'} onClick={()=>showSource('历史研究')}>{uiText("历史研究") + " "}<b>{count(archiveCount,'archive')}</b></button>
+        {!projectId&&<button aria-pressed={origin==='组织研究'} onClick={()=>showSource('组织研究')}>{uiText("组织研究") + " "}<b>{count(orgCount,'organization')}</b></button>}
       </div>
-      {account&&<span>当前账户　{account}</span>}
+      {account&&<span>{uiText("当前账户") + " "}{account}</span>}
     </div>
     {!reports&&<div className="qg-controls">
-      <div className="qg-switch" role="group" aria-label="目录显示方式">
-        <button aria-pressed={grouped} onClick={()=>change('layout',focus||unresolved?'questions':'')}>按问题</button>
-        <button aria-pressed={!grouped} onClick={()=>change('layout','records')}>逐条记录</button>
+      <div className="qg-switch" role="group" aria-label={uiText("目录显示方式")}>
+        <button aria-pressed={grouped} onClick={()=>change('layout',focus||unresolved?'questions':'')}>{uiText("按问题")}</button>
+        <button aria-pressed={!grouped} onClick={()=>change('layout','records')}>{uiText("逐条记录")}</button>
       </div>
-      <div className="qg-filters" role="group" aria-label="需要关注的记录">{flags.map(([id,label,test])=>
+      <div className="qg-filters" role="group" aria-label={uiText("需要关注的记录")}>{flags.map(([id,label,test])=>
         <button key={id} aria-pressed={focus===id} onClick={()=>setParams(prev=>{const next=new URLSearchParams(prev);next.delete('offset');if(layout==='questions')next.delete('layout');if(focus===id)next.delete('focus');else next.set('focus',id);return next;})}>{label} <b>{count(states.filter(test).length,source)}</b></button>)}</div>
     </div>}
     <div className="ri-filter">
-      <label><Search size={16}/><input aria-label="搜索研究记录" type="search" placeholder="搜索标题、问题、项目、日期或编号" value={term} onChange={e=>change('search',e.target.value,true)}/></label>
-      <select aria-label="记录来源" value={origin} onChange={e=>{const next=new URLSearchParams(params);next.delete('offset');next.delete('state');next.set('from',e.target.value);setParams(next);}}><option value="">全部来源</option>{['个人研究','历史研究',...(projectId?[]:['组织研究']),'项目报告',...(reports?[]:['历史题目'])].map(x=><option key={x}>{x}</option>)}</select>
-      <select aria-label="研究状态" value={state} onChange={e=>change('state',e.target.value)}><option value="">全部状态</option>{[...new Set([...scoped.map(r=>r.status),state])].filter(Boolean).map(x=><option key={x}>{x}</option>)}</select>
-      <button disabled={loading||personalLoading} onClick={reload}><RefreshCw size={14}/>刷新</button>
+      <label><Search size={16}/><input aria-label={uiText("搜索研究记录")} type="search" placeholder={uiText("搜索标题、问题、项目、日期或编号")} value={term} onChange={e=>change('search',e.target.value,true)}/></label>
+      <select aria-label={uiText("记录来源")} value={origin} onChange={e=>{const next=new URLSearchParams(params);next.delete('offset');next.delete('state');next.set('from',e.target.value);setParams(next);}}><option value="">{uiText("全部来源")}</option>{['个人研究','历史研究',...(projectId?[]:['组织研究']),'项目报告',...(reports?[]:['历史题目'])].map(x=><option key={x}>{x}</option>)}</select>
+      <select aria-label={uiText("研究状态")} value={state} onChange={e=>change('state',e.target.value)}><option value="">{uiText("全部状态")}</option>{[...new Set([...scoped.map(r=>r.status),state])].filter(Boolean).map(x=><option key={x}>{x}</option>)}</select>
+      <button disabled={loading||personalLoading} onClick={reload}><RefreshCw size={14}/>{uiText("刷新")}</button>
     </div>
-    {personalError&&<p role="alert">个人目录未读完。{personalError}</p>}
-    {notice&&<p className="qg-notice" role="status">{notice.text} <a href={notice.row.url}>打开{notice.row.title}</a> <button onClick={()=>setNotice(null)}>知道了</button></p>}
-    {errors.map((e,i)=><p key={i} role="alert">部分目录未读完。{e.text}</p>)}
-    {reports&&unknown>0&&<p>另有 {unknown} 条记录尚不能确认是否包含报告，<a href={'/workspace/session?view=all&availability=unknown'+projectLink}>查看这些记录</a>。</p>}
-    {archiveCount>0&&(origin==='历史研究'||(reports&&!origin))&&<div className="ri-shortcuts" aria-label="历史记录筛选">{['历史交付','原版文件','历史稿','试跑',...(reports?[]:['仅题目'])].map(x=><button key={x} aria-pressed={state===x} onClick={()=>change('state',state===x?'':x)}>{x} · {count(available.filter(r=>r.archive&&r.status===x).length,'archive')}</button>)}</div>}
+    {personalError&&<p role="alert">{uiText("个人目录未读完。")}{personalError}</p>}
+    {notice&&<p className="qg-notice" role="status">{notice.text} <a href={notice.row.url}>{uiText("打开")}{notice.row.title}</a> <button onClick={()=>setNotice(null)}>{uiText("知道了")}</button></p>}
+    {errors.map((e,i)=><p key={i} role="alert">{uiText("部分目录未读完。")}{e.text}</p>)}
+    {reports&&unknown>0&&<p>{uiText("另有") + " "}{unknown}{" " + uiText("条记录尚不能确认是否包含报告，")}<a href={'/workspace/session?view=all&availability=unknown'+projectLink}>{uiText("查看这些记录")}</a>。</p>}
+    {archiveCount>0&&(origin==='历史研究'||(reports&&!origin))&&<div className="ri-shortcuts" aria-label={uiText("历史记录筛选")}>{['历史交付','原版文件','历史稿','试跑',...(reports?[]:['仅题目'])].map(x=><button key={x} aria-pressed={state===x} onClick={()=>change('state',state===x?'':x)}>{x} · {count(available.filter(r=>r.archive&&r.status===x).length,'archive')}</button>)}</div>}
     <div className="qg-totals">
-      {!!groupedCount&&<strong>{groupedCount} 个研究问题{groups.length>groupedCount?' · '+(groups.length-groupedCount)+' 条独立记录':''}{!finished?' · 当前已读取':''}</strong>}
-      <p role="status">{finished?`共 ${matches.length} 条记录`:pending(source)
-      ?(matches.length?`已找到 ${matches.length} 条记录，可先打开。正在读取其余记录…`:`正在读取${origin||'研究目录'}…`)
-      :`仅显示已读取的 ${matches.length} 条记录，请刷新重试。`}</p>
-      {filtered&&<button className="ri-clear" onClick={()=>showSource('')}>清除筛选，查看全部记录</button>}
+      {!!groupedCount&&<strong>{groupedCount}{" " + uiText("个研究问题")}{groups.length>groupedCount?' · '+(groups.length-groupedCount)+(" " + uiText("条独立记录")):''}{!finished?(" " + uiText("· 当前已读取")):''}</strong>}
+      <p role="status">{finished?uiText("共 {0} 条记录", matches.length):pending(source)
+      ?(matches.length?uiText("已找到 {0} 条记录，可先打开。正在读取其余记录…", matches.length):`正在读取${origin||'研究目录'}…`)
+      :uiText("仅显示已读取的 {0} 条记录，请刷新重试。", matches.length)}</p>
+      {filtered&&<button className="ri-clear" onClick={()=>showSource('')}>{uiText("清除筛选，查看全部记录")}</button>}
     </div>
     <div className="ri-rows">{groups.slice(offset,offset+size).map(g=>{
       if(!grouped||!identified(g.primary))return renderRow(g.primary);
@@ -253,17 +254,17 @@ export function ResearchIndex({reports=false,personal,personalLoading=false,pers
       done={(text,row,target)=>{setNotice({text,row});modal(undefined,undefined,undefined,target.key);reload();}}/>}
     {!matches.length&&finished&&<section className="ri-empty">
       <History size={24} aria-hidden="true"/>
-      <h2>{available.length?'当前筛选没有匹配的记录':projectId?'这个项目里没有可见记录':reports?'当前账户暂无可读取的报告':'当前账户还看不到研究记录'}</h2>
-      {available.length>0?<p>当前范围共有 {available.length} 条记录。{origin==='组织研究'&&'个人归档的旧报告和题目在「历史研究」中。'}</p>
-        :projectId?<p>可以返回所有项目，查找保存原研究的项目。</p>
-        :<p>{account?'请核对登录账户。个人历史跟随原账户，组织记录还需要项目和资料权限。':'可以从已有项目查找资料，或新建一项研究。'}</p>}
+      <h2>{available.length?uiText("当前筛选没有匹配的记录"):projectId?uiText("这个项目里没有可见记录"):reports?uiText("当前账户暂无可读取的报告"):uiText("当前账户还看不到研究记录")}</h2>
+      {available.length>0?<p>{uiText("当前范围共有") + " "}{available.length}{" " + uiText("条记录。")}{origin==='组织研究'&&uiText("个人归档的旧报告和题目在「历史研究」中。")}</p>
+        :projectId?<p>{uiText("可以返回所有项目，查找保存原研究的项目。")}</p>
+        :<p>{account?uiText("请核对登录账户。个人历史跟随原账户，组织记录还需要项目和资料权限。"):uiText("可以从已有项目查找资料，或新建一项研究。")}</p>}
       <div>
-        {archiveCount>0&&origin!=='历史研究'&&<button onClick={()=>showSource('历史研究')}>查看 {archiveCount} 条历史研究</button>}
-        {reports&&<a href="/workspace/session?view=all">查看全部研究和题目</a>}
-        {account&&<a href="/workspace/account">查看或切换账户</a>}
-        <a href="/workspace/projects">查看项目权限</a>
+        {archiveCount>0&&origin!=='历史研究'&&<button onClick={()=>showSource('历史研究')}>{uiText("查看") + " "}{archiveCount}{" " + uiText("条历史研究")}</button>}
+        {reports&&<a href="/workspace/session?view=all">{uiText("查看全部研究和题目")}</a>}
+        {account&&<a href="/workspace/account">{uiText("查看或切换账户")}</a>}
+        <a href="/workspace/projects">{uiText("查看项目权限")}</a>
       </div>
     </section>}
-    {groups.length>size&&<footer><button disabled={!offset} onClick={()=>change('offset',String(offset-size))}>上一页</button>{offset+1}–{Math.min(offset+size,groups.length)} / {groups.length}<button disabled={offset+size>=groups.length} onClick={()=>change('offset',String(offset+size))}>下一页</button></footer>}
+    {groups.length>size&&<footer><button disabled={!offset} onClick={()=>change('offset',String(offset-size))}>{uiText("上一页")}</button>{offset+1}–{Math.min(offset+size,groups.length)} / {groups.length}<button disabled={offset+size>=groups.length} onClick={()=>change('offset',String(offset+size))}>{uiText("下一页")}</button></footer>}
   </section>;
 }

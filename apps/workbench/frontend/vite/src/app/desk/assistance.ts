@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 // Only bind an answer to the target selected for that submission. Navigating
 // around the workbench must not retarget a pending edit.
 export type ChatStatus={
@@ -11,7 +12,7 @@ export function draftLabel(title:string){
   const question=title.split('【本轮选定')[0].replace(/\s+/g,' ').trim()
   const first=question.match(/^.{9,46}?[。？！!?](?=\s*\S)/u)?.[0]||question
   const clean=first.replace(/[，。；：\s]+$/u,'').trim()
-  return Array.from(clean).length>46?Array.from(clean).slice(0,45).join('')+'…':clean||'项目助手研究'
+  return Array.from(clean).length>46?Array.from(clean).slice(0,45).join('')+'…':clean||uiText("项目助手研究")
 }
 export type Assistance={
   project:string;thread:string;context:string

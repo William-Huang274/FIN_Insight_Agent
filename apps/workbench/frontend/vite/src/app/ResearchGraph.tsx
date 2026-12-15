@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Background, Controls, MarkerType, Position, ReactFlow, type Node, type Edge } from "@xyflow/react";
 import { sessionsApi, type Citation, type Session, type Source, type RevisionTarget, type ReportDiff } from "../api/reportSessions";
@@ -86,7 +87,7 @@ export function ResearchGraph({ id, version, checkpoint, assistantId, report, di
     sessionsApi.versions(id).then(result => {
       if (!live) return;
       const match = result.versions.find(item => item.version === version);
-      if (!match) throw new Error("当前报告检查点不在最近版本页，请刷新报告后重试。");
+      if (!match) throw new Error(uiText("当前报告检查点不在最近版本页，请刷新报告后重试。"));
       setPinned(match.checkpoint_id);
     }).catch(e => { if (live) setPinError(e.message); });
     return () => { live = false; };
@@ -148,31 +149,31 @@ export function ResearchGraph({ id, version, checkpoint, assistantId, report, di
   }, [citation, loaded, expanded, expandedSource, current, report.title, version]);
 
   const calc = sourceCalculation(detail?.source || null);
-  if (!entries.length) return <div className="rg-empty" hidden={!active}>这版报告尚未保存可展示的引用关系。<button onClick={onReport}>阅读报告</button></div>;
-  return <section className="rg-workspace" aria-label="研究依据图">
+  if (!entries.length) return <div className="rg-empty" hidden={!active}>{uiText("这版报告尚未保存可展示的引用关系。")}<button onClick={onReport}>{uiText("阅读报告")}</button></div>;
+  return <section className="rg-workspace" aria-label={uiText("研究依据图")}>
     <div className="rg-toolbar">
-      <nav aria-label="研究图路径"><button onClick={() => go("overview")}>报告总览</button>{level !== "overview" && <><span> / </span><button onClick={() => go("topic")}>{topic?.title || "专题"}</button></>}{level === "claim" && <span> / 判断与依据</span>}</nav>
-      <button onClick={onReport}>阅读完整报告</button>
+      <nav aria-label={uiText("研究图路径")}><button onClick={() => go("overview")}>{uiText("报告总览")}</button>{level !== "overview" && <><span> / </span><button onClick={() => go("topic")}>{topic?.title || uiText("专题")}</button></>}{level === "claim" && <span>{" " + uiText("/ 判断与依据")}</span>}</nav>
+      <button onClick={onReport}>{uiText("阅读完整报告")}</button>
     </div>
-    {targetedRun && <div className="rg-run-result" role="status"><strong>节点修订：{({ pending: "等待执行", running: "正在修订", success: "运行完成，待审阅", error: "修订失败，旧结果保留", interrupted: "运行已停止 / 等待处理" } as Record<string, string>)[targetedRun.status] || targetedRun.status}</strong>
-      <p>{claimLabel(targetedRun.revision_target!.citation_id, report.citations)} · 基线 v{targetedRun.revision_target!.base_version} → 当前报告 v{version}。运行完成不等同于判断已通过审阅。</p>
-      <button aria-expanded={diffOpen} aria-controls="targeted-report-diff" disabled={diffLoading} onClick={async () => { if (diffOpen) { setDiffOpen(false); return; } if (diff) { setDiffOpen(true); return; } setDiffLoading(true); try { const result = await sessionsApi.diff(id, targetedRun.revision_target!.base_checkpoint); setDiff(result); setDiffOpen(true); } catch (e) { setError((e as Error).message); } finally { setDiffLoading(false); } }}>{diffLoading ? "正在读取变化…" : diffOpen ? "收起报告变化" : "查看相对基线的报告变化"}</button>
-      <div id="targeted-report-diff" hidden={!diffOpen}>{diff && <><ReportDiffView value={diff} /><button onClick={() => { setDiffOpen(false); document.querySelector<HTMLButtonElement>('[aria-controls="targeted-report-diff"]')?.focus(); }}>收起并返回研究图 ↑</button></>}</div></div>}
-    {submission && <div className="rg-run-result" role="status">{submission}<button onClick={() => void onRefresh()}>刷新运行状态</button></div>}
-    {level === "overview" && <div className="rg-hierarchy"><h2>这份报告研究了什么？</h2><p>按章节预览正文；进入章节后查看相关判断和原始依据。</p>{active && <ResearchOutline title={report.title} items={topics.map(t => ({ id: t.id, title: t.title, preview: t.excerpt, subtitle: `${t.claimIds.length} 条研究引用` }))} onOpen={next => { go("topic", next); }} />}</div>}
-    {level === "topic" && topic && <div className="rg-hierarchy"><h2>{topic.title}</h2><p>{topic.excerpt}</p><details><summary>展开本专题的报告正文</summary><ReactMarkdown skipHtml remarkPlugins={[remarkGfm]}>{topic.markdown}</ReactMarkdown></details>
-      {!topic.claimIds.length && <p>本节没有定位到已绑定引用，可先阅读正文。</p>}{active && topic.claimIds.length > 0 && <ResearchOutline title={topic.title} items={topic.claimIds.map(key => ({ id: key, title: report.citations[key].claim.statement, subtitle: `${report.citations[key].sources.length} 条来源 / 计算依据` }))} onOpen={next => { go("claim", topicId, next); }} />}</div>}
+    {targetedRun && <div className="rg-run-result" role="status"><strong>{uiText("节点修订：")}{({ pending: "等待执行", running: "正在修订", success: "运行完成，待审阅", error: "修订失败，旧结果保留", interrupted: "运行已停止 / 等待处理" } as Record<string, string>)[targetedRun.status] || targetedRun.status}</strong>
+      <p>{claimLabel(targetedRun.revision_target!.citation_id, report.citations)}{" " + uiText("· 基线 v")}{targetedRun.revision_target!.base_version}{" " + uiText("→ 当前报告 v")}{version}{uiText("。运行完成不等同于判断已通过审阅。")}</p>
+      <button aria-expanded={diffOpen} aria-controls="targeted-report-diff" disabled={diffLoading} onClick={async () => { if (diffOpen) { setDiffOpen(false); return; } if (diff) { setDiffOpen(true); return; } setDiffLoading(true); try { const result = await sessionsApi.diff(id, targetedRun.revision_target!.base_checkpoint); setDiff(result); setDiffOpen(true); } catch (e) { setError((e as Error).message); } finally { setDiffLoading(false); } }}>{diffLoading ? uiText("正在读取变化…") : diffOpen ? uiText("收起报告变化") : uiText("查看相对基线的报告变化")}</button>
+      <div id="targeted-report-diff" hidden={!diffOpen}>{diff && <><ReportDiffView value={diff} /><button onClick={() => { setDiffOpen(false); document.querySelector<HTMLButtonElement>('[aria-controls="targeted-report-diff"]')?.focus(); }}>{uiText("收起并返回研究图 ↑")}</button></>}</div></div>}
+    {submission && <div className="rg-run-result" role="status">{submission}<button onClick={() => void onRefresh()}>{uiText("刷新运行状态")}</button></div>}
+    {level === "overview" && <div className="rg-hierarchy"><h2>{uiText("这份报告研究了什么？")}</h2><p>{uiText("按章节预览正文；进入章节后查看相关判断和原始依据。")}</p>{active && <ResearchOutline title={report.title} items={topics.map(t => ({ id: t.id, title: t.title, preview: t.excerpt, subtitle: `${t.claimIds.length} 条研究引用` }))} onOpen={next => { go("topic", next); }} />}</div>}
+    {level === "topic" && topic && <div className="rg-hierarchy"><h2>{topic.title}</h2><p>{topic.excerpt}</p><details><summary>{uiText("展开本专题的报告正文")}</summary><ReactMarkdown skipHtml remarkPlugins={[remarkGfm]}>{topic.markdown}</ReactMarkdown></details>
+      {!topic.claimIds.length && <p>{uiText("本节没有定位到已绑定引用，可先阅读正文。")}</p>}{active && topic.claimIds.length > 0 && <ResearchOutline title={topic.title} items={topic.claimIds.map(key => ({ id: key, title: report.citations[key].claim.statement, subtitle: `${report.citations[key].sources.length} 条来源 / 计算依据` }))} onOpen={next => { go("claim", topicId, next); }} />}</div>}
     <div hidden={level !== "claim"}>
-    <div className="rg-summary"><strong>{citation?.claim.statement}</strong><span>引用原始主张可能早于报告修订；请结合当前正文核对。图仅展示保存的引用与计算关系。</span></div>
-    {pinError && <div className="rg-error" role="alert">{pinError} <button onClick={() => setPinAttempt(n => n + 1)}>重试版本读取</button></div>}
+    <div className="rg-summary"><strong>{citation?.claim.statement}</strong><span>{uiText("引用原始主张可能早于报告修订；请结合当前正文核对。图仅展示保存的引用与计算关系。")}</span></div>
+    {pinError && <div className="rg-error" role="alert">{pinError} <button onClick={() => setPinAttempt(n => n + 1)}>{uiText("重试版本读取")}</button></div>}
     <div className="rg-layout">
       <div className="rg-canvas-area">
-        <div className="rg-canvas-tools"><span>{pinned ? `已固定报告 v${version} 的来源版本` : "正在定位报告来源版本…"}</span>
+        <div className="rg-canvas-tools"><span>{pinned ? uiText("已固定报告 v{0} 的来源版本", version) : uiText("正在定位报告来源版本…")}</span>
           <button disabled={!pinned || loading || !citation?.sources.length} onClick={async () => {
             if (expanded) { setExpanded(false); return; }
             // Read one selected source on demand; never preload an entire report's evidence.
             await read(detail?.sourceId && citation.sources.some(s => s.source_id === detail.sourceId) ? detail.sourceId : citation.sources[0].source_id, true);
-          }}>{expanded ? "收起操作数" : "展开来源 / 计算"}</button>
+          }}>{expanded ? uiText("收起操作数") : uiText("展开来源 / 计算")}</button>
         </div>
         <div className="rg-canvas">
           {active && level === "claim" && <div style={{ width: expanded ? 1130 : 850, height: Math.max(420, ...graph.nodes.map(n => n.position.y + 185)) }}><ReactFlow key={`${claimId}:${expanded}`} nodes={graph.nodes} edges={graph.edges} defaultViewport={{ x: 15, y: 20, zoom: 1 }}
@@ -183,30 +184,30 @@ export function ResearchGraph({ id, version, checkpoint, assistantId, report, di
             <Background gap={22} size={1} />
           </ReactFlow></div>}
         </div>
-        {expanded && (citation?.sources.length || 0) > 1 && <div className="rg-other-sources"><span>同一引用的其他依据</span>{citation.sources.filter(s => s.source_id !== expandedSource).map(s => <button key={s.source_id} onClick={() => { setExpanded(false); void read(s.source_id, true); }}>{sourceTitle(s)}</button>)}</div>}
-        <div className="rg-mobile-nodes" aria-label="图节点列表">{Object.entries(graph.info).map(([key, d]) =>
+        {expanded && (citation?.sources.length || 0) > 1 && <div className="rg-other-sources"><span>{uiText("同一引用的其他依据")}</span>{citation.sources.filter(s => s.source_id !== expandedSource).map(s => <button key={s.source_id} onClick={() => { setExpanded(false); void read(s.source_id, true); }}>{sourceTitle(s)}</button>)}</div>}
+        <div className="rg-mobile-nodes" aria-label={uiText("图节点列表")}>{Object.entries(graph.info).map(([key, d]) =>
           <button key={key} onClick={() => { request.current += 1; setLoading(false); setError(""); setDetail(d); if (d.sourceId) void read(d.sourceId); }}>{d.title}</button>)}</div>
-        <p className="rg-hint">箭头表示已记录的依赖。选中节点可查看详情；关系缺失时不推定完整推导过程。</p>
+        <p className="rg-hint">{uiText("箭头表示已记录的依赖。选中节点可查看详情；关系缺失时不推定完整推导过程。")}</p>
       </div>
-      <aside className="rg-details" aria-label="研究节点详情" ref={detailsRef}>
-        <span className="rg-eyebrow">{detail ? "节点详情" : "从依据到判断"}</span>
-        <h3>{detail?.title || "参与这条研究引用"}</h3>
-        {loading && <p role="status">读取保存的来源中…</p>}
-        {error && <div role="alert" className="rg-error">{error}<button disabled={!detail?.sourceId} onClick={() => detail?.sourceId && void read(detail.sourceId)}>重试来源读取</button></div>}
-        {calc ? <div className="rg-calculation"><p><code>{calc.expression}</code></p><strong>{calc.value_decimal || detail?.source?.value_decimal || "数值未记录"} {calc.result_unit || detail?.source?.unit}</strong>
-          <p>算术：{verification(calc.arithmetic_verified)}<br />金融语义：{verification(calc.financial_semantics_verified)}</p>
-          <p>{calc.rationale}</p><button onClick={() => { setExpandedSource(detail?.sourceId || ""); setExpanded(true); }}>在图上展开操作数</button>
-        </div> : <p className="rg-source-text">{detail?.description || "点击图里的来源核对原文，也可以先写下你的质疑、假设或希望补充的证据。"}</p>}
-        {detail?.sourceId && <details><summary>来源标识与版本</summary><p>{detail.sourceId}</p><p>{pinned || "版本未定位"}</p></details>}
-        {detail?.source && <button className="rg-open-reader" onClick={() => setReader(detail.source!)}>扩展上下文 / 阅读原文</button>}
-        <div className="rg-edit-area"><button className="rg-primary" onClick={() => { setEditing(true); setPreview(false); }}>针对这条引用写修订意见</button>
-          {editing && <><label htmlFor="rg-draft">你的假设 / 质疑 / 补证要求</label><textarea id="rg-draft" value={current} onChange={e => { setDrafts(old => ({ ...old, [claimId]: e.target.value })); setPreview(false); }} placeholder="例如：请检查回款跨期的影响，并区分假设与已披露事实。" />
+      <aside className="rg-details" aria-label={uiText("研究节点详情")} ref={detailsRef}>
+        <span className="rg-eyebrow">{detail ? uiText("节点详情") : uiText("从依据到判断")}</span>
+        <h3>{detail?.title || uiText("参与这条研究引用")}</h3>
+        {loading && <p role="status">{uiText("读取保存的来源中…")}</p>}
+        {error && <div role="alert" className="rg-error">{error}<button disabled={!detail?.sourceId} onClick={() => detail?.sourceId && void read(detail.sourceId)}>{uiText("重试来源读取")}</button></div>}
+        {calc ? <div className="rg-calculation"><p><code>{calc.expression}</code></p><strong>{calc.value_decimal || detail?.source?.value_decimal || uiText("数值未记录")} {calc.result_unit || detail?.source?.unit}</strong>
+          <p>{uiText("算术：")}{verification(calc.arithmetic_verified)}<br />{uiText("金融语义：")}{verification(calc.financial_semantics_verified)}</p>
+          <p>{calc.rationale}</p><button onClick={() => { setExpandedSource(detail?.sourceId || ""); setExpanded(true); }}>{uiText("在图上展开操作数")}</button>
+        </div> : <p className="rg-source-text">{detail?.description || uiText("点击图里的来源核对原文，也可以先写下你的质疑、假设或希望补充的证据。")}</p>}
+        {detail?.sourceId && <details><summary>{uiText("来源标识与版本")}</summary><p>{detail.sourceId}</p><p>{pinned || uiText("版本未定位")}</p></details>}
+        {detail?.source && <button className="rg-open-reader" onClick={() => setReader(detail.source!)}>{uiText("扩展上下文 / 阅读原文")}</button>}
+        <div className="rg-edit-area"><button className="rg-primary" onClick={() => { setEditing(true); setPreview(false); }}>{uiText("针对这条引用写修订意见")}</button>
+          {editing && <><label htmlFor="rg-draft">{uiText("你的假设 / 质疑 / 补证要求")}</label><textarea id="rg-draft" value={current} onChange={e => { setDrafts(old => ({ ...old, [claimId]: e.target.value })); setPreview(false); }} placeholder={uiText("例如：请检查回款跨期的影响，并区分假设与已披露事实。")} />
             <ExecutionPicker value={execution} onChange={setExecution} action="revise" disabled={submitting} assistantId={assistantId}/>
-            <div className="rg-draft-actions"><button disabled={!current.trim()} onClick={() => setPreview(true)}>查看修订范围</button><button onClick={() => { setDrafts(old => ({ ...old, [claimId]: "" })); setPreview(false); }}>清空草稿</button></div>
-            <small>草稿按任务、引用和报告基线保存在此浏览器标签页，刷新后可继续。原始证据不变。</small></>}
+            <div className="rg-draft-actions"><button disabled={!current.trim()} onClick={() => setPreview(true)}>{uiText("查看修订范围")}</button><button onClick={() => { setDrafts(old => ({ ...old, [claimId]: "" })); setPreview(false); }}>{uiText("清空草稿")}</button></div>
+            <small>{uiText("草稿按任务、引用和报告基线保存在此浏览器标签页，刷新后可继续。原始证据不变。")}</small></>}
         </div>
-        {preview && <div className="rg-preview" role="status"><strong>修订预览 · 基于报告 v{version}</strong><p>{current}</p><p>目标是这条已绑定引用及其报告表述。交由现有研究修订与复核流程处理，可能涉及上游研究和整份报告，不承诺仅重跑图上节点。</p><p>确认提交后会调用研究模型并产生费用，实际用量见“运行与费用”。原报告历史保留；候选仍需审阅。</p>
-          <button className="rg-primary" disabled={!executionReady(execution) || !canRevise || !digest || !pinned || submitting || uncertain} onClick={() => void submit()}>{submitting ? "正在提交…" : "确认提交修订"}</button>{(!canRevise || !digest) && <p>历史版只读，或当前尚未处于可修订审阅点；请返回当前报告核对状态。</p>}</div>}
+        {preview && <div className="rg-preview" role="status"><strong>{uiText("修订预览 · 基于报告 v")}{version}</strong><p>{current}</p><p>{uiText("目标是这条已绑定引用及其报告表述。交由现有研究修订与复核流程处理，可能涉及上游研究和整份报告，不承诺仅重跑图上节点。")}</p><p>{uiText("确认提交后会调用研究模型并产生费用，实际用量见“运行与费用”。原报告历史保留；候选仍需审阅。")}</p>
+          <button className="rg-primary" disabled={!executionReady(execution) || !canRevise || !digest || !pinned || submitting || uncertain} onClick={() => void submit()}>{submitting ? uiText("正在提交…") : uiText("确认提交修订")}</button>{(!canRevise || !digest) && <p>{uiText("历史版只读，或当前尚未处于可修订审阅点；请返回当前报告核对状态。")}</p>}</div>}
       </aside>
     </div>
     </div>

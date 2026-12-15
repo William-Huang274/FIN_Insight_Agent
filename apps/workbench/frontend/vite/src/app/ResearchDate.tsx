@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import type {ResearchConfiguration} from '../api/reportSessions';
 
 export function validDay(day:string){
@@ -24,13 +25,12 @@ export function ResearchDate({config,question,value,change,disabled}:{
   const {today,enabled,day,hint,key,conflict}=dateCheck(config,question,value);
   if(!enabled)return null;
   return <div className="launch-date">
-    <label>研究资料截止日 <input type="date" max={today} aria-label="研究资料截止日" value={day} disabled={disabled}
+    <label>{uiText("研究资料截止日") + " "}<input type="date" max={today} aria-label={uiText("研究资料截止日")} value={day} disabled={disabled}
       onChange={e=>change({day:e.target.value,ack:''})}/></label>
-    <small>UTC · {day===today?'今天截至创建时':'历史日期截至当日结束'}。仅支持日期筛选的工具按此取材，请核对手选资料的披露时间。</small>
-    {day>today&&<p role="alert">截止日不能晚于 {today}。</p>}
-    {conflict&&<div className="launch-warning" role="alert">题目写的是 {hint}，与设置不同。
-      {hint<=today&&<button type="button" disabled={disabled} onClick={()=>change({day:hint,ack:''})}>按题目改为 {hint}</button>}
-      <label><input type="checkbox" checked={value.ack===key} disabled={disabled} onChange={e=>change({day,ack:e.target.checked?key:''})}/>确认使用 {day}</label>
+    <small>UTC · {day===today?uiText("今天截至创建时"):uiText("历史日期截至当日结束")}{uiText("。仅支持日期筛选的工具按此取材，请核对手选资料的披露时间。")}</small>
+    {day>today&&<p role="alert">{uiText("截止日不能晚于") + " "}{today}。</p>}
+    {conflict&&<div className="launch-warning" role="alert">{uiText("题目写的是") + " "}{hint}{uiText("，与设置不同。")}{hint<=today&&<button type="button" disabled={disabled} onClick={()=>change({day:hint,ack:''})}>{uiText("按题目改为") + " "}{hint}</button>}
+      <label><input type="checkbox" checked={value.ack===key} disabled={disabled} onChange={e=>change({day,ack:e.target.checked?key:''})}/>{uiText("确认使用") + " "}{day}</label>
     </div>}
   </div>;
 }

@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import React from 'react';
 import type { EditorProps, Selection } from './EditorBridge';
 import { checkSize, type Media } from './PublishingTools';
@@ -8,8 +9,8 @@ import type { SlideField } from './DeckCanvas';
 
 type Snapshot = {deck: Deck; index: number};
 type Cursor = {field: SlideField; start: number; end: number};
-const fields = {title: '标题', body: '正文', notes: '备注', source: '来源'};
-const message = (e: unknown) => e instanceof Error ? e.message : '无法完成本次操作。';
+const fields = {title: uiText("标题"), body: uiText("正文"), notes: uiText("备注"), source: uiText("来源")};
+const message = (e: unknown) => e instanceof Error ? e.message : uiText("无法完成本次操作。");
 
 export function useDeck(initial: Deck, props: EditorProps) {
   const [view, render] = React.useState<Snapshot>({deck: initial, index: 0});
@@ -96,7 +97,7 @@ export function useDeck(initial: Deck, props: EditorProps) {
     const start = part ? selected.start : 0;
     const end = part ? selected.end : value.length;
     const result: Selection = {
-      label: '第 ' + (snapshot.index + 1) + ' 页 · ' + fields[field] + (part ? '选区' : ''),
+      label: (uiText("第") + " ") + (snapshot.index + 1) + (" " + uiText("页 ·") + " ") + fields[field] + (part ? uiText("选区") : ''),
       text: value.slice(start, end),
     };
     if (!latest.current.readOnly) result.apply = replacement => {

@@ -1,10 +1,12 @@
 <h1 align="center"><img src="docs/public/images/mark.svg" width="38" alt=""> FinSight</h1>
 <p align="center"><strong>An AI agent workspace for financial research</strong><br>Pick up your research where you left off.</p>
-<p align="center"><a href="README.md">简体中文</a> · <b>English</b>　｜　<a href="#quick-start">Quick start</a> · <a href="docs/README.md">Docs</a> · <a href="https://github.com/William-Huang274/FIN_Insight_Agent/releases">Releases</a> · <a href="https://github.com/William-Huang274/FIN_Insight_Agent/issues">Issues</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <b>English</b>　｜　<a href="#quick-start">Quick start</a> · <a href="#agent-architecture">Agent architecture</a> · <a href="docs/README.md">Docs</a> · <a href="https://github.com/William-Huang274/FIN_Insight_Agent/releases">Releases</a> · <a href="https://github.com/William-Huang274/FIN_Insight_Agent/issues">Issues</a></p>
 
 **FinSight** is a self-hosted workbench for financial research. It brings together AI chat, document search and Q&A (RAG), multi-agent research, financial data and Excel modeling.
 
 If you've used Codex to pick up an existing codebase, the idea will feel familiar. Open a research project and give an agent access to your files, assumptions and past work. Inspect the sources, change direction mid-run and decide which changes to keep.
+
+Building an agent of your own? [Follow a request through the code](docs/public/agent-architecture.en.md) from the first tool call to the source behind a claim.
 
 > Revenue rose 20%. Why did operating cash flow fall?
 
@@ -14,7 +16,7 @@ If you've used Codex to pick up an existing codebase, the idea will feel familia
 
 <!-- Product walkthrough goes here after review. Keep the static preview. -->
 
-[AI agents](#working-with-agents) · [Knowledge and memory](#knowledge-and-memory) · [Financial analysis](#financial-analysis) · [Modeling](#modeling-and-validation) · [Deliverables](#research-deliverables) · [Example](#worked-example) · [Deployment](#deployment-and-operations) · [Architecture](#architecture)
+[AI agents](#working-with-agents) · [Knowledge and memory](#knowledge-and-memory) · [Financial analysis](#financial-analysis) · [Modeling](#modeling-and-validation) · [Deliverables](#research-deliverables) · [Example](#worked-example) · [Deployment](#deployment-and-operations) · [Agent architecture](#agent-architecture) · [System architecture](#system-architecture)
 
 ## Working with agents
 
@@ -180,19 +182,34 @@ Self-hosted software can still send authorized material to external providers an
 
 [Installation and troubleshooting](docs/public/quickstart.en.md) · [Model access, in Chinese](docs/public/model-access.zh-CN.md) · [Organization retrieval](deploy/organization/README.md)
 
-## Architecture
+<a id="architecture"></a>
 
-```mermaid
-flowchart TB
-  UI["Research workbench · React / TypeScript"] --> API["Python API"]
-  API --> Auth["Project access and source versions · Java"]
-  Auth --> DB[(PostgreSQL)]
-  API --> Agent["Research runtime · LangGraph"]
-  Agent --> Tools["Retrieval, financial tools and workbooks"]
-  Agent --> Tasks["Delegation and review"]
-  Agent --> State["Checkpoints and queues"]
-```
+## Agent architecture
 
-[Architecture](docs/public/architecture.en.md) · [Data governance, in Chinese](docs/public/tool-data-governance.zh-CN.md) · [Contract tests](tests/contracts/) · [Contributing](AGENTS.md)
+In the opening example, the analyst adds a request mid-run. **“Check collections in July before we change the forecast.”** The agent can take that direction on its next model call and keep the work already done. If the records are missing, the timing of the payment remains an open question.
+
+![Three paths through FinSight. An analyst can steer a chat, a lead can delegate a topic, and a reviewer can flag gaps in a draft.](docs/public/images/agent-workflows.en.svg)
+
+A single agent can look up a payment. To distinguish a change in credit terms from a late payment, a lead can ask specialists to check the contracts and cash receipts separately. An independent reviewer can then ask **“Did that payment actually settle one of the invoices outstanding in June?”** The task and runtime configuration determine which steps run.
+
+[Trace a request in the code](docs/public/agent-architecture.en.md) · [Workflows and delegation](docs/public/agent-architecture.en.md#workflows-and-delegation) · [Run the offline checks](docs/public/agent-architecture.en.md#offline-checks)
+
+### Research memory and context
+
+Last quarter’s note says a customer paid a few days late. The agent can find that note within the history you allow it to use. To check the claim, it still needs to match the invoice, payment terms and cash receipt.
+
+![Reopen a note to recover an assumption, check a source to verify a fact, or trace a workbook calculation to its cells.](docs/public/images/research-memory.en.svg)
+
+**The date of the question matters.** Today you can use July collections to test an old forecast. To reproduce the forecast as of June 30, keep those later receipts out of its inputs.
+
+[How memory enters a request](docs/public/agent-architecture.en.md#memory-and-context) · [Trace a claim to a source or cell](docs/public/agent-architecture.en.md#evidence-and-workbooks)
+
+## System architecture
+
+The base installation lets you organize projects, edit files and recalculate workbooks. To run an agent, connect LangGraph Agent Server, a model and the tools you want to authorize. Project data and research run state have separate stores.
+
+![Base services include the browser UI, Python API and Java service. Live research adds a runtime, state store, queue, tools and model connections.](docs/public/images/system-architecture.en.svg)
+
+[Services and data flow](docs/public/architecture.en.md) · [Connect the runtime](docs/public/quickstart.en.md#connect-model-execution) · [Data governance, in Chinese](docs/public/tool-data-governance.zh-CN.md) · [Contract tests](tests/contracts/) · [Contributing](AGENTS.md)
 
 Have a research workflow you'd like to see supported? [Open an issue](https://github.com/William-Huang274/FIN_Insight_Agent/issues) with the task, a redacted example and what you expected. Keep credentials, client data and private workbooks out of public issues.

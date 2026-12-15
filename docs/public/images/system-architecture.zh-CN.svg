@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="496" viewBox="0 0 1080 496" xml:lang="zh-CN" role="img" aria-labelledby="title desc">
+  <title id="title">工作台与研究服务部署</title>
+  <desc id="desc">浏览器通过同源 Python 接口访问本地文件和 Java 业务服务。原生研究服务另行配置，使用独立运行状态、检索工具和模型连接。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" orient="auto" viewBox="0 0 10 10" refX="9" refY="5"><path fill="#647f94" d="M1 1L9 5L1 9Z"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1078" height="494" rx="20" fill="#f6f9fc" stroke="#d8e3ec" stroke-width="2"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#162e44">
+    <rect x="24" y="24" width="1032" height="220" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="46" y="61" text-anchor="start" font-size="21" font-weight="650" fill="#097567">基础安装</text>
+    <text x="1030" y="61" text-anchor="end" font-size="19" font-weight="450" fill="#486075">项目、文件与权限</text>
+    <rect x="45" y="87" width="268" height="88" rx="12" fill="#eff4f8"/>
+    <text x="179" y="127" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">浏览器工作台</text>
+    <text x="179" y="155" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">React + TypeScript</text>
+    <path d="M321 131H397" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="406" y="87" width="268" height="88" rx="12" fill="#142d44"/>
+    <text x="540" y="127" text-anchor="middle" font-size="23" font-weight="650" fill="#ffffff">工作台 API</text>
+    <text x="540" y="155" text-anchor="middle" font-size="19" font-weight="400" fill="#b7d4e4">Python · 本地文件与状态</text>
+    <path d="M682 131H758" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="767" y="87" width="268" height="88" rx="12" fill="#eff4f8"/>
+    <text x="901" y="127" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">业务服务</text>
+    <text x="901" y="155" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">Java · 项目与版本</text>
+    <path d="M901 180v15" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="901" y="224" text-anchor="middle" font-size="19" font-weight="550" fill="#486075">业务数据库 · PostgreSQL</text>
+    <rect x="24" y="264" width="1032" height="208" rx="12" fill="#edf1ff" stroke="#ccd5ef" stroke-width="1.5"/>
+    <text x="46" y="302" text-anchor="start" font-size="21" font-weight="650" fill="#3d53a6">另行配置研究服务</text>
+    <text x="1030" y="302" text-anchor="end" font-size="19" font-weight="450" fill="#486075">执行 Agent 和调用工具</text>
+    <path d="M540 183V323" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="406" y="331" width="268" height="87" rx="12" fill="#142d44"/>
+    <text x="540" y="370.5" text-anchor="middle" font-size="23" font-weight="650" fill="#ffffff">LangGraph</text>
+    <text x="540" y="398.5" text-anchor="middle" font-size="19" font-weight="400" fill="#b7d4e4">会话与研究任务</text>
+    <path d="M397 375H321" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M682 375H758" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="45" y="331" width="268" height="87" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="179" y="370.5" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">运行状态与队列</text>
+    <text x="179" y="398.5" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">PostgreSQL + Redis</text>
+    <rect x="767" y="331" width="268" height="87" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="901" y="370.5" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">工具与模型</text>
+    <text x="901" y="398.5" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">检索、工作簿与模型 API</text>
+    <text x="540" y="451" text-anchor="middle" font-size="19" font-weight="500" fill="#486075">模型按授权调用，检索范围取决于已接入的资料和索引。</text>
+  </g>
+</svg>

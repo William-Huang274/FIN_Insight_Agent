@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="428" viewBox="0 0 1080 428" xml:lang="en" role="img" aria-labelledby="title desc">
+  <title id="title">From prior work to evidence</title>
+  <desc id="desc">Check project permissions and the information cutoff. Prior views, disclosed facts and workbook calculations play different roles in an answer.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" orient="auto" viewBox="0 0 10 10" refX="9" refY="5"><path fill="#647f94" d="M1 1L9 5L1 9Z"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1078" height="426" rx="20" fill="#f6f9fc" stroke="#d8e3ec" stroke-width="2"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#162e44">
+    <rect x="24" y="24" width="1032" height="66" rx="12" fill="#142d44"/>
+    <path transform="translate(47 45) scale(1)" d="M4 11h16v10H4ZM7 11V7a5 5 0 0 1 10 0v4M12 15v2" fill="none" stroke="#99e7ce" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="88" y="65" text-anchor="start" font-size="22" font-weight="650" fill="#ffffff">Research scope</text>
+    <text x="1029" y="64" text-anchor="end" font-size="20" font-weight="500" fill="#c6ddeb">Project permissions     /     Question     /     Information cutoff</text>
+    <rect x="24" y="112" width="310" height="84" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <path transform="translate(45 139) scale(1.12)" d="M5 3h14v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 19a2 2 0 0 1 2-2h14M8 8h7M8 12h5" fill="none" stroke="#3d53a6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="89" y="147" text-anchor="start" font-size="21" font-weight="650" fill="#162e44">Prior view</text>
+    <text x="89" y="175" text-anchor="start" font-size="18" font-weight="400" fill="#486075">Notes and disagreements</text>
+    <path d="M342 154h35" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="385" y="112" width="297" height="84" rx="12" fill="#edf1ff"/>
+    <text x="533" y="162" text-anchor="middle" font-size="21" font-weight="600" fill="#3d53a6">Reopen the saved note</text>
+    <path d="M690 154h34" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="732" y="112" width="324" height="84" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="894" y="162" text-anchor="middle" font-size="21" font-weight="600" fill="#162e44">What did we assume?</text>
+    <rect x="24" y="215" width="310" height="84" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <path transform="translate(45 242) scale(1.12)" d="M4 2h10l6 6v14H4zM14 2v6h6M8 12h8M8 16h6" fill="none" stroke="#097567" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="89" y="250" text-anchor="start" font-size="21" font-weight="650" fill="#162e44">Source document</text>
+    <text x="89" y="278" text-anchor="start" font-size="18" font-weight="400" fill="#486075">Filings and contracts</text>
+    <path d="M342 257h35" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="385" y="215" width="297" height="84" rx="12" fill="#e5f6f0"/>
+    <text x="533" y="265" text-anchor="middle" font-size="21" font-weight="600" fill="#097567">Read the exact passage</text>
+    <path d="M690 257h34" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="732" y="215" width="324" height="84" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="894" y="265" text-anchor="middle" font-size="21" font-weight="600" fill="#162e44">What is documented?</text>
+    <rect x="24" y="318" width="310" height="84" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <path transform="translate(45 345) scale(1.12)" d="M3 3h18v18H3ZM3 9h18M3 15h18M10 9v12" fill="none" stroke="#915619" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="89" y="353" text-anchor="start" font-size="21" font-weight="650" fill="#162e44">Workbook</text>
+    <text x="89" y="381" text-anchor="start" font-size="18" font-weight="400" fill="#486075">Forecasts and formulas</text>
+    <path d="M342 360h35" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="385" y="318" width="297" height="84" rx="12" fill="#fff2df"/>
+    <text x="533" y="368" text-anchor="middle" font-size="21" font-weight="600" fill="#915619">Check version and cells</text>
+    <path d="M690 360h34" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="732" y="318" width="324" height="84" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="894" y="368" text-anchor="middle" font-size="21" font-weight="600" fill="#162e44">What if assumptions shift?</text>
+  </g>
+</svg>

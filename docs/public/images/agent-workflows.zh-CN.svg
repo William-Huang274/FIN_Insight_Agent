@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="454" viewBox="0 0 1080 454" xml:lang="zh-CN" role="img" aria-labelledby="title desc">
+  <title id="title">在 FinSight 中分工、查证和复核</title>
+  <desc id="desc">普通会话可以在下一次请求前调整方向。主研按需分派专题并接收成果。独立复核可提出异议并要求补查。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" orient="auto" viewBox="0 0 10 10" refX="9" refY="5"><path fill="#647f94" d="M1 1L9 5L1 9Z"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1078" height="452" rx="20" fill="#f6f9fc" stroke="#d8e3ec" stroke-width="2"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#162e44">
+    <rect x="24" y="24" width="170" height="96" rx="13" fill="#e5f6f0"/>
+    <path transform="translate(97 39) scale(1.12)" d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2Z M7 8h10M7 12h7" fill="none" stroke="#097567" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="109" y="98" text-anchor="middle" font-size="22" font-weight="650" fill="#097567">普通会话</text>
+    <rect x="220" y="24" width="252" height="96" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="346" y="68" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">研究员调整方向</text>
+    <text x="346" y="96" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">先核对 7 月回款</text>
+    <path d="M478 72h26" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="512" y="24" width="252" height="96" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="638" y="68" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">Agent 选择工具</text>
+    <text x="638" y="96" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">按权限读取记录</text>
+    <path d="M770 72h26" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="804" y="24" width="252" height="96" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="930" y="68" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">带出处的回答</text>
+    <text x="930" y="96" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">逐段查看依据</text>
+    <rect x="24" y="144" width="170" height="96" rx="13" fill="#edf1ff"/>
+    <path transform="translate(97 159) scale(1.12)" d="M10 3h4v4h-4z M12 7v5H5v5M12 12h7v5M3 17h4v4H3zM17 17h4v4h-4z" fill="none" stroke="#3d53a6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="109" y="218" text-anchor="middle" font-size="22" font-weight="650" fill="#3d53a6">专题分工</text>
+    <rect x="220" y="144" width="252" height="96" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="346" y="188" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">主研分派任务</text>
+    <text x="346" y="216" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">限定问题与资料范围</text>
+    <path d="M478 192h26" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="512" y="144" width="252" height="96" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="638" y="188" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">专题 Agent 调查</text>
+    <text x="638" y="216" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">查合同或复算数据</text>
+    <path d="M770 192h26" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="804" y="144" width="252" height="96" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="930" y="188" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">主研汇总结果</text>
+    <text x="930" y="216" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">对照发现与出处</text>
+    <rect x="24" y="264" width="170" height="96" rx="13" fill="#fff2df"/>
+    <path transform="translate(97 279) scale(1.12)" d="M4 4h10M4 9h8M4 14h5M4 19h5M13 16l3 3 6-8" fill="none" stroke="#915619" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="109" y="338" text-anchor="middle" font-size="22" font-weight="650" fill="#915619">独立复核</text>
+    <rect x="220" y="264" width="252" height="96" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="346" y="308" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">选取待审底稿</text>
+    <text x="346" y="336" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">固定本次审阅版本</text>
+    <path d="M478 312h26" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="512" y="264" width="252" height="96" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="638" y="308" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">复核者核查依据</text>
+    <text x="638" y="336" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">检查反例和证据缺口</text>
+    <path d="M770 312h26" fill="none" stroke="#647f94" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="804" y="264" width="252" height="96" rx="12" fill="#ffffff" stroke="#cad9e4" stroke-width="1.5"/>
+    <text x="930" y="308" text-anchor="middle" font-size="23" font-weight="650" fill="#162e44">主研处理意见</text>
+    <text x="930" y="336" text-anchor="middle" font-size="19" font-weight="400" fill="#486075">补查或保留分歧</text>
+    <path d="M25 383H1055" fill="none" stroke="#c4d4e0" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+    <path transform="translate(36 404) scale(1)" d="M2 6h8M14 6h8M2 18h12M18 18h4M10 3h4v6h-4zM14 15h4v6h-4z" fill="none" stroke="#486075" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="75" y="423" text-anchor="start" font-size="21" font-weight="500" fill="#486075">按任务选择路径。研究员设定资料和预算，也决定是否采纳结果。</text>
+  </g>
+</svg>

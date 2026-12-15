@@ -1,17 +1,10 @@
 # FinSight 架构
 
-以季度跟踪为例，准备研究时先固定获准使用的披露版本。此时可以用本地 BM25 查到原文；点击启动研究后，执行服务才开始运行研究图。报告交付后再次打开引用，读取的仍是绑定的版本，并会重新检查读者权限。[动手试一次资料检索](quickstart.zh-CN.md#知识库与检索配置)
+[English](architecture.en.md) · [Agent 架构与源码导读](agent-architecture.zh-CN.md) · [配置研究服务](quickstart.zh-CN.md#发起研究)
 
-```mermaid
-flowchart LR
-  UI["工作台"] --> BFF["Python API"]
-  BFF --> Java["项目权限与资料版本"]
-  Java --> DB[(PostgreSQL)]
-  BFF --> RT["LangGraph Agent Server"]
-  RT --> Jobs["普通研究或专题调查"]
-  Jobs --> Report["判断、引用与报告版本"]
-  RT --> State["检查点与任务队列"]
-```
+![基础工作台与另行接入的研究服务](images/system-architecture.zh-CN.svg)
+
+以季度跟踪为例，分析师在调用模型前就可以用本地 BM25 检索获准读取的原文。启动研究后，执行服务使用授权范围内的资料版本。读者再次打开引用时，系统会重新检查访问权限，并定位到当时引用的版本。[动手试一次资料检索](quickstart.zh-CN.md#知识库与检索配置)
 
 浏览器访问工作台的同源接口。React/Vite 负责项目、研究会话、资料和报告界面。Python BFF 根据当前身份和项目范围读取资料、提交执行命令，Java Spring 服务在 PostgreSQL 维护组织、账户关联、项目授权和资料版本。前端可见的操作仍由后端逐次校验。
 

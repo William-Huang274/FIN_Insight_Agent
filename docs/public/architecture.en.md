@@ -1,17 +1,10 @@
 # FinSight architecture
 
-For example, preparing a quarterly review binds the authorized filing versions to an execution. A local BM25 search can open a passage before the first model call. Starting the research then creates a native run. A reader opening a citation later must still have access to the bound source. [Try the retrieval path](quickstart.en.md#knowledge-base-and-retrieval-setup)
+[简体中文](architecture.zh-CN.md) · [Agent architecture and code guide](agent-architecture.en.md) · [Deployment](quickstart.en.md#connect-model-execution)
 
-```mermaid
-flowchart LR
-  UI["Workbench"] --> BFF["Python API"]
-  BFF --> Java["Project access and source versions"]
-  Java --> DB[(PostgreSQL)]
-  BFF --> RT["LangGraph Agent Server"]
-  RT --> Jobs["Investigation or delegated topics"]
-  Jobs --> Report["Findings, citations and report versions"]
-  RT --> State["Checkpoints and queue"]
-```
+![The base deployment and the additional services needed to run agents](images/system-architecture.en.svg)
+
+For a quarterly review, an analyst can search an authorized local BM25 index and open a passage before any model call. When the analyst starts a run, the research service uses the permitted source revisions. Opening a citation later requires access to that source. [Try local retrieval](quickstart.en.md#knowledge-base-and-retrieval-setup)
 
 React and Vite provide the project, conversation, research, library and report views. A same-origin Python API coordinates browser sessions with the Java business service. Spring and PostgreSQL maintain project roles, source versions and authorized operations. The server checks the current identity when it serves a protected resource.
 

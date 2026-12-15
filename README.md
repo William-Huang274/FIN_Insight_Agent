@@ -1,10 +1,12 @@
 <h1 align="center"><img src="docs/public/images/mark.svg" width="38" alt=""> FinSight</h1>
 <p align="center"><strong>面向金融研究的 AI Agent 工作台</strong><br>让每一次研究，成为下一次研究的起点。</p>
-<p align="center"><b>简体中文</b> · <a href="README.en.md">English</a>　｜　<a href="#快速开始">快速开始</a> · <a href="docs/README.md">文档</a> · <a href="https://github.com/William-Huang274/FIN_Insight_Agent/releases">版本</a> · <a href="https://github.com/William-Huang274/FIN_Insight_Agent/issues">反馈</a></p>
+<p align="center"><b>简体中文</b> · <a href="README.en.md">English</a>　｜　<a href="#快速开始">快速开始</a> · <a href="#agent-架构">Agent 架构</a> · <a href="docs/README.md">文档</a> · <a href="https://github.com/William-Huang274/FIN_Insight_Agent/releases">版本</a> · <a href="https://github.com/William-Huang274/FIN_Insight_Agent/issues">反馈</a></p>
 
 **FinSight** 是一款可以自托管的金融研究工作台，集成 AI 对话、知识库问答（RAG）、多 Agent 研究、财务分析和 Excel 建模。
 
 如果你用过 Codex，接手一个研究项目就像接手一个已有的代码仓库。Agent 可以在你授权的范围内翻阅材料、检查模型、提出修改。你可以随时追问、纠正方向，最后决定哪些结论值得留下。
+
+如果你也在开发 Agent，可以[跟着一次研究请求读源码](docs/public/agent-architecture.zh-CN.md)，看看 FinSight 怎样选择工具、分派任务，把回答中的一句话追溯到原文。
 
 > 收入增长了 20%，经营现金流却下降了。和上次的判断相比，哪里变了？
 
@@ -14,7 +16,7 @@
 
 <!-- 首屏演示位置。审定图文后再录制，保留静态图作为预览。 -->
 
-[与 Agent 协作](#与-agent-协作) · [知识库与记忆](#知识库与记忆) · [财务分析](#财务分析) · [建模与验证](#建模与验证) · [研究交付](#研究交付) · [案例](#案例) · [部署与运维](#部署与运维) · [技术架构](#技术架构)
+[与 Agent 协作](#与-agent-协作) · [知识库与记忆](#知识库与记忆) · [财务分析](#财务分析) · [建模与验证](#建模与验证) · [研究交付](#研究交付) · [案例](#案例) · [部署与运维](#部署与运维) · [Agent 架构](#agent-架构) · [系统架构](#系统架构)
 
 ## 与 Agent 协作
 
@@ -180,19 +182,34 @@ docker compose up -d --build --wait
 
 [安装与故障排查](docs/public/quickstart.zh-CN.md) · [模型接入与额度](docs/public/model-access.zh-CN.md) · [组织检索配置](deploy/organization/README.md)
 
-## 技术架构
+<a id="技术架构"></a>
 
-```mermaid
-flowchart TB
-  UI["研究工作台 · React / TypeScript"] --> API["Python API"]
-  API --> Auth["项目权限与资料版本 · Java"]
-  Auth --> DB[(PostgreSQL)]
-  API --> Agent["研究执行 · LangGraph"]
-  Agent --> Tools["检索、财务计算与工作簿工具"]
-  Agent --> Tasks["专题分工与复核"]
-  Agent --> State["检查点与队列"]
-```
+## Agent 架构
 
-[系统架构](docs/public/architecture.zh-CN.md) · [工具与数据治理](docs/public/tool-data-governance.zh-CN.md) · [工程验证](tests/contracts/) · [贡献说明](AGENTS.md)
+回到开头的问题。分析师补了一句“先核对 7 月回款”。如果会话还在运行，Agent 可以在下一次请求中收到这条要求，接着用已经查过的资料继续工作。找不到收款记录时，研究员仍然可以看到哪些判断缺少依据。
+
+![三种研究路径。普通会话接受补充要求，主研按需分派专题，独立复核检查底稿中的证据缺口](docs/public/images/agent-workflows.zh-CN.svg)
+
+只查一笔回款，普通会话就够了。要分清是合同账期变了，还是客户逾期，主研可以安排不同的 Agent 分别查合同和到账记录。若启用独立复核，复核者还可以追问 **“这笔钱结清的，真是 6 月底那几张发票吗？”** 具体分工取决于任务和配置。
+
+[沿着一次请求读源码](docs/public/agent-architecture.zh-CN.md) · [研究流程与分工](docs/public/agent-architecture.zh-CN.md#研究流程与分工) · [离线验证](docs/public/agent-architecture.zh-CN.md#离线验证)
+
+### 研究记忆与上下文
+
+上次的笔记写着“客户只是晚付了几天”。Agent 可以根据当前问题找到获准回看的记录。要核实这句话，还得打开当时的底稿，找到对应的合同、发票或回款记录。
+
+![历史判断、原始资料和工作簿分别用来追溯假设、检查事实和复算结果](docs/public/images/research-memory.zh-CN.svg)
+
+**你问的时间点也很重要。** 今天复盘时，可以用 7 月回款检验旧预测。要重现 6 月 30 日当时能做出的判断，就得把后来才知道的结果留在预测之外。
+
+[历史记录如何进入上下文](docs/public/agent-architecture.zh-CN.md#记忆与上下文) · [从回答追到原文和单元格](docs/public/agent-architecture.zh-CN.md#证据与工作簿)
+
+## 系统架构
+
+基础安装就能创建项目、整理文件和试算工作簿。要让 Agent 运行研究，再接入 LangGraph Agent Server、模型和获准使用的工具。业务数据与研究执行状态分别保存。
+
+![基础部署包含浏览器工作台、Python 接口和 Java 业务服务。研究服务另行配置运行存储、队列、工具和模型](docs/public/images/system-architecture.zh-CN.svg)
+
+[系统与数据流](docs/public/architecture.zh-CN.md) · [部署研究服务](docs/public/quickstart.zh-CN.md#发起研究) · [工具与数据治理](docs/public/tool-data-governance.zh-CN.md) · [工程验证](tests/contracts/) · [贡献说明](AGENTS.md)
 
 欢迎通过 [Issues](https://github.com/William-Huang274/FIN_Insight_Agent/issues) 分享你希望完成的研究任务，或提交带版本、步骤和脱敏样例的问题。请勿上传密钥、私有研究材料或客户信息。

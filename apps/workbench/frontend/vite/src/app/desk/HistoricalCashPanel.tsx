@@ -94,7 +94,7 @@ export default function HistoricalCashPanel({id}:{id:string}){
     }catch(e){fail(textOf(e))}finally{wait(false)}
   }
   return <div className="adk-page co-page hc-page">
-    <Title title={uiText("历史模型验证")} crumb="跟踪与复盘 / 集团扩建现金">
+    <Title title={uiText("历史模型验证")} crumb={uiText("跟踪与复盘 / 集团扩建现金")}>
       <button className="adk-btn adk-border" onClick={()=>d.go('track')}><ArrowLeft/>{uiText("返回跟踪")}</button>
     </Title>
     <section className="adk-panel">

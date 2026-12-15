@@ -98,13 +98,13 @@ export function activities(events:Event[]):Activity[]{
 export const failed=(e:Event)=>!!e.error_type||['error','failed','provider_failed','rejected','invalid','timeout'].includes(e.status||'');
 export function activityState(row:Activity,live:boolean){
   const e=row.last;
-  if(failed(e))return '失败';
-  if(e.event==='tool_activity'&&e.status==='success')return '已完成';
-  if(e.status==='planned'||e.status==='pending')return '等待执行';
-  if(row.pending)return live&&e.call_id?'等待返回':'未记录结果';
-  if(e.event==='outcome')return ['interrupted','cancelled'].includes(e.status||'')?'已停止':e.status==='success'?'已完成':'已返回';
-  if(e.event==='started')return '已开始';
-  return '有更新';
+  if(failed(e))return uiText("失败");
+  if(e.event==='tool_activity'&&e.status==='success')return uiText("已完成");
+  if(e.status==='planned'||e.status==='pending')return uiText("等待执行");
+  if(row.pending)return live&&e.call_id?uiText("等待返回"):uiText("未记录结果");
+  if(e.event==='outcome')return ['interrupted','cancelled'].includes(e.status||'')?uiText("已停止"):e.status==='success'?uiText("已完成"):uiText("已返回");
+  if(e.event==='started')return uiText("已开始");
+  return uiText("有更新");
 }
 
 
@@ -156,7 +156,7 @@ export function currentGeneration(rows:Event[],run?:string,saved:Event[]=[]){
 export function elapsed(e:Event){
   const ms=e.elapsed_ms;
   if(ms==null||!Number.isFinite(ms)||ms<0)return '';
-  return ms<1000?Math.round(ms)+' 毫秒':(ms/1000).toFixed(1)+' 秒';
+  return ms<1000?uiText("{0} 毫秒",Math.round(ms)):uiText("{0} 秒",(ms/1000).toFixed(1));
 }
 export function failureInfo(events:Event[]){
   const last=events.filter(e=>e.event==='failure').at(-1);

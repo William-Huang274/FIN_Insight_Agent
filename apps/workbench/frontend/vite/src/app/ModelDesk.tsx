@@ -67,8 +67,8 @@ function Directory({providers,personal=false,grant}:{providers:Provider[];person
             <td><strong>{modelName(m.id)}</strong>{modelName(m.id)!==m.id&&<small>{m.id}</small>}
               <small>{m.purposes.map(k=>purposes[k]).filter(Boolean).join(' · ')}</small>
               {!!levelsFor(m).length&&<small>{uiText("思维强度 ·") + " "}{levelsFor(m).map(effortName).join(' / ')}</small>}</td>
-            <td data-label="服务商列出">{flag(m.listed)}</td><td data-label="已接入">{flag(m.executable)}</td><td data-label="已授权">{flag(m.authorized)}</td>
-            <td data-label="满足最低预留">{flag(available==null||m.reservation_micros==null?null:available>=m.reservation_micros)}</td>
+            <td data-label={uiText("服务商列出")}>{flag(m.listed)}</td><td data-label={uiText("已接入")}>{flag(m.executable)}</td><td data-label={uiText("已授权")}>{flag(m.authorized)}</td>
+            <td data-label={uiText("满足最低预留")}>{flag(available==null||m.reservation_micros==null?null:available>=m.reservation_micros)}</td>
             <td><span className="ma-badge" data-ok={ready(m)}>{entry(m.id)?.why??reason(p,m)}</span>{m.reservation_micros!=null&&!personal&&<small>{m.reservation_dynamic?uiText("最低预留"):uiText("单次预留")} {money(m.reservation_micros,currency)}</small>}{m.reason&&<small>{m.reason}</small>}</td>
           </tr>)}</tbody></table></div>:<small>{p.models.length?uiText("当前筛选没有匹配模型。"):p.status==='ok'?uiText("本次目录没有返回可列出的模型。"):uiText("未能读取模型目录，请核对该通道的授权状态。")}</small>}
       </article>;
@@ -81,8 +81,8 @@ function Usage({grant,data,thread}:{grant:Grant;data:Access;thread?:string}){
     <p>{uiText("下表按当前账本和模型列出工作台的用量核算。服务商最终扣款请以其账单为准。各币种分开显示。")}</p>
     {rows.length?<div className="ma-table-wrap"><table><thead><tr><th>{uiText("模型")}</th><th>{uiText("请求次数")}</th><th>{uiText("已记账")}</th><th>{uiText("占用")}</th></tr></thead>
       <tbody>{rows.map((r,i)=><tr key={i}><td>{modelName(r.model)}<small>{r.currency}</small></td>
-        <td data-label="请求次数">{r.calls}</td><td data-label="已记账">{money(r.used_micros,r.currency)}</td>
-        <td data-label="占用"><Held row={r} currency={r.currency}/></td></tr>)}</tbody></table></div>:<p>{uiText("这个范围还没有可归属的用量记录。")}</p>}
+        <td data-label={uiText("请求次数")}>{r.calls}</td><td data-label={uiText("已记账")}>{money(r.used_micros,r.currency)}</td>
+        <td data-label={uiText("占用")}><Held row={r} currency={r.currency}/></td></tr>)}</tbody></table></div>:<p>{uiText("这个范围还没有可归属的用量记录。")}</p>}
     <small>{uiText("账本中未分摊的历史金额为") + " "}{money(grant.unattributed_micros,grant.currency)}{uiText("，仍计入原账本，不另计到本会话或个人。")}</small>
   </section>;
 }

@@ -63,7 +63,7 @@ export default function CashUpdatePanel(){
     try{return r?netCheck(r,guidance):''}catch(e){return textOf(e)}
   },[r,guidance])
   return <div className="adk-page co-page">
-    <Title title={uiText("新披露复核")} crumb="跟踪与复盘 / 扩建现金"><button className="adk-btn adk-border" onClick={()=>d.go('track')}><ArrowLeft/>{uiText("返回跟踪")}</button></Title>
+    <Title title={uiText("新披露复核")} crumb={uiText("跟踪与复盘 / 扩建现金")}><button className="adk-btn adk-border" onClick={()=>d.go('track')}><ArrowLeft/>{uiText("返回跟踪")}</button></Title>
     <section className="adk-panel co-setup">
       <div className="adk-row">
         <b>{uiText("原判断")}</b>

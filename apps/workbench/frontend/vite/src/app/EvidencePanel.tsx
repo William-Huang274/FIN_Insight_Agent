@@ -31,18 +31,18 @@ export function actionSummary(a:TraceAction,items:EvidenceItem[]){
   const records=items.filter(i=>i.action_id===a.id);
   const count=(stage:string)=>records.filter(i=>i.stage===stage).length;
   const sent=count('read') && a.sent_passages!=null
-    ? (a.sent_passages ? '已核实 '+a.sent_passages+' 段正文发给模型（不代表引用）' : '尚无正文发送凭证') : '';
+    ? (a.sent_passages ? uiText("已核实 {0} 段正文发给模型（不代表引用）",a.sent_passages) : uiText("尚无正文发送凭证")) : '';
   if(webAction(a,records)){
     const title=a.operation==='search'?uiText("搜索公开网页"):a.operation==='read'?uiText("读取网页原文"):uiText("查阅公开网页");
     const chars=records.reduce((n,i)=>n+(i.stage==='read'&&i.characters&&i.characters>0?i.characters:0),0);
-    return [title,a.status==='failed'?'失败':a.status==='completed'?'':'状态待核实',
-      count('candidate')?count('candidate')+' 项候选':'',chars?'读回 '+chars+' 个字符':'未核实正文',sent].filter(Boolean).join(' · ');
+    return [title,a.status==='failed'?uiText("失败"):a.status==='completed'?'':uiText("状态待核实"),
+      count('candidate')?count('candidate')+' '+uiText("项候选"):'',chars?uiText("读回 {0} 个字符",chars):uiText("未核实正文"),sent].filter(Boolean).join(' · ');
   }
   const summary=[['candidate',uiText("项候选")],['read',uiText("段原文")],['data',uiText("条数据")],['calculated',uiText("项计算结果")]]
     .filter(([stage])=>count(stage)).map(([stage,label])=>count(stage)+' '+label).join('、');
   const history=records.some(i=>i.kind==='history');
   const status=a.status==='failed'?uiText("失败"):a.status==='completed'?'':uiText("状态待核实");
-  return [history?'查找历史研究':action,status,summary,checkLabel(a),sent].filter(Boolean).join(' · ');
+  return [history?uiText("查找历史研究"):action,status,summary,checkLabel(a),sent].filter(Boolean).join(' · ');
 }
 function actionLabel(a?:TraceAction){
   return a?[sourceLabel(a.tool)||a.tool,operationName[a.operation]||a.operation,when(a.recorded_at)].filter(Boolean).join(' · '):'';

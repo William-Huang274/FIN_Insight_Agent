@@ -46,7 +46,26 @@ export default function PaperEditor({value,onChange,label='编辑底稿正文'}:
  assets().then(()=>{if(!active)return
  const {Quill,marked,TurndownService}=window as any
  const toolbar=document.createElement('div'),surface=document.createElement('div');node.replaceChildren(toolbar,surface)
- toolbar.innerHTML='<select class="ql-header" aria-label="段落样式"><option selected>正文</option><option value="1">一级标题</option><option value="2">二级标题</option></select><button class="ql-bold" aria-label="加粗"></button><button class="ql-italic" aria-label="斜体"></button><button class="ql-list" value="ordered" aria-label="编号列表"></button><button class="ql-list" value="bullet" aria-label="项目符号"></button><button class="ql-blockquote" aria-label="引用"></button><button class="ql-clean" aria-label="清除格式"></button>'
+ const styles=document.createElement('select')
+ styles.className='ql-header'
+ styles.setAttribute('aria-label',uiText("段落样式"))
+ const body=new Option(uiText("正文"))
+ body.defaultSelected=true
+ styles.add(body)
+ styles.add(new Option(uiText("一级标题"),'1'))
+ styles.add(new Option(uiText("二级标题"),'2'))
+ toolbar.append(styles)
+ for(const [format,name,value] of [
+   ['bold',uiText("加粗")],['italic',uiText("斜体")],['list',uiText("编号列表"),'ordered'],
+   ['list',uiText("项目符号"),'bullet'],['blockquote',uiText("引用")],['clean',uiText("清除格式")]
+ ]){
+   const button=document.createElement('button')
+   button.type='button'
+   button.className='ql-'+format
+   button.setAttribute('aria-label',name)
+   if(value)button.value=value
+   toolbar.append(button)
+ }
  const block=Quill.import('blots/block/embed')
  class SourceTable extends block{
   static blotName='sourceTable';static tagName='DIV';static className='source-table'

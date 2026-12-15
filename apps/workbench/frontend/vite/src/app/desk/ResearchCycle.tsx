@@ -240,7 +240,7 @@ export default function ResearchCycle({id,visible}:{id:string;visible:boolean}){
           <button className="adk-btn adk-primary" disabled={block||!!warning||account.busy||funding.blocked||funding.loading} onClick={()=>{review(false);void act(()=>run(true))}}>{uiText("确认委托")}</button></div>
       </section>
     </Modal>}
-    <Title title={uiText("深度研究")} crumb="研究首页 / 专题交付">
+    <Title title={uiText("深度研究")} crumb={uiText("研究首页 / 专题交付")}>
       <button className="adk-btn adk-border" disabled={busy} onClick={()=>d.go('home')}>{uiText("返回首页")}</button>
       {work&&<button className="adk-btn adk-border" disabled={busy} onClick={()=>d.open(work)}>{uiText("查看工作计划")}</button>}
       {work&&<button className="adk-btn adk-primary" disabled={busy} onClick={()=>{if(id)d.go('cycle');else{setQuestion('');setWork(undefined);setNote('');setExcerpts(undefined)}}}>{uiText("新建研究")}</button>}

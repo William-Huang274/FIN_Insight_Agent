@@ -67,7 +67,7 @@ function ForecastFields({value,change}:{value:Forecast;change:(v:Forecast)=>void
       <Field label={uiText("预测值")}><input className="adk-input" required inputMode="decimal" placeholder={uiText("直接输入数值")} value={value.expected} onChange={e=>set({expected:e.target.value})}/></Field>
       <Field label={uiText("单位")}><input className="adk-input" required list="adk-units" value={value.unit} maxLength={80} onChange={e=>set({unit:e.target.value})}/><datalist id="adk-units">{units.map(u=><option key={u}>{u}</option>)}</datalist></Field>
     </div>
-    <Field label={uiText("信息截止日")} small="仅使用这一天及之前可得的信息"><input className="adk-input" type="date" max={today()} required value={value.as_of} onChange={e=>set({as_of:e.target.value})}/></Field>
+    <Field label={uiText("信息截止日")} small={uiText("仅使用这一天及之前可得的信息")}><input className="adk-input" type="date" max={today()} required value={value.as_of} onChange={e=>set({as_of:e.target.value})}/></Field>
     <Field label={uiText("口径与假设")}><textarea className="adk-input" required rows={3} placeholder={uiText("数据来源、报告口径、模型版本、假设和推算方法")} value={value.basis} maxLength={1800} onChange={e=>set({basis:e.target.value})}/></Field>
   </fieldset>
 }
@@ -139,7 +139,7 @@ export function RecordForm({start,row}:{start?:Start;row?:Entry}){
           <Field label={work?uiText("交付日期"):forecast?uiText("预计披露日"):uiText("下次核实")}><input className="adk-input" type="date" value={value.due||''} onChange={e=>change({due:e.target.value||null})}/></Field>
           {work?<Field label={uiText("负责人")}><input className="adk-input" maxLength={100} value={value.owner_label} onChange={e=>change({owner_label:e.target.value})} placeholder={uiText("本人")}/></Field>:<Field label={uiText("下次验证条件")}><input className="adk-input" value={value.next_check} maxLength={800} placeholder={uiText("什么会改变判断？")} onChange={e=>change({next_check:e.target.value})}/></Field>}
         </div>}
-        {!folder&&<Field label={subject?uiText("别名与代码"):uiText("标签")} small="用逗号分隔"><input className="adk-input" value={tags} onChange={e=>tag(e.target.value)} placeholder={subject?uiText("中文名、英文名、证券代码"):uiText("可选，便于检索与对照观点")}/></Field>}
+        {!folder&&<Field label={subject?uiText("别名与代码"):uiText("标签")} small={uiText("用逗号分隔")}><input className="adk-input" value={tags} onChange={e=>tag(e.target.value)} placeholder={subject?uiText("中文名、英文名、证券代码"):uiText("可选，便于检索与对照观点")}/></Field>}
         {((!subject&&!forecast&&!folder&&(claim||work||row))||(!row&&!folder))&&<div className="adk-grid2">
           {!subject&&!forecast&&!folder&&(claim||work||row)&&<Field label={uiText("状态")}><select className="adk-input" value={value.state} onChange={e=>change({state:e.target.value as Card['state']})}>{available.map(k=><option value={k} key={k}>{status[k as Card['state']]}</option>)}</select></Field>}
           {!row&&!folder&&<Field label={uiText("记录性质")}>{['manual','replay'].includes(value.origin)?<select className="adk-input" value={value.origin} onChange={e=>change({origin:e.target.value as Card['origin']})}><option value="manual">{uiText("日常研究")}</option><option value="replay">{uiText("历史回放")}</option></select>:<span>{origins[value.origin]}</span>}</Field>}

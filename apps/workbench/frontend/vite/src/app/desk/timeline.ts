@@ -15,7 +15,7 @@ export function excerptEvents(p:string,events:WorkEvent[]):EventRow[]{
     url:workUrl(p,['remove','goal'].includes(r.action)?undefined:r.id)}))
 }
 
-const edits:Record<string,string>={edit:'修订',save:'创建',organize:'整理',review:'复核',restore:'恢复',assistant:'AI 修订'}
+const edits:Record<string,string>={edit:uiText("修订"),save:uiText("创建"),organize:uiText("整理"),review:uiText("复核"),restore:uiText("恢复"),assistant:uiText("AI 修订")}
 // The directory contains the latest authorized version per entry. It is
 // neither a log of individual keystrokes nor evidence of the user's adoption.
 export function changeLabel(e:Entry){

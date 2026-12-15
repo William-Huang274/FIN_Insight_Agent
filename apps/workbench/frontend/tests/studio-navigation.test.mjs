@@ -33,7 +33,7 @@ test('analyst tabs preserve canvas edits, reuse the project list and open the re
    assert.equal(reads(),1)
    await page.waitForTimeout(4100)
    await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'))})
-   assert.deepEqual(await nav.getByRole('link').allTextContents(),['研究首页','工作计划','我的研究','跟踪与复盘','文件与成果','新建会话'])
+   assert.deepEqual(await nav.getByRole('link').allTextContents(),['研究首页','工作计划','我的研究','模型库','跟踪与复盘','文件与成果','新建会话'])
    await active.getByRole('button',{name:'公司',exact:true}).click()
    await active.getByText('新公司',{exact:true}).first().waitFor()
    assert.equal(requests.filter(u=>u.searchParams.get('view')==='nodes').length,0,requests.map(u=>u.pathname+u.search).join(' '))

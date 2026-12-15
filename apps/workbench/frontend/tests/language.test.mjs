@@ -33,8 +33,13 @@ test('browser language, explicit switch, durable preference and intact project d
     : undefined;
   const start=origin+'/workspace/projects?view=overview';
   const button=name=>page.getByRole('button',{name,exact:true});
+  const catalogs=[];
+  page.on('request',request=>{
+    if(/\/assets\/en-[\w-]+\.js$/.test(new URL(request.url()).pathname))catalogs.push(request.url());
+  });
   await page.goto(start);
   await button('New project').waitFor();
+  assert.equal(catalogs.length,1);
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
   assert.ok((await page.locator('body').innerText()).includes('原始记录 · 2026Q3'));
   await button('简体中文').click();
@@ -43,9 +48,15 @@ test('browser language, explicit switch, durable preference and intact project d
   await page.goto(start);
   await button('新建项目').waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+  assert.equal(catalogs.length,1,'Chinese navigation should not fetch the English catalog');
   await button('English').click();
   await button('New project').waitFor();
   await page.getByText('工作簿',{exact:true}).first().waitFor();
+  // A link may specify a language different from both the browser and saved preference.
+  await page.goto(start+'&lang=zh-CN');
+  await button('新建项目').waitFor();
+  await page.goto(start+'&lang=en');
+  await button('New project').waitFor();
   assert.deepEqual(errors,[]);
   assert.deepEqual(writes,[]);
 });

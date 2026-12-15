@@ -60,7 +60,7 @@ export default function BudgetPanel(){
   }
   function sourceHelp(r:Source){return <div className="bd-ref"><SourceButton s={r}/><small>{r.locator}</small></div>}
   return <div className="adk-page bd-page">
-    <Title title={uiText("年度资金复核")} crumb="跟踪与复盘 / 预算差异">
+    <Title title={uiText("年度资金复核")} crumb={uiText("跟踪与复盘 / 预算差异")}>
       <button className="adk-btn adk-border" onClick={()=>d.go('track')}><ArrowLeft/>{uiText("跟踪与复盘")}</button>
       <button className="adk-btn adk-border" disabled={busy} onClick={()=>reset(empty())}>{uiText("新建复核")}</button>
     </Title>

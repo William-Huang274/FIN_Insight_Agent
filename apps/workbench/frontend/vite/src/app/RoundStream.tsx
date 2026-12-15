@@ -1,4 +1,4 @@
-import { uiText, displayLocale } from '../i18n/locale';
+import { uiText, displayLocale, english } from '../i18n/locale';
 import { VersionText } from './VersionText';
 import ResearchMarkdown from './ResearchMarkdown';
 import { useState } from 'react';
@@ -134,13 +134,13 @@ function label(l: Line, live: boolean) {
       : e?.kind === 'model'
         ? e.model || uiText("研究模型")
         : sourceLabel(e?.tool) || e?.tool || uiText("执行任务");
-  const state = row ? activityState(row, live) : a?.status === 'completed' ? '已完成' : '待核对';
+  const state = row ? activityState(row, live) : a?.status === 'completed' ? uiText("已完成") : uiText("待核对");
   const prefix = l.bad
-    ? '失败 · '
+    ? uiText("失败") + " · "
     : row?.pending && !a
       ? state + ' · '
       : a?.status === 'completed'
-        ? '已'
+        ? (english ? uiText("已完成")+' · ' : '已')
         : state + ' · ';
   return [prefix + action, object].filter(Boolean).join(' · ');
 }
@@ -157,15 +157,15 @@ function span(lines: Line[]) {
   const seconds = Math.round(
     (Math.max(...intervals.map((x) => x![1])) - Math.min(...intervals.map((x) => x![0]))) / 1000,
   );
-  return (
-    ' · ' +
-    (seconds === 0
-      ? '不足 1 秒'
-      : seconds >= 60
-        ? Math.floor(seconds / 60) + ' 分 ' + (seconds % 60) + ' 秒'
-        : seconds + ' 秒')
-  );
+  return ' · ' + formatDuration(seconds);
 }
+
+function formatDuration(seconds: number) {
+  if (seconds < 1) return uiText("不足 1 秒");
+  if (seconds < 60) return uiText("{0} 秒", seconds);
+  return uiText("{0} 分 {1} 秒", Math.floor(seconds / 60), seconds % 60);
+}
+
 function groupsFor(lines: Line[], tasks: Session['research_tasks']) {
   const groups: Group[] = [];
   let previous = '';
@@ -263,7 +263,7 @@ function ChatFlow({run,rows,extra,trail,live,project,inspect,heading}:{
   const derived=started&&end?Date.parse(end)-Date.parse(started):NaN
   const ms=run?.elapsed_ms??run?.usage?.elapsed_ms??derived
   const seconds=Number.isFinite(ms)&&ms>=0?Math.round(ms/1000):null
-  const time=seconds===null?'':seconds<1?'不足 1 秒':(seconds>=60?Math.floor(seconds/60)+' 分 ':'')+seconds%60+' 秒'
+  const time=seconds===null?'':formatDuration(seconds)
   const open=(k:string)=>!!expanded[k]
   const all=steps.length>0&&steps.every(g=>open(g.key))
   if(!rows.length&&!extra.length&&!run?.desk_refs?.length&&!live&&!time)return null
@@ -279,7 +279,7 @@ function ChatFlow({run,rows,extra,trail,live,project,inspect,heading}:{
       }}>{all?uiText("收起全部动作"):uiText("展开全部动作")}</button>}
       {!!audit.length&&<details className="human-log"><summary>{uiText("运行详情")}</summary>
         {audit.map(({row,note},i)=>row&&<div key={i}><time>{clock(row.first.recorded_at)}</time>
-          <span>{note?readableUpdate(note):[row.last.model||'模型响应',activityState(row,live),elapsed(row.last)].filter(Boolean).join(' · ')}</span></div>)}
+          <span>{note?readableUpdate(note):[row.last.model||uiText("模型响应"),activityState(row,live),elapsed(row.last)].filter(Boolean).join(' · ')}</span></div>)}
       </details>}
     </div>
     <UsedVersions project={project} refs={run?.desk_refs}/>
@@ -375,13 +375,13 @@ export function RoundStream({
   if (other.length)
     groups.push({
       key: 'receipts',
-      title: out.length ? '另有资料回执，未与具体动作配对' : '资料查阅',
+      title: out.length ? uiText("另有资料回执，未与具体动作配对") : uiText("资料查阅"),
       lines: other,
     });
   const activeGroup = groups.filter((g) => !g.note).at(-1);
   const open = (g: Group) => expanded[g.key] ?? (live && g === activeGroup);
   const phase = (g: Group) => {
-    if (g.title !== '模型与工具活动') return g.title;
+    if (g.title !== uiText("模型与工具活动")) return g.title;
     const rows = g.lines,
       docs = rows.flatMap((l) => l.items),
       parts: string[] = [];
@@ -394,7 +394,7 @@ export function RoundStream({
       const count = docs.filter((x) => x.stage === stage).length;
       if (count) parts.push(count + ' ' + noun);
     }
-    return parts.length ? '查阅记录 · ' + parts.join('、') : g.title;
+    return parts.length ? uiText("查阅记录") + ' · ' + parts.join(english ? ', ' : '、') : g.title;
   };
   const all = groups.filter((g) => !g.note).every(open);
   if (!groups.length && !run?.desk_refs?.length && !['failed', 'error'].includes(run?.status || ''))

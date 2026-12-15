@@ -42,8 +42,8 @@ export function ActivityFiles({project}:{project:string}){
   })
   return ()=>{live=false}
  },[project,tick,shared])
- const found=q.trim()?mixed.filter(r=>includes(q.trim(),r.title,r.detail,r.caption,r.group)):mixed
- const batch=filter||q.trim()?[]:found.filter(r=>r.caption==='归档用途'&&r.detail?.startsWith('用途待确认'))
+ const found=q.trim()?mixed.filter(r=>includes(q.trim(),r.title,r.detail,r.caption,r.group,uiText(r.group))):mixed
+ const batch=filter||q.trim()?[]:found.filter(r=>r.group==='归档'&&r.detail?.startsWith('用途待确认'))
  const visible=filter?found.filter(r=>r.group===filter):batch.length<3?found:found.filter(r=>r===batch[0]||!batch.includes(r))
  const loading=pending||d?.pending
  const choose=(name:string)=>{pick(name);show(limit)}
@@ -62,7 +62,7 @@ export function ActivityFiles({project}:{project:string}){
    </header>
    <div className="rf-layout">
      <aside>{['',...groups].filter(f=>shared||!f||['文件','目标与摘录','取数与复用','归档'].includes(f)).map(f=><button key={f} aria-pressed={filter===f} onClick={()=>choose(f)}>
-       <span>{f||uiText("全部")}</span><small>{found.filter(r=>!f||r.group===f).length}</small></button>)}
+       <span>{f?uiText(f):uiText("全部")}</span><small>{found.filter(r=>!f||r.group===f).length}</small></button>)}
        {d?<button className="rf-memory-button" onClick={()=>d.go('memory')}>{uiText("查看记忆与使用记录 →")}</button>:<a href={link(project,'memory')}>{uiText("查看记忆与使用记录 →")}</a>}
      </aside>
      <div>

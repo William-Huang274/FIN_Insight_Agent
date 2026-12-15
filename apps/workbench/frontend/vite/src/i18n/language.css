@@ -10,3 +10,7 @@
 html:lang(en) .fin-frame .rd-rail :is(nav a, summary, button, footer a) { line-height:1.4 }
 html:lang(en) .fin-frame .rd-rail svg { flex-shrink:0 }
 html:lang(en) .fin-frame :is(.pw-toolbar,.adk-actions,.studio-tools) { flex-wrap:wrap }
+html:lang(en) .fp-document .fp-empty .fp-manuscript:has(> p:only-child) > p:first-child::before {
+  content: 'Start writing, or import a Word or Markdown document…';
+}
+html:lang(en) .report-lead[open] summary::after { content: "  Collapse" }

@@ -68,7 +68,7 @@ export default function CashOutlook(){
     if(!signal.aborted)replace({...blank,entity:chosen.entity_id,name:chosen.name,raw})
   }
   return <div className="adk-page co-page">
-    <Title title={uiText("扩建现金预测")} crumb="跟踪与复盘 / 业务模型">
+    <Title title={uiText("扩建现金预测")} crumb={uiText("跟踪与复盘 / 业务模型")}>
       <button className="adk-btn adk-border" onClick={()=>d.go('track')}><ArrowLeft/>{uiText("返回跟踪")}</button>
       {stored&&<button className="adk-btn adk-border" onClick={()=>d.open(stored)}>{uiText("查看预测底稿")}</button>}
       {stored&&<button className="adk-btn adk-border" onClick={()=>d.go('track','budget')}>{uiText("年度资金复核")}</button>}

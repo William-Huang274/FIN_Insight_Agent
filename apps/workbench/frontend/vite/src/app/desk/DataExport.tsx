@@ -151,7 +151,7 @@ export default function DataExport(props:Props){
       </div>
       <div className="adk-grid2">
         <Field label={uiText("写入位置")}><select className="adk-input" value={target} onChange={e=>setTarget(e.target.value)}><option value="">{uiText("创建新工作簿")}</option>{sheets.map(s=><option key={s.id} value={s.id}>{uiText("追加到") + " "}{s.title}</option>)}</select></Field>
-        <Field label={uiText("披露日上限")} small="仅写入该日已披露的版本。行情按交易日筛选，复权数据可能含事后调整。"><input type="date" className="adk-input" value={asOf} onChange={e=>setAsOf(e.target.value)}/></Field>
+        <Field label={uiText("披露日上限")} small={uiText("仅写入该日已披露的版本。行情按交易日筛选，复权数据可能含事后调整。")}><input type="date" className="adk-input" value={asOf} onChange={e=>setAsOf(e.target.value)}/></Field>
       </div>
       {!target&&<label className="adk-check"><input type="checkbox" checked={replay} onChange={e=>setReplay(e.target.checked)}/>{uiText("标记为历史回放（披露日上限需单独设置）")}</label>}
       {props.partial&&<small>{uiText("仅含已加载的部分数据，需要更多期间时请先在原表加载。")}</small>}

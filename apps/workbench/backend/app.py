@@ -63,7 +63,7 @@ def create_app(
     frontend_dist_root: str | Path | None = None,
     **retired_product_services: object,
 ) -> FastAPI:
-    """Compose the only active FIN 0.1.4 product and operator surfaces.
+    """Compose the active FinSight product and operator surfaces.
 
     Retired Point02/03, FIN 0.1.2 and r53-r60 services are deliberately not
     imported.  A stale caller may still reach this signature, but a non-null
@@ -140,7 +140,7 @@ def create_app(
 
     app = FastAPI(
         title="FinSight Research Workbench API",
-        version="0.1.4",
+        version="0.2.0",
         description=(
             "Identity-bound reviewed research workspace and isolated operator API."
         ),
@@ -212,7 +212,7 @@ def create_app(
         return {
             "status": "ok",
             "service": "finsight-workbench",
-            "version": "0.1.4",
+            "version": "0.2.0",
             "primary_product_route": "/workspace",
             "operator_route": "/operations",
         }
@@ -313,7 +313,7 @@ def create_app(
 
 def create_unconfigured_app(frontend_dist_root=None):
     """Start the public shell without loading a developer's saved case history."""
-    app = FastAPI(title="FinSight Research Workbench", version="0.1.4")
+    app = FastAPI(title="FinSight Research Workbench", version="0.2.0")
     from .oidc_login import install_identity_status
     install_identity_status(app)
     dist = Path(frontend_dist_root or FRONTEND_DIST_ROOT)
@@ -322,7 +322,7 @@ def create_unconfigured_app(frontend_dist_root=None):
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "service": "finsight-workbench", "version": "0.1.4",
+        return {"status": "ok", "service": "finsight-workbench", "version": "0.2.0",
                 "mode": "unconfigured", "primary_product_route": "/workspace"}
 
     @app.get("/api/readiness")
@@ -411,7 +411,7 @@ def _system_status(
     return {
         "status": "ok" if critical_ok else "degraded",
         "service": "finsight-workbench",
-        "version": "0.1.4",
+        "version": "0.2.0",
         "checks": checks,
         "store": store_health,
         "paths": paths,
@@ -469,7 +469,7 @@ def _retired_api_response(*, family: str, replacement: str) -> JSONResponse:
             "reason": "retired_product_api",
             "family": family,
             "replacement": replacement,
-            "product_version": "FIN 0.1.4",
+            "product_version": "FIN 0.2.0",
         },
     )
 
@@ -524,7 +524,7 @@ def create_report_session_app(frontend_dist_root=None):
             await asyncio.gather(worker, return_exceptions=True)
             await market_client.aclose()
             await service.http.aclose()
-    app = FastAPI(title="FinSight Research Session", version="0.1.4", lifespan=lifespan)
+    app = FastAPI(title="FinSight Research Session", version="0.2.0", lifespan=lifespan)
     service.intake_enabled = bool(os.environ.get('FINSIGHT_BUSINESS_API_URL'))
     service.intake_library_path = settings.get('research_library') or os.environ.get('FINSIGHT_RESEARCH_LIBRARY_PATH')
     service.intake_receipts_root = (Path(settings_path).parent if settings_path else state_root) / 'submission-receipts'

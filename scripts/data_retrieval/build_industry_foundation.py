@@ -37,7 +37,7 @@ class Collector:
     def __init__(self,path,plan):
         self.path=Path(path); self.plan=plan; self.as_of=plan['as_of']; self.since=plan['recent_since']
         self.sql_lock=Lock(); self.sec_lock=Lock(); self.sec_last=0
-        self.ua='FinSight-Public-Research/0.1.4 (+https://github.com/; public source research)'
+        self.ua='FinSight-Public-Research/0.2.0 (+https://github.com/; public source research)'
         from scripts.deployment.research_workbench import configured_key
         contact=configured_key('FINSIGHT_SEC_CONTACT_EMAIL')
         if contact:

@@ -1,4 +1,4 @@
-"""Version-neutral FIN 0.1.4 runtime package.
+"""FinSight runtime package.
 
 The package root intentionally has no eager imports.  Product and operator
 entrypoints import their owned modules explicitly so importing ``sec_agent``

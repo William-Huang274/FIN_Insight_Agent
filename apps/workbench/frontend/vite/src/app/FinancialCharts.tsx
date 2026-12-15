@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import React,{useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Plus,Settings2,X,ChartColumn,ChartLine,Maximize2,Minimize2} from 'lucide-react'
@@ -8,7 +9,7 @@ type Data={series:Series[];labels:string[];unit:string;buckets:string[]}
 type ChartSpec={id:string;key:string;style:string;title:string;bucket?:string}
 const fmt=(v:number|null|undefined)=>v==null?'—':v.toLocaleString('en-US',{maximumSignificantDigits:8})
 const tones=['#365fc3','#0e9381','#cf7328']
-function InputSelect({label,value,items,set}:{label:string;value:string;items:string[];set:(s:string)=>void}){return <label>{label}<select aria-label={label} value={value} onChange={e=>set(e.target.value)}>{items.map(n=><option key={n}>{n}</option>)}</select></label>}
+function InputSelect({label,value,items,set}:{label:string;value:string;items:string[];set:(s:string)=>void}){return <label>{label}<select aria-label={label} value={value} onChange={e=>set(e.target.value)}>{items.map(n=><option key={n} value={n}>{uiText(n)}</option>)}</select></label>}
 
 function selectPeriod(data:Data,preferred?:string){
   const options = [...new Set(data.buckets)].filter(Boolean)
@@ -51,8 +52,8 @@ function Plot({data,style}:{data:ReturnType<typeof selectPeriod>;style:string}){
       {series.map((s,i)=><span key={i}><i style={{background:tones[i]}}/>{s.label} <b>{fmt(s.values[pos])}</b></span>)}
     </div>
     <div className="plot-frame" ref={el}>
-      {!all.length?<p>当前筛选没有可绘制的数值，请更换科目或期间。</p>:
-      <svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={style+'，左右键查看各期数值'}
+      {!all.length?<p>{uiText("当前筛选没有可绘制的数值，请更换科目或期间。")}</p>:
+      <svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={style+uiText("，左右键查看各期数值")}
         tabIndex={0} onPointerLeave={()=>point(null)}
         onKeyDown={e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();point(Math.min(labels.length-1,Math.max(0,pos+(e.key==='ArrowLeft'?-1:1))))}}}
         onPointerMove={e=>point(Math.max(0,Math.min(labels.length-1,Math.floor((e.clientX-e.currentTarget.getBoundingClientRect().left-left)/step))))}>
@@ -87,7 +88,7 @@ const ChartActions=React.createContext<HTMLDivElement|null>(null)
 const Quick=React.createContext<(key:string)=>void>(()=>{})
 function QuickChart({metric,title}:{metric:string;title:string}){
  const open=React.useContext(Quick)
- return <button className="row-chart" aria-label={'绘制'+title} title="用此科目创建图表" onClick={()=>open(metric)}><ChartLine size={15}/></button>
+ return <button className="row-chart" aria-label={uiText("绘制")+title} title={uiText("用此科目创建图表")} onClick={()=>open(metric)}><ChartLine size={15}/></button>
 }
 function Charts({scope,legacy,original,metrics,caption,group,get,children}:{
   children:React.ReactNode;scope:string;legacy:string;original:boolean;metrics:string[]
@@ -116,54 +117,54 @@ function Charts({scope,legacy,original,metrics,caption,group,get,children}:{
  const series=current&&selectPeriod(get(current.key),current.bucket)
  const preview=draft&&selectPeriod(get(draft.key),draft.bucket)
  const options=draft?metrics.filter(k=>(caption(k)+' '+group(k)+' '+k).toLowerCase().includes(filter.trim().toLowerCase())):[]
- const command=<div className="chart-command"><button disabled={!metrics.length} onClick={()=>open(metrics[0])}><Plus size={16}/>创建图表</button></div>
+ const command=<div className="chart-command"><button disabled={!metrics.length} onClick={()=>open(metrics[0])}><Plus size={16}/>{uiText("创建图表")}</button></div>
  const panel=current&&series?<section className={'chart-panel'+(expanded?' enlarged':'')}>
     <header><div className="chart-tabs">{charts.map(c=><button key={c.id} aria-pressed={current===c}
         onClick={()=>activate(c.id)}>{c.title||caption(c.key)}</button>)}</div>
       {series.bucket&&<small>{series.bucket}</small>}
-      <button aria-label="切换图形" title="切换折线或柱状" onClick={()=>commit(charts.map(c=>c===current?{...c,style:c.style==='柱状图'?'折线图':'柱状图'}:c))}>
+      <button aria-label={uiText("切换图形")} title={uiText("切换折线或柱状")} onClick={()=>commit(charts.map(c=>c===current?{...c,style:c.style==='柱状图'?'折线图':'柱状图'}:c))}>
         {current.style==='柱状图'?<ChartLine size={16}/>:<ChartColumn size={16}/>}</button>
-      <button aria-label="编辑图表" title="编辑图表" onClick={()=>open(current.key,current)}><Settings2 size={16}/></button>
-      <button aria-label={expanded?'还原图表':'放大图表'} title={expanded?'还原':'放大'} onClick={()=>expand(!expanded)}>{expanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>
-      <button aria-label="删除图表" title="删除图表" onClick={()=>{expand(false);commit(charts.filter(v=>v!==current))}}><X size={16}/></button>
+      <button aria-label={uiText("编辑图表")} title={uiText("编辑图表")} onClick={()=>open(current.key,current)}><Settings2 size={16}/></button>
+      <button aria-label={expanded?uiText("还原图表"):uiText("放大图表")} title={expanded?uiText("还原"):uiText("放大")} onClick={()=>expand(!expanded)}>{expanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>
+      <button aria-label={uiText("删除图表")} title={uiText("删除图表")} onClick={()=>{expand(false);commit(charts.filter(v=>v!==current))}}><X size={16}/></button>
     </header>
     <Plot data={series} style={current.style}/>
  </section>:null
  return <Quick.Provider value={key=>open(key)}>
   {actions?createPortal(command,actions):command}
-  <dialog className="analysis-dialog chart-dialog" ref={editor} aria-label="配置图表" onClose={()=>setDraft(null)}
+  <dialog className="analysis-dialog chart-dialog" ref={editor} aria-label={uiText("配置图表")} onClose={()=>setDraft(null)}
     onClick={e=>{if(e.target===editor.current)editor.current.close()}}>
     {draft&&preview&&<section>
-      <header><strong>{charts.some(c=>c.id===draft.id)?'编辑图表':'创建图表'}</strong>
-        <button aria-label="关闭" onClick={()=>editor.current?.close()}><X size={18}/></button></header>
+      <header><strong>{charts.some(c=>c.id===draft.id)?uiText("编辑图表"):uiText("创建图表")}</strong>
+        <button aria-label={uiText("关闭")} onClick={()=>editor.current?.close()}><X size={18}/></button></header>
       <div className="chart-builder">
        <div className="chart-subjects">
-        <input type="search" placeholder="查找科目或证券" aria-label="搜索图表指标" value={filter} onChange={e=>search(e.target.value)}/>
+        <input type="search" placeholder={uiText("查找科目或证券")} aria-label={uiText("搜索图表指标")} value={filter} onChange={e=>search(e.target.value)}/>
         <div>{options.map((key,i)=><React.Fragment key={key}>
           {group(key)&&group(options[i-1])!==group(key)&&<small>{group(key)}</small>}
           <button aria-pressed={draft.key===key} onClick={()=>setDraft({...draft,key,bucket:undefined})}>{caption(key)} <small>{get(key).unit}</small></button>
-        </React.Fragment>)}{!options.length&&<p>未找到匹配的指标</p>}</div>
+        </React.Fragment>)}{!options.length&&<p>{uiText("未找到匹配的指标")}</p>}</div>
        </div>
        <div className="chart-preview">
         <div className="plot-controls">
          {['折线图','柱状图'].map(style=><button key={style} aria-pressed={draft.style===style} onClick={()=>setDraft({...draft,style})}>
            {style==='折线图'?<ChartLine size={16}/>:<ChartColumn size={16}/>}{style}</button>)}
-         {preview.options.length>0&&<InputSelect label="口径" value={preview.bucket||''} items={preview.options}
+         {preview.options.length>0&&<InputSelect label={uiText("口径")} value={preview.bucket||''} items={preview.options}
             set={bucket=>setDraft({...draft,bucket})}/>}
         </div>
         <strong>{caption(draft.key)}</strong>
         <Plot data={preview} style={draft.style}/>
-        <input aria-label="图表名称" placeholder="图表名称（默认使用科目）" value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>
+        <input aria-label={uiText("图表名称")} placeholder={uiText("图表名称（默认使用科目）")} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>
        </div>
       </div>
-      <footer><span>缺失或有差异的数值留空</span>
-        <button onClick={()=>editor.current?.close()}>取消</button>
+      <footer><span>{uiText("缺失或有差异的数值留空")}</span>
+        <button onClick={()=>editor.current?.close()}>{uiText("取消")}</button>
         <button className="primary-action" disabled={!preview.series.some(s=>s.values.some(v=>v!=null))}
           onClick={()=>{
             const saved={...draft,bucket:preview.bucket,title:draft.title.trim()||caption(draft.key)}
             commit(charts.some(v=>v.id===saved.id)?charts.map(v=>v.id===saved.id?saved:v):[...charts,saved])
             activate(saved.id);editor.current?.close()
-          }}>保存图表</button>
+          }}>{uiText("保存图表")}</button>
       </footer>
     </section>}
   </dialog>

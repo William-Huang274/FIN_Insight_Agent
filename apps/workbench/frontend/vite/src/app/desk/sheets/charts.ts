@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import Decimal from "decimal.js";
 import { address, bounds, columnName, equal, parseRange, rangeName, region, type Region } from "./addresses";
 import { display, isFormula, plain, type Calculation } from "./calculation";
@@ -7,7 +8,7 @@ import type { ChartKind, Plot, Worksheet } from "./types";
 import type { TableSource } from "../EditorBridge";
 
 export const palette = ["#286c9d", "#14937b", "#d68932", "#8a68b8", "#c7595b", "#408ca0", "#668044", "#986348"];
-export const chartKinds = { bar: "柱状图", line: "折线图", area: "面积图", scatter: "散点图", mixed: "组合图" };
+export const chartKinds = { bar: uiText("柱状图"), line: uiText("折线图"), area: uiText("面积图"), scatter: uiText("散点图"), mixed: uiText("组合图") };
 
 /** A transposed disclosure may repeat a ticker across several dates. Never truncate the date. */
 export function categoryLabel(raw: string, narrow: boolean): string | string[] {

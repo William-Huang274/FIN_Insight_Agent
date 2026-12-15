@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useState} from 'react'
 import {assetRequest} from '../api/assetWorkspace'
 import {desk} from '../api/desk'
@@ -25,9 +26,9 @@ export function SectionLinks({refs,p,thread,short}:{refs:string[];p?:string;thre
   document.addEventListener('visibilitychange',reset)
   return ()=>{live=false;document.removeEventListener('visibilitychange',reset)}
  },[open,p,thread,ids])
- return <>{p&&ids&&<details open={open} onToggle={e=>expand(e.currentTarget.open)}><summary>核对本段归档与历史计算</summary>
- {failed&&<p>暂时无法核对，请重新展开。</p>}
+ return <>{p&&ids&&<details open={open} onToggle={e=>expand(e.currentTarget.open)}><summary>{uiText("核对本段归档与历史计算")}</summary>
+ {failed&&<p>{uiText("暂时无法核对，请重新展开。")}</p>}
  {Object.entries(hits).map(([k,h])=><div key={k}><a href={h.url} target="_blank" rel="noopener">{h.title}{short?" · "+k.slice(-5):""} ↗</a></div>)}
- <small>按编号核对本次归档和实际查阅的历史原算式。无法唯一定位的请核对原文。</small></details>}
+ <small>{uiText("按编号核对本次归档和实际查阅的历史原算式。无法唯一定位的请核对原文。")}</small></details>}
  </>
 }

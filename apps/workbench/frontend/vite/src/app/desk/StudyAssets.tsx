@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {useEffect,useState} from 'react'
 import {ArrowUpRight} from 'lucide-react'
 import {studyPreview} from './studyMedia'
@@ -24,11 +25,11 @@ export default function StudyAssets({entry:r,view,change}:{entry:Entry;view?:Stu
   },[d.pool,r.id,r.revision,r.digest,r.kind,attempt])
   if(!item||item.id!==r.id||item.rev!==r.revision||item.digest!==r.digest)return <EntryRow e={r}/>
   if(item.error)return <div className="adk-embed"><EntryRow e={r}/>
-    <small>暂时无法预览该版本。</small><button className="adk-btn adk-quiet" onClick={()=>{show(undefined);retry(n=>n+1)}}>重新读取预览</button>
+    <small>{uiText("暂时无法预览该版本。")}</small><button className="adk-btn adk-quiet" onClick={()=>{show(undefined);retry(n=>n+1)}}>{uiText("重新读取预览")}</button>
   </div>
   if(item.sheets)return <StudyTable entry={r} sheets={item.sheets} view={view} change={change}/>
   return <div className="adk-embed">
     <EntryRow e={r} tail={<ArrowUpRight/>}/>
-    {item.img&&<button type="button" aria-label={'查看图表 '+r.title} onClick={()=>d.open(r)}><img src={item.img} alt={r.title}/></button>}
+    {item.img&&<button type="button" aria-label={(uiText("查看图表") + " ")+r.title} onClick={()=>d.open(r)}><img src={item.img} alt={r.title}/></button>}
   </div>
 }

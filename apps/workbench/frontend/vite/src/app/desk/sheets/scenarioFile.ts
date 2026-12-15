@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import Decimal from "decimal.js";
 import type { CellObject, WorkSheet } from "@e965/xlsx";
 import { address, columnName, parseAddress } from "./addresses";
@@ -15,14 +16,14 @@ export type ScenarioDelivery = {
 
 function resolveCases(book: Workbook, request: ScenarioDelivery) {
   const groups = new Map<Worksheet, Scenario[]>();
-  if (!request.selected.length) throw new Error("请选择要交付的方案");
-  if (request.mode === "model" && request.selected.length !== 1) throw new Error("试算副本需且仅需选择一个方案");
+  if (!request.selected.length) throw new Error(uiText("请选择要交付的方案"));
+  if (request.mode === "model" && request.selected.length !== 1) throw new Error(uiText("试算副本需且仅需选择一个方案"));
   for (const { sheetId, scenarioId } of request.selected) {
     const sheet = book.sheets.find(item => item.id === sheetId);
     const scenario = sheet?.scenarios.find(item => item.id === scenarioId);
-    if (!sheet || !scenario) throw new Error("方案已变更，请重新选择");
+    if (!sheet || !scenario) throw new Error(uiText("方案已变更，请重新选择"));
     const list = groups.get(sheet) ?? [];
-    if (list.includes(scenario)) throw new Error("重复选择了同一个方案");
+    if (list.includes(scenario)) throw new Error(uiText("重复选择了同一个方案"));
     list.push(scenario);
     groups.set(sheet, list);
   }
@@ -100,7 +101,7 @@ export function scenarioFile(book: Workbook, request: ScenarioDelivery, exported
         }
         return { scenario: s, values };
       } catch (error) {
-        throw new Error("请先修订「" + sheet.name + " / " + s.name + "」" + (error instanceof Error ? "，" + error.message : ""));
+        throw new Error(uiText("请先修订「") + sheet.name + " / " + s.name + "」" + (error instanceof Error ? "，" + error.message : ""));
       }
     });
     line(8);
@@ -136,8 +137,8 @@ export function scenarioFile(book: Workbook, request: ScenarioDelivery, exported
       trials.forEach(({ scenario, values }, i) => {
         const v = values.get(key)!, c = 5 + i * 2;
         const input = scenario.inputs.find(a => a.cell === key);
-        const note = driver ? input ? "方案输入 " + input.value : "沿用当前基准" :
-          scenario.outputs.includes(key) ? "方案观察指标" : "为对照其他方案，按本方案假设补算";
+        const note = driver ? input ? (uiText("方案输入") + " ") + input.value : uiText("沿用当前基准") :
+          scenario.outputs.includes(key) ? uiText("方案观察指标") : uiText("为对照其他方案，按本方案假设补算");
         const numericTrial = amount(c, v, pct, !driver && isFormula(cell), note);
         if (numericBase && numericTrial && Decimal.isDecimal(value) && Decimal.isDecimal(v)) {
           const trial = columnName(c) + (r + 1), baseline = "$E" + (r + 1);

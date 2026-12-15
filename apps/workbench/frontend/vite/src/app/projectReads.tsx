@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {createContext,useContext,useEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {assetRequest} from '../api/assetWorkspace';
 import {useLocation} from 'react-router';
@@ -45,10 +46,10 @@ export async function readPage(project:string,params:Record<string,string>){
 }
 function validatePage(project:string,params:Record<string,string>,value:DirectoryPage){
     if(value.project?.id!==project||!Array.isArray(value.records)||!Array.isArray(value.items))
-      throw Error('未能核对本项目的工作清单。');
-    if(value.view&&value.view!==params.view)throw Error('项目目录类型不一致。');
+      throw Error(uiText("未能核对本项目的工作清单。"));
+    if(value.view&&value.view!==params.view)throw Error(uiText("项目目录类型不一致。"));
     if(value.view&&['records','items'].includes(value.view)&&(!value.snapshot||!Number.isSafeInteger(value.total)||
-        (params.snapshot&&params.snapshot!==value.snapshot)))throw Error('项目目录已更新，请重新读取。');
+        (params.snapshot&&params.snapshot!==value.snapshot)))throw Error(uiText("项目目录已更新，请重新读取。"));
     return value;
 }
 // The authorized session is more recent than the directory snapshot while a
@@ -92,7 +93,7 @@ function projectReads(project:string){
     const opening=readPage(project,{...params,include_nodes:'true'}).then(value=>{
       const {nodes:part,...records}=value as DirectoryPage & {nodes?:DirectoryPage};
       if(part&&(part.view!=='nodes'||part.revision!==value.revision))
-        throw Error('会话和摘录版本不一致，请重新读取。');
+        throw Error(uiText("会话和摘录版本不一致，请重新读取。"));
       return {records,part:part&&validatePage(project,{view:'nodes'},part)};
     });
     // Each store has its own generation. Saving a new excerpt can supersede
@@ -106,7 +107,7 @@ function projectReads(project:string){
   },deny,true);
   const detail=(models:boolean)=>directory(async()=>{
     const value=await assetRequest<Omit<Desk,'work'>&{view?:string}>(desk(project)+(models?'?view=models':''));
-    if(!Array.isArray(value.questions)||!Array.isArray(value.models))throw Error('项目内容暂时无法核对。');
+    if(!Array.isArray(value.questions)||!Array.isArray(value.models))throw Error(uiText("项目内容暂时无法核对。"));
     return value;
   },deny);
   const details=detail(false),models=detail(true);

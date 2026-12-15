@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import type { JSONContent } from '@tiptap/core';
 import type { Content, Figure, TableSeed, TableSource } from './EditorBridge';
 import { readingHref } from '../readingLinks';
@@ -53,9 +54,9 @@ export function shortSource(value: string, limit = 64) {
 }
 
 export function figureCaption(figure: Figure) {
-  return [shortSource(figure.source || ''), figure.originRevision != null && '工作簿版本 ' + figure.originRevision,
-    figure.galleryRevision != null && '图版 ' + figure.galleryRevision]
-    .filter(Boolean).join(' · ') || (figure.originId ? '项目工作簿' : '');
+  return [shortSource(figure.source || ''), figure.originRevision != null && (uiText("工作簿版本") + " ") + figure.originRevision,
+    figure.galleryRevision != null && (uiText("图版") + " ") + figure.galleryRevision]
+    .filter(Boolean).join(' · ') || (figure.originId ? uiText("项目工作簿") : '');
 }
 
 export function sourceLabel(source: TableSource): string {
@@ -76,7 +77,7 @@ export function tableSources(table: TableSeed) {
   table.sources?.forEach(s => append(s));
   for (const [cell, source] of Object.entries(table.sourceCells ?? {})) append(source, cell);
   return Array.from(entries.values(), ({label, url, cells}) => ({
-    label: cells.length ? label + '（原表 ' + cells.join('、') + '）' : label, url
+    label: cells.length ? label + (uiText("（原表") + " ") + cells.join('、') + '）' : label, url
   }));
 }
 
@@ -146,7 +147,7 @@ function markdown(node: JSONContent, embed: boolean): string {
         return prefix + item.replace(/\n/g, '\n' + ' '.repeat(prefix.length));
       }).join('\n');
     case 'image': {
-      const label = text(attrs.alt).replace(/[\[\]\n]/g, ' ') || '图片';
+      const label = text(attrs.alt).replace(/[\[\]\n]/g, ' ') || uiText("图片");
       const src = embed && imageData(attrs.src);
       return src ? '![' + label + '](' + src + ')' : '【图】' + label;
     }

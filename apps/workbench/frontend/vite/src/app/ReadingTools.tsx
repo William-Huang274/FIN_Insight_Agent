@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import {BookOpen,ChevronDown,ChevronUp,FileSearch,List,Search,Type,X} from 'lucide-react';
 import type {Citation} from '../api/reportSessions';
@@ -75,30 +76,30 @@ export function ReadingTools({children,citations,onCitation,archive,lookup}:Opti
   function move(by:number){if(ranges.length)setIndex((index+by+ranges.length)%ranges.length);}
   return <div className={'read-document'+(large?' read-large':'')}>
     <div className="read-toolbar" onKeyDown={e=>{if(e.key==='Escape'&&panel){e.stopPropagation();setPanel(undefined);}}}>
-      <nav aria-label="阅读工具">
-        {!!sections.length&&<button title={'目录 · '+sections.length+' 节'} aria-expanded={panel==='sections'} onClick={()=>setPanel(panel==='sections'?undefined:'sections')}><List size={16}/>目录 <small>{sections.length}</small></button>}
-        {citations&&<button title={'结论与依据 · '+entries.length+' 项'} aria-label={'结论与依据 '+entries.length} aria-expanded={panel==='claims'} onClick={()=>setPanel(panel==='claims'?undefined:'claims')}><FileSearch size={16}/><span><span className="read-long-label">结论与</span>依据</span> <small>{entries.length}</small></button>}
-        <button title="查找正文" aria-expanded={panel==='search'} onClick={()=>setPanel(panel==='search'?undefined:'search')}><Search size={16}/>查找</button>
-        <button title={large?'标准字号':'放大正文'} aria-label={large?'标准字号':'放大正文'} aria-pressed={large} onClick={()=>setLarge(v=>!v)}><Type size={16}/><span>{large?'标准':'放大'}<span className="read-long-label">{large?'字号':'正文'}</span></span></button>
-        {panel&&<button aria-label="收起阅读工具" onClick={()=>setPanel(undefined)}><X size={15}/></button>}
+      <nav aria-label={uiText("阅读工具")}>
+        {!!sections.length&&<button title={(uiText("目录 ·") + " ")+sections.length+(" " + uiText("节"))} aria-expanded={panel==='sections'} onClick={()=>setPanel(panel==='sections'?undefined:'sections')}><List size={16}/>{uiText("目录") + " "}<small>{sections.length}</small></button>}
+        {citations&&<button title={(uiText("结论与依据 ·") + " ")+entries.length+(" " + uiText("项"))} aria-label={(uiText("结论与依据") + " ")+entries.length} aria-expanded={panel==='claims'} onClick={()=>setPanel(panel==='claims'?undefined:'claims')}><FileSearch size={16}/><span><span className="read-long-label">{uiText("结论与")}</span>{uiText("依据")}</span> <small>{entries.length}</small></button>}
+        <button title={uiText("查找正文")} aria-expanded={panel==='search'} onClick={()=>setPanel(panel==='search'?undefined:'search')}><Search size={16}/>{uiText("查找")}</button>
+        <button title={large?uiText("标准字号"):uiText("放大正文")} aria-label={large?uiText("标准字号"):uiText("放大正文")} aria-pressed={large} onClick={()=>setLarge(v=>!v)}><Type size={16}/><span>{large?uiText("标准"):uiText("放大")}<span className="read-long-label">{large?uiText("字号"):uiText("正文")}</span></span></button>
+        {panel&&<button aria-label={uiText("收起阅读工具")} onClick={()=>setPanel(undefined)}><X size={15}/></button>}
       </nav>
-      {panel==='sections'&&<div className="read-list" aria-label="跳到章节">{sections.map(({title,node},i)=><button key={i} onClick={()=>{
+      {panel==='sections'&&<div className="read-list" aria-label={uiText("跳到章节")}>{sections.map(({title,node},i)=><button key={i} onClick={()=>{
         setPanel(undefined);requestAnimationFrame(()=>{node.tabIndex=-1;node.focus({preventScroll:true});node.scrollIntoView({block:'start'});});
       }}><small>{String(i+1).padStart(2,'0')}</small>{title}</button>)}</div>}
-      {panel==='search'&&<div className="read-search"><Search size={15}/><input type="search" autoFocus placeholder="在已展开的正文中查找" aria-label="查找正文" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();move(e.shiftKey?-1:1);}}}/>
-        <small aria-live="polite">{ranges.length?String(index+1)+' / '+ranges.length:query.trim()?'没有匹配':''}</small>
-        <button aria-label="正文上一处" disabled={!ranges.length} onClick={()=>move(-1)}><ChevronUp size={16}/></button>
-        <button aria-label="正文下一处" disabled={!ranges.length} onClick={()=>move(1)}><ChevronDown size={16}/></button>
+      {panel==='search'&&<div className="read-search"><Search size={15}/><input type="search" autoFocus placeholder={uiText("在已展开的正文中查找")} aria-label={uiText("查找正文")} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();move(e.shiftKey?-1:1);}}}/>
+        <small aria-live="polite">{ranges.length?String(index+1)+' / '+ranges.length:query.trim()?uiText("没有匹配"):''}</small>
+        <button aria-label={uiText("正文上一处")} disabled={!ranges.length} onClick={()=>move(-1)}><ChevronUp size={16}/></button>
+        <button aria-label={uiText("正文下一处")} disabled={!ranges.length} onClick={()=>move(1)}><ChevronDown size={16}/></button>
       </div>}
       {panel==='claims'&&<div className="read-list">
-        {entries.length>0&&<input aria-label="筛选判断与来源" placeholder="按判断、来源或期间筛选" value={filter} onChange={e=>setFilter(e.target.value)}/>}
+        {entries.length>0&&<input aria-label={uiText("筛选判断与来源")} placeholder={uiText("按判断、来源或期间筛选")} value={filter} onChange={e=>setFilter(e.target.value)}/>}
         {selected.map(({key,c,i})=><button key={key} onClick={()=>onCitation?.(key,c)}>
-          <b>[{i+1}]</b><span>{c.claim.statement||'查看保存的引用'}<small>{c.sources.length} 项依据　{c.sources.slice(0,2).map(sourceLabel).join(' · ')}</small></span><BookOpen size={15}/>
+          <b>[{i+1}]</b><span>{c.claim.statement||uiText("查看保存的引用")}<small>{c.sources.length}{" " + uiText("项依据") + " "}{c.sources.slice(0,2).map(sourceLabel).join(' · ')}</small></span><BookOpen size={15}/>
         </button>)}
-        {!selected.length&&<p className="read-note">{entries.length?'没有匹配的判断。':'这版报告没有保存可逐条打开的引用关系。可以核对正文中的出处。'}</p>}
+        {!selected.length&&<p className="read-note">{entries.length?uiText("没有匹配的判断。"):uiText("这版报告没有保存可逐条打开的引用关系。可以核对正文中的出处。")}</p>}
       </div>}
     </div>
-    {archive&&<small className="read-note">历史存档按原文件展示。未保存的查阅过程和引用关系无法还原。</small>}
+    {archive&&<small className="read-note">{uiText("历史存档按原文件展示。未保存的查阅过程和引用关系无法还原。")}</small>}
     <div ref={body} className="read-manuscript">{children}</div>
   </div>;
 }

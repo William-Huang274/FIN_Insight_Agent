@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import Decimal from 'decimal.js'
 import {asSource,editionUrl,formatNumber,today,type Entry,type Forecast,type Start} from './records'
 import type {TableSeed,TableSource} from './EditorBridge'
@@ -86,12 +87,12 @@ export function assessment(r:Point,items:Entry[]):Start{
 }
 
 export async function comparisonSheet(p:string,rows:Point[],items:Entry[]):Promise<Start>{
-  if(!rows.length||rows.length>96)throw Error('请按信息截止日选取 1 至 96 条记录，避免工作簿引用过多。')
+  if(!rows.length||rows.length>96)throw Error(uiText("请按信息截止日选取 1 至 96 条记录，避免工作簿引用过多。"))
   const {fromSeed}=await import('./sheets/workbook')
   const last=end(rows)
   const {unit,metric}=last.forecast
   const refs:TableSource[]=[],cells:Record<string,TableSource>={}
-  const header=['期间','锁定预测','实际值','实际减预测','绝对差','相对差异','信息截止日','披露日期','数值单位']
+  const header=[uiText("期间"),uiText("锁定预测"),uiText("实际值"),uiText("实际减预测"),uiText("绝对差"),uiText("相对差异"),uiText("信息截止日"),uiText("披露日期"),uiText("数值单位")]
   const seed:TableSeed={title:'预测复盘',rows:[header],sourceCells:cells,sources:refs}
   const links=new Set<string>()
   for(const [i,r] of rows.entries()){
@@ -108,7 +109,7 @@ export async function comparisonSheet(p:string,rows:Point[],items:Entry[]):Promi
     links.add(r.id)
     for(const id of r.links)if(items.some(e=>e.id===id&&(e.kind==='subject'||e.kind==='work')))links.add(id)
   }
-  if(links.size>160)throw Error('关联对象超过 160 项。请缩小复盘时段。')
+  if(links.size>160)throw Error(uiText("关联对象超过 160 项。请缩小复盘时段。"))
   const sheet=fromSeed(seed,'预测复盘')
   sheet.widths={0:175,1:125,2:125,3:135,4:115,5:110,6:130,7:130,8:105}
   for(const [i,r] of rows.entries()){
@@ -126,7 +127,7 @@ export async function comparisonSheet(p:string,rows:Point[],items:Entry[]):Promi
     sheet.cells['E'+n]={kind:'formula',raw:'=ABS(D'+n+')',format}
     sheet.cells['F'+n]={kind:'formula',raw:'=IF(B'+n+'=0,"",D'+n+'/ABS(B'+n+'))',format:{number:'percent',decimals:2}}
   }
-  const title=last.title.slice(0,142)+' · 跨期复盘'
+  const title=last.title.slice(0,142)+(" " + uiText("· 跨期复盘"))
   const brief=metric+'（'+unit+'）。原预测与实绩分别指向本次核对版本和披露。正数代表实际高于预测，预测为零时相对差异留空。'
   return {kind:'sheet',values:{title,brief,links:Array.from(links),sources:rows.map(asSource),origin:last.origin==='replay'?'replay':'manual'},
     data:{format:'finsight.sheet.v1',active:sheet.id,sheets:[sheet]}}

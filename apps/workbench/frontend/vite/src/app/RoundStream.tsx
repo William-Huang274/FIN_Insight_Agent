@@ -1,3 +1,4 @@
+import { uiText, displayLocale } from '../i18n/locale';
 import { VersionText } from './VersionText';
 import ResearchMarkdown from './ResearchMarkdown';
 import { useState } from 'react';
@@ -129,10 +130,10 @@ function label(l: Line, live: boolean) {
   const action = a
     ? actionSummary(a, items)
     : e && ['task', 'stage'].includes(e.kind)
-      ? '阶段更新'
+      ? uiText("阶段更新")
       : e?.kind === 'model'
-        ? e.model || '研究模型'
-        : sourceLabel(e?.tool) || e?.tool || '执行任务';
+        ? e.model || uiText("研究模型")
+        : sourceLabel(e?.tool) || e?.tool || uiText("执行任务");
   const state = row ? activityState(row, live) : a?.status === 'completed' ? '已完成' : '待核对';
   const prefix = l.bad
     ? '失败 · '
@@ -173,7 +174,7 @@ function groupsFor(lines: Line[], tasks: Session['research_tasks']) {
       (l.task &&
         tasks?.filter((t) => t.task_id === l.task).length === 1 &&
         tasks.find((t) => t.task_id === l.task)?.objective) ||
-      '模型与工具活动';
+      uiText("模型与工具活动");
     const key = [l.row?.first.call_id || l.a?.id || l.row?.first.recorded_at, i].join('/');
     if (l.note) {
       groups.push({ key, title, lines: [l], note: l.note });
@@ -200,14 +201,12 @@ export function UsedVersions({ project, refs }: { project?: string; refs?: Ref[]
           warn('');
           resolveRefs(project!, refs).then(set, (e) => warn(failure(e)));
         }}
-      >
-        本轮指定了 {refs.length} 项工作台内容 · 核对版本
-      </button>
+      >{uiText("本轮指定了") + " "}{refs.length}{" " + uiText("项工作台内容 · 核对版本")}</button>
       {error && <small role="alert">{error}</small>}
       {result && (
         <WorkDialog
-          title="本轮指定的版本"
-          caption="带入记录不能单独证明回答采纳了这些内容"
+          title={uiText("本轮指定的版本")}
+          caption={uiText("带入记录不能单独证明回答采纳了这些内容")}
           close={() => set(undefined)}
         >
           {result.map((x) => (
@@ -224,18 +223,18 @@ export function UsedVersions({ project, refs }: { project?: string; refs?: Ref[]
   );
 }
 function clock(iso?:string) {
-  return iso&&Number.isFinite(Date.parse(iso))?new Date(iso).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}):''
+  return iso&&Number.isFinite(Date.parse(iso))?new Date(iso).toLocaleTimeString(displayLocale,{hour:'2-digit',minute:'2-digit',hour12:false}):''
 }
 function toolOf(l:Line){return l.a?.tool||l.row?.first.tool||l.row?.last.tool||''}
 function description(l:Line){
-  return sourceLabel(toolOf(l))||(l.a?actionSummary(l.a,l.items):'调用研究工具')
+  return sourceLabel(toolOf(l))||(l.a?actionSummary(l.a,l.items):uiText("调用研究工具"))
 }
 function displayField(key:string, value:string){
   if(!/ (MAE|RMSE)$/.test(key)||!value.trim()||!Number.isFinite(Number(value)))return value
-  return Number(value).toLocaleString('zh-CN',{maximumFractionDigits:2})
+  return Number(value).toLocaleString(displayLocale,{maximumFractionDigits:2})
 }
 function fieldList(fields?:Record<string,string>){
-  return fields&&Object.keys(fields).length?<dl>{Object.entries(fields).map(([key,v])=><div key={key}><dt>{key==='期间'&&fields['首格']?'期间标签首格':key}</dt><dd title={v}>{displayField(key,v)}</dd></div>)}</dl>:null
+  return fields&&Object.keys(fields).length?<dl>{Object.entries(fields).map(([key,v])=><div key={key}><dt>{key==='期间'&&fields['首格']?uiText("期间标签首格"):key}</dt><dd title={v}>{displayField(key,v)}</dd></div>)}</dl>:null
 }
 function ChatFlow({run,rows,extra,trail,live,project,inspect,heading}:{
   run?:Run;rows:Line[];extra:Line[];trail:Trail;live:boolean;project?:string;inspect?:()=>void;heading?:string
@@ -270,22 +269,22 @@ function ChatFlow({run,rows,extra,trail,live,project,inspect,heading}:{
   if(!rows.length&&!extra.length&&!run?.desk_refs?.length&&!live&&!time)return null
   const retained=['failed','error','interrupted'].includes(run?.status||'')?
     [...rows,...extra].flatMap(line=>line.a?line.items.filter(x=>x.read_url&&x.stage!=='candidate').map(item=>({a:line.a!,item})):[]):[]
-  return <section className="round-flow human-flow" aria-label="本轮研究过程">
+  return <section className="round-flow human-flow" aria-label={uiText("本轮研究过程")}>
     <div className="flow-meta">{heading&&<strong>{heading}</strong>}
       {clock(started)&&<time title={started}>{clock(started)}</time>}
-      {live?<span role="status">研究中</span>:time&&<span>用时 {time}</span>}
+      {live?<span role="status">{uiText("研究中")}</span>:time&&<span>{uiText("用时") + " "}{time}</span>}
       {!!steps.length&&<button type="button" aria-expanded={all} onClick={()=>{
         if(!all)inspect?.()
         set(Object.fromEntries(steps.map(g=>[g.key,!all])))
-      }}>{all?'收起全部动作':'展开全部动作'}</button>}
-      {!!audit.length&&<details className="human-log"><summary>运行详情</summary>
+      }}>{all?uiText("收起全部动作"):uiText("展开全部动作")}</button>}
+      {!!audit.length&&<details className="human-log"><summary>{uiText("运行详情")}</summary>
         {audit.map(({row,note},i)=>row&&<div key={i}><time>{clock(row.first.recorded_at)}</time>
           <span>{note?readableUpdate(note):[row.last.model||'模型响应',activityState(row,live),elapsed(row.last)].filter(Boolean).join(' · ')}</span></div>)}
       </details>}
     </div>
     <UsedVersions project={project} refs={run?.desk_refs}/>
-    {!!retained.length&&<section aria-label="本轮阶段记录" className="flow-meta">
-      <span>保留 {retained.length} 项可回读材料</span>
+    {!!retained.length&&<section aria-label={uiText("本轮阶段记录")} className="flow-meta">
+      <span>{uiText("保留") + " "}{retained.length}{" " + uiText("项可回读材料")}</span>
       {retained.slice(-3).map(x=><button key={x.item.id} type="button" className="flow-source" onClick={()=>choose(x)}>{itemLabel(x.item)} ↗</button>)}
     </section>}
     {steps.map(g=>{
@@ -305,29 +304,29 @@ function ChatFlow({run,rows,extra,trail,live,project,inspect,heading}:{
           set(old=>({...old,[g.key]:!old[g.key]}))
         }}>
           <Icon size={15}/><span>{g.task}</span>
-          <small>{pending?'进行中':done?(bad?'后续已完成':'已完成'):last.bad?'未通过':'待核对'}
-            {g.lines.length>1?' · '+g.lines.length+' 次':''}{span(g.lines)}</small>
-          {!!bad&&<small data-bad={!done}>{bad} 次未通过</small>}<ChevronDown size={14}/>
+          <small>{pending?uiText("进行中"):done?(bad?uiText("后续已完成"):uiText("已完成")):last.bad?uiText("未通过"):uiText("待核对")}
+            {g.lines.length>1?' · '+g.lines.length+(" " + uiText("次")):''}{span(g.lines)}</small>
+          {!!bad&&<small data-bad={!done}>{bad}{" " + uiText("次未通过")}</small>}<ChevronDown size={14}/>
         </button>
-        {done&&result?.['回测期数']&&<small className="human-result">已回测 {result['回测期数']} 期{result['候选 MAE']&&result['原方案 MAE']?' · 平均绝对误差 '+metric(result['原方案 MAE'])+' → '+metric(result['候选 MAE']):''}</small>}
+        {done&&result?.['回测期数']&&<small className="human-result">{uiText("已回测") + " "}{result['回测期数']}{" " + uiText("期")}{result['候选 MAE']&&result['原方案 MAE']?(" " + uiText("· 平均绝对误差") + " ")+metric(result['原方案 MAE'])+' → '+metric(result['候选 MAE']):''}</small>}
         {open(g.key)&&<ol>{g.lines.map((line,i)=>{
           const {a,row,items}=line,evt=row?.last
           const when=row?.first.recorded_at||a?.recorded_at||undefined
           const outputs=fieldList(a?.result_fields)
           const receipts=line.receipts?.map(x=>x.objective).filter(x=>x&&x!==tool)
           return <li key={i}><details className="human-call">
-            <summary><span>{g.lines.length>1?'第 '+(i+1)+' 次 · ':''}{description(line)}</span>
-              <small data-bad={line.bad}>{line.bad?'未通过':a?.status==='completed'?'已完成':row?activityState(row,live):'待核对'}</small>
+            <summary><span>{g.lines.length>1?(uiText("第") + " ")+(i+1)+(" " + uiText("次 ·") + " "):''}{description(line)}</span>
+              <small data-bad={line.bad}>{line.bad?uiText("未通过"):a?.status==='completed'?uiText("已完成"):row?activityState(row,live):uiText("待核对")}</small>
               <time title={when}>{clock(when)} {evt&&elapsed(evt)}</time></summary>
-            <div className="human-record"><b>传入参数</b>
-              {fieldList(a?.parameters)||<p>{trail.loading?'正在核对回执…':trail.error?'回执暂不可用':trail.more&&!a?'该次回执尚未加载':'未记录可展示的参数'}</p>}
-              <b>返回结果</b>{outputs}
+            <div className="human-record"><b>{uiText("传入参数")}</b>
+              {fieldList(a?.parameters)||<p>{trail.loading?uiText("正在核对回执…"):trail.error?uiText("回执暂不可用"):trail.more&&!a?uiText("该次回执尚未加载"):uiText("未记录可展示的参数")}</p>}
+              <b>{uiText("返回结果")}</b>{outputs}
               {receipts?.map((x,k)=><p key={k}>{readableUpdate(x!)}</p>)}
               {a?.project_reads?.map((x,k)=><p key={k}>{x.title} · v{x.revision}</p>)}
               {a&&items.map(item=><button type="button" className="flow-source" key={item.id} onClick={()=>choose({a,item})}>
                 {itemLabel(item)} {[item.period_end,item.value,item.unit].filter(x=>x!=null).join(' ')} ↗</button>)}
-              {!outputs&&!receipts?.length&&!items.length&&!a?.project_reads?.length&&<p>{trail.loading?'正在核对回执…':line.bad?'操作未通过，未记录可展示的错误说明。':!a&&row?.pending?'尚未收到结果。':'没有可展示的返回字段。'}</p>}
-              <small>工具标识　{tool||'未记录'}</small>
+              {!outputs&&!receipts?.length&&!items.length&&!a?.project_reads?.length&&<p>{trail.loading?uiText("正在核对回执…"):line.bad?uiText("操作未通过，未记录可展示的错误说明。"):!a&&row?.pending?uiText("尚未收到结果。"):uiText("没有可展示的返回字段。")}</p>}
+              <small>{uiText("工具标识") + " "}{tool||uiText("未记录")}</small>
             </div>
           </details></li>
         })}</ol>}
@@ -335,9 +334,9 @@ function ChatFlow({run,rows,extra,trail,live,project,inspect,heading}:{
     })}
     {note&&<p className="human-plan">{note}</p>}
 
-    {steps.some(g=>open(g.key))&&trail.error&&<button type="button" className="flow-version" disabled={trail.loading} onClick={()=>trail.refresh()}>重新读取回执</button>}
+    {steps.some(g=>open(g.key))&&trail.error&&<button type="button" className="flow-version" disabled={trail.loading} onClick={()=>trail.refresh()}>{uiText("重新读取回执")}</button>}
     {note&&<p className="human-plan">{note}</p>}
-    {steps.some(g=>open(g.key))&&trail.more&&<button type="button" className="flow-version" disabled={trail.loading} onClick={()=>trail.more?.()}>读取较早的工具回执</button>}
+    {steps.some(g=>open(g.key))&&trail.more&&<button type="button" className="flow-version" disabled={trail.loading} onClick={()=>trail.more?.()}>{uiText("读取较早的工具回执")}</button>}
     {focus&&<EvidenceBrowser trail={trail} action={focus.a} initial={{item:focus.item}} close={()=>choose(undefined)}/>}
   </section>
 }
@@ -387,10 +386,10 @@ export function RoundStream({
       docs = rows.flatMap((l) => l.items),
       parts: string[] = [];
     for (const [stage, noun] of [
-      ['candidate', '项候选'],
-      ['read', '段原文'],
-      ['data', '条数据'],
-      ['calculated', '项计算'],
+      ['candidate', uiText("项候选")],
+      ['read', uiText("段原文")],
+      ['data', uiText("条数据")],
+      ['calculated', uiText("项计算")],
     ]) {
       const count = docs.filter((x) => x.stage === stage).length;
       if (count) parts.push(count + ' ' + noun);
@@ -405,32 +404,30 @@ export function RoundStream({
   const failed = list.filter(a => a.status === 'failed').length;
   const duration = recordedDuration != null ? Math.round(recordedDuration / 1000) : null;
   return (
-    <section className="round-flow" aria-label="本轮研究过程">
+    <section className="round-flow" aria-label={uiText("本轮研究过程")}>
       {!detailedFailure && ['failed', 'error'].includes(run?.status || '') && (
-        <p data-bad>本轮未完成，已保留可核对的记录。</p>
+        <p data-bad>{uiText("本轮未完成，已保留可核对的记录。")}</p>
       )}
       <UsedVersions project={project} refs={run?.desk_refs} />
       {['failed','error','interrupted'].includes(run?.status || '') && list.length > 0 && (
-        <section className="flow-note" aria-label="本轮阶段记录">
-          <strong>本轮阶段记录</strong>
-          <p>已载入 {list.length} 项工具动作，失败 {failed} 项，保留 {saved.length} 项可回读材料。以下由工作台按回执整理，不能据此认定模型已收到或采纳。</p>
+        <section className="flow-note" aria-label={uiText("本轮阶段记录")}>
+          <strong>{uiText("本轮阶段记录")}</strong>
+          <p>{uiText("已载入") + " "}{list.length}{" " + uiText("项工具动作，失败") + " "}{failed}{" " + uiText("项，保留") + " "}{saved.length}{" " + uiText("项可回读材料。以下由工作台按回执整理，不能据此认定模型已收到或采纳。")}</p>
           {saved.slice(-3).map(({a,item}) => <p key={item.id}><button type="button" className="flow-source"
             onClick={() => choose({a,item})}>{itemLabel(item)}</button></p>)}
-          <p>展开本轮动作可检查其他材料和失败位置。继续前请核对尚缺的原文、计算和结论。系统不会自动重发。</p>
+          <p>{uiText("展开本轮动作可检查其他材料和失败位置。继续前请核对尚缺的原文、计算和结论。系统不会自动重发。")}</p>
         </section>
       )}
       {!!groups.length && (
         <div className="flow-meta">
           {heading && <strong>{heading}</strong>}
           {duration !== null && (
-            <span>
-              用时 {duration >= 60 ? Math.floor(duration / 60) + ' 分 ' : ''}
-              {duration % 60} 秒
-            </span>
+            <span>{uiText("用时") + " "}{duration >= 60 ? Math.floor(duration / 60) + (" " + uiText("分") + " ") : ''}
+              {duration % 60}{" " + uiText("秒")}</span>
           )}
           {groups.some((g) => !g.note) && (
             <button type="button" onClick={() => set(Object.fromEntries(groups.map((g) => [g.key, !all])))}>
-              {all ? '收起全部动作' : '展开全部动作'}
+              {all ? uiText("收起全部动作") : uiText("展开全部动作")}
             </button>
           )}
         </div>
@@ -440,7 +437,7 @@ export function RoundStream({
         if (g.note)
           return (
             <div className="flow-note" data-bad={!!problems.length} key={g.key}>
-              {problems.length ? '未完成 · ' : ''}
+              {problems.length ? (uiText("未完成 ·") + " ") : ''}
               <ResearchMarkdown>{readableUpdate(g.note)}</ResearchMarkdown>
             </div>
           );
@@ -454,9 +451,9 @@ export function RoundStream({
             >
               <ChevronDown size={15} />
               <span>
-                {phase(g)} · {g.lines.length} 项动作{span(g.lines)}
+                {phase(g)} · {g.lines.length}{" " + uiText("项动作")}{span(g.lines)}
               </span>
-              {!!problems.length && <strong>{problems.length} 项失败</strong>}
+              {!!problems.length && <strong>{problems.length}{" " + uiText("项失败")}</strong>}
             </button>
             {!open(g) &&
               problems.map((l, i) => (
@@ -507,18 +504,18 @@ export function RoundStream({
                         ))}
                         {pieces.length > 1 && (
                           <details>
-                            <summary>查看这次返回的 {pieces.length} 项</summary>
+                            <summary>{uiText("查看这次返回的") + " "}{pieces.length}{" " + uiText("项")}</summary>
                             {pieces.map((x) => (
                               <button type="button" key={x.id} onClick={() => choose({ a: a!, item: x })}>
-                                {itemLabel(x)} · {x.read_url ? '查看记录' : '仅目录'}
+                                {itemLabel(x)} · {x.read_url ? uiText("查看记录") : uiText("仅目录")}
                               </button>
                             ))}
                           </details>
                         )}
-                        {a && !pieces.length && <small>本次未取得可回读材料</small>}
+                        {a && !pieces.length && <small>{uiText("本次未取得可回读材料")}</small>}
                       </div>
                       <time title={time || ''}>
-                        {(e && elapsed(e)) || (time && new Date(time).toLocaleTimeString('zh-CN'))}
+                        {(e && elapsed(e)) || (time && new Date(time).toLocaleTimeString(displayLocale))}
                       </time>
                     </li>
                   );

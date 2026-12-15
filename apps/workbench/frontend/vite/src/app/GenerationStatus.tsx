@@ -1,3 +1,4 @@
+import { uiText, displayLocale } from '../i18n/locale';
 import {useEffect,useState} from 'react';
 import {AlertCircle,Radio} from 'lucide-react';
 import type {Event} from '../api/reportSessions';
@@ -18,8 +19,8 @@ export function useSnapshots(run:string|undefined,events:Event[]){
 
 export function AnswerPreview({text}:{text?:string|null}){
   if(!publicText(text))return null;
-  return <section className="gen-preview" aria-label="回答预览" aria-live="off">
-    <header><Radio size={16}/>回答预览 <small>尚未完成，以最终保存的正文为准</small></header>
+  return <section className="gen-preview" aria-label={uiText("回答预览")} aria-live="off">
+    <header><Radio size={16}/>{uiText("回答预览") + " "}<small>{uiText("尚未完成，以最终保存的正文为准")}</small></header>
     <div className="reading-copy"><ResearchMarkdown skipHtml={false}>{text}</ResearchMarkdown></div>
   </section>;
 }
@@ -33,28 +34,30 @@ export function RequestFailure({events,research=false,prepare,sync,busy,unsettle
   const unsent=/生成请求未发出|未发送生成请求|已在发模型前停止|本次未进入生成/.test(evidence)
   const limited=/额度不足|限额|额度已|预算不足|限流/.test(evidence)||code==='rate_limit'||http===429
   const receive=['stream','first_event','provider','headers','read','decode'].includes(phase||'')
-  const title=denied?'需要核对执行权限':limited?'请先检查可用额度或请求限制':invalid?'工具指令未通过校验':unsent?'本次生成请求未发出':receive?'未收到完整回答':research?'本次研究未完成':'本轮未完成'
-  const reason=denied?'已停止当前操作。请核对资料权限、操作授权或隔离环境限制。':
-    invalid?'这次指令没有执行。可沿用本轮已保存的结果，继续完成剩余步骤。':
-    unsent?'可以检查连接后再次尝试。此前已完成的调用仍按实际用量结算。':
-    receive||phase?'请求可能已到达模型服务。请先同步运行状态，避免重复提交。':'请先核对本轮已完成的操作和保存的资料。'
-  const time=at&&Number.isFinite(Date.parse(at))?new Date(at).toLocaleTimeString('zh-CN',{hour12:false}):''
-  const phases:Record<string,string>={connect:'建立连接',tls:'加密握手',stream:'接收响应',read:'读取响应',count:'核算输入',request:'发送请求',decode:'解析响应',send_headers:'发送请求头',send_body:'发送正文',await_headers:'等候回执',first_event:'等候首段正文'}
+  const transport = code==='read_timeout' ? uiText("读取模型响应超时")
+    : code==='stream_interrupted' ? uiText("响应在中途断开") : ''
+  const title=denied?uiText("需要核对执行权限"):limited?uiText("请先检查可用额度或请求限制"):invalid?uiText("工具指令未通过校验"):unsent?uiText("本次生成请求未发出"):transport|| (receive?uiText("未收到完整回答"):research?uiText("本次研究未完成"):uiText("本轮未完成"))
+  const reason=denied?uiText("已停止当前操作。请核对资料权限、操作授权或隔离环境限制。"):
+    invalid?uiText("这次指令没有执行。可沿用本轮已保存的结果，继续完成剩余步骤。"):
+    unsent?uiText("可以检查连接后再次尝试。此前已完成的调用仍按实际用量结算。"):
+    receive||phase?uiText("请求可能已到达模型服务。请先同步运行状态，避免重复提交。"):uiText("请先核对本轮已完成的操作和保存的资料。")
+  const time=at&&Number.isFinite(Date.parse(at))?new Date(at).toLocaleTimeString(displayLocale,{hour12:false}):''
+  const phases:Record<string,string>={connect:uiText("建立连接"),tls:uiText("加密握手"),stream:uiText("接收响应"),read:uiText("读取响应"),count:uiText("核算输入"),request:uiText("发送请求"),decode:uiText("解析响应"),send_headers:uiText("发送请求头"),send_body:uiText("发送正文"),await_headers:uiText("等候回执"),first_event:uiText("等候首段正文")}
   const technical=[time&&(estimated?'约 ':'')+time,duration,code,phase&&(phases[phase]||phase),http&&'HTTP '+http].filter(Boolean)
   return <section className="gen-failure recovery" role="alert">
     <strong><AlertCircle size={17}/>{title}</strong><p>{reason}</p>
-    {unsettled&&<small>有调用尚未核账，请先查看会话用量。</small>}
-    <div>{sync&&<button type="button" onClick={sync}>同步运行状态</button>}
+    {unsettled&&<small>{uiText("有调用尚未核账，请先查看会话用量。")}</small>}
+    <div>{sync&&<button type="button" onClick={sync}>{uiText("同步运行状态")}</button>}
       {prepare&&!denied&&!limited&&!unsettled&&<button type="button" disabled={busy} onClick={()=>prepare(unsent)}>
-        {unsent?'带回原问题':'起草接续请求'}</button>}</div>
-    <details><summary>错误详情与费用</summary><p>{message||'未记录更具体的原因。'}</p>
+        {unsent?uiText("带回原问题"):uiText("起草接续请求")}</button>}</div>
+    <details><summary>{uiText("错误详情与费用")}</summary>{message!==title&&<p>{message||uiText("未记录更具体的原因。")}</p>}
       <small>{technical.join(' · ')}</small>
-      <p>同步只读取状态。系统不会自动重发。发送新问题会重新计费并检查权限。</p></details>
+      <p>{uiText("同步只读取状态。系统不会自动重发。发送新问题会重新计费并检查权限。")}</p></details>
   </section>
 }
 export function LiveResearch({rows,connected}:{rows:Event[];connected:boolean}){
   return <>{rows.map(e=><section className="gen-research" key={e.call_id}>
-    <strong>{stageLabel(e)}</strong><small> · {connected?"实时连接":"定时同步进度"}</small>{e.objective&&<small> · {e.objective}</small>}
+    <strong>{stageLabel(e)}</strong><small> · {connected?uiText("实时连接"):uiText("定时同步进度")}</small>{e.objective&&<small> · {e.objective}</small>}
     <AnswerPreview text={e.preview_text}/>
   </section>)}</>;
 }

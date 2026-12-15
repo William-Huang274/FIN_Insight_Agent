@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 /** A failed resource request is a reason to verify identity, never a reason to replay it. */
 export type Identity = { mode: string; authenticated: boolean; browser_login?: boolean; owner?: string | null;
   display_name?:string|null;login_name?:string|null;account_switch?:boolean;registration?:boolean;account_url?:string|null };
@@ -71,7 +72,7 @@ export function watchIdentity(
     const url=new URL(input instanceof Request?input.url:String(input),location.href);
     if(url.origin!==location.origin||!url.pathname.startsWith('/api/v1/'))return original(input,init);
     const expected=bound;
-    if(owner==='signed-out'||!owner||(firstAccount&&firstAccount!==expected))throw Error('请先核对登录账户。');
+    if(owner==='signed-out'||!owner||(firstAccount&&firstAccount!==expected))throw Error(uiText("请先核对登录账户。"));
     let options=init;
     if(expected){
       const headers=new Headers(init?.headers??(input instanceof Request?input.headers:undefined));
@@ -79,7 +80,7 @@ export function watchIdentity(
       options={...init,headers,redirect:'error'};
     }
     const response=await original(input,options);
-    if(!active||expected!==bound)throw Error('登录已变化，请重新核对本次操作。');
+    if(!active||expected!==bound)throw Error(uiText("登录已变化，请重新核对本次操作。"));
     const hint=response.headers.get('X-Workbench-Identity');
     if(hint==='changed'||hint==='unavailable'){
       // One burst of concurrent responses requires only one status check.

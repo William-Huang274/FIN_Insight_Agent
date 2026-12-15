@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import type { JSONContent } from '@tiptap/core';
 import type { Nodes } from 'mdast';
 import { unified } from 'unified';
@@ -32,14 +33,14 @@ function tableNotes(seed: TableSeed) {
   const detail = sources.map(s => [s.label, s.url].filter(Boolean).join(' · ')).join('\n');
   if (sources.length <= 2 && detail.length < 270 && !/[a-f0-9-]{28,}/i.test(detail))
     return sources.map(s => paragraph(sourceText(s.label, s.url)));
-  const label = [shortSource(seed.title || sources[0].label), seed.originRevision != null && '工作簿版本 ' + seed.originRevision,
-    sources.length + ' 条出处'].filter(Boolean).join(' · ');
+  const label = [shortSource(seed.title || sources[0].label), seed.originRevision != null && (uiText("工作簿版本") + " ") + seed.originRevision,
+    sources.length + (" " + uiText("条出处"))].filter(Boolean).join(' · ');
   return [sourceNote(label, detail, seed.originId ? sources[0]?.url : undefined)];
 }
 
 export function figureBlocks(figure: Figure): JSONContent[] {
   const src = imageData(figure.png);
-  if (!src) throw new Error('请使用本地 PNG 或 JPEG 图片。');
+  if (!src) throw new Error(uiText("请使用本地 PNG 或 JPEG 图片。"));
   const source = figureSource(figure);
   return [
     {...paragraph([{type: 'image', attrs: {src, alt: figure.title}}]), attrs: {textAlign: 'center'}},
@@ -51,7 +52,7 @@ export function figureBlocks(figure: Figure): JSONContent[] {
 
 export function tableBlocks(seed: TableSeed): JSONContent[] {
   const width = seed.rows.reduce((n, row) => Math.max(n, row.length), 0);
-  if (!width) throw new Error('这张表没有可插入的单元格。');
+  if (!width) throw new Error(uiText("这张表没有可插入的单元格。"));
   const numeric = Array.from({length: width}, (_, c) => seed.rows.slice(1).some(row =>
     typeof row[c] === 'number' || /^[-+（(]?[\d,.]+%?[)）]?$/.test(String(row[c] ?? ''))));
   const table = {

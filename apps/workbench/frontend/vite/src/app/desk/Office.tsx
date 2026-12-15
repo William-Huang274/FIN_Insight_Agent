@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {ExtraMedia} from './MediaContext'
 import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowRight,ChartColumn,Download,FileSpreadsheet,FolderOpen,RefreshCw} from 'lucide-react'
@@ -35,11 +36,11 @@ function Picture({file,ro}:{file:FileData;ro:boolean}){
     setBusy(true)
     try{
       const local=d.pool.cached(parent.id)
-      if(local?.dirty||local?.saving)throw Error('工作簿还有改动未保存，请先在表格中保存。')
+      if(local?.dirty||local?.saving)throw Error(uiText("工作簿还有改动未保存，请先在表格中保存。"))
       // Read the latest saved edition once, only on request. The snapshot
       // is immutable until the user previews and records another revision.
       const [book,{redrawFigure}]=await Promise.all([readEntry(d.p,parent.id),import('./sheets/figure')])
-      if(book.kind!=='sheet'||book.archived||book.id!==parent.id)throw Error('源工作簿已不可用。')
+      if(book.kind!=='sheet'||book.archived||book.id!==parent.id)throw Error(uiText("源工作簿已不可用。"))
       const rendered=await redrawFigure(book.data,image)
       show({book,image:{...rendered,originId:book.id,originRevision:book.revision}})
     }catch(e){d.notify(textOf(e))}finally{setBusy(false)}
@@ -51,45 +52,45 @@ function Picture({file,ro}:{file:FileData;ro:boolean}){
     try{
       const local=d.pool.cached(book.id)
       if(local?.dirty||local?.saving||parent.revision>book.revision||book.id!==parent.id)
-        throw Error('源工作簿有新改动，请保存后重新对照。')
+        throw Error(uiText("源工作簿有新改动，请保存后重新对照。"))
       const sources=[asSource(book),...file.sources.filter(s=>s.kind!=='entry'||s.id!==book.id)]
       const custom=file.brief&&file.brief!==figureCaption(image)&&file.brief!==(image.source||'').slice(0,2300)
       await d.write({id:file.id,base:file.revision,action:'save',
         reason:('按工作簿「'+book.title+'」v'+book.revision+' 重新制图，保留上一版快照。').slice(0,180),
         card:cardOf({...file,brief:custom?file.brief:figureCaption(next),sources}),
         data:{...file.data,figure:next}})
-      d.notify('已保存新图版。已插入文稿和汇报的图片保持原样。')
+      d.notify(uiText("已保存新图版。已插入文稿和汇报的图片保持原样。"))
       show(null)
     }catch(e){d.notify(textOf(e))}finally{setBusy(false)}
   }
   return <div className="adk-page">{src?<div className="adk-stack">
-    <div className="adk-row"><a download={file.title+'.png'} className="adk-btn adk-border" href={src}><Download/>下载 PNG</a>
-      {parent&&<button className="adk-btn adk-border" onClick={()=>d.open(parent)}><FileSpreadsheet/>回到图表编辑器<ArrowRight/></button>}
+    <div className="adk-row"><a download={file.title+'.png'} className="adk-btn adk-border" href={src}><Download/>{uiText("下载 PNG")}</a>
+      {parent&&<button className="adk-btn adk-border" onClick={()=>d.open(parent)}><FileSpreadsheet/>{uiText("回到图表编辑器")}<ArrowRight/></button>}
       {editable&&!preview&&<button className="adk-btn adk-border" disabled={busy} onClick={compare}>
-        <RefreshCw/>{busy?'正在核对…':'对照源工作簿'}{parent.revision!==image.originRevision?' · 有新版本':''}
+        <RefreshCw/>{busy?uiText("正在核对…"):uiText("对照源工作簿")}{parent.revision!==image.originRevision?(" " + uiText("· 有新版本")):''}
       </button>}
-      {!d.ro&&!ro&&<button className="adk-btn adk-primary" onClick={()=>d.show({kind:'document',values:{title:file.title+' · 分析',links:[file.id,...file.links],sources:[asSource(file)]},data:{markdown:'# '+file.title+'\n\n![图表]('+src+')\n\n'+'来源　'+figureCaption(image)}})}>起草图表说明</button>}
+      {!d.ro&&!ro&&<button className="adk-btn adk-primary" onClick={()=>d.show({kind:'document',values:{title:file.title+' · 分析',links:[file.id,...file.links],sources:[asSource(file)]},data:{markdown:'# '+file.title+'\n\n![图表]('+src+')\n\n'+'来源　'+figureCaption(image)}})}>{uiText("起草图表说明")}</button>}
     </div>
-    {preview&&<section className="adk-stack" aria-label="核对图表变更">
+    {preview&&<section className="adk-stack" aria-label={uiText("核对图表变更")}>
       <div className="adk-row">
-        <strong>保留已交付的原图，只更新图库。</strong>
-        <button className="adk-btn adk-border" disabled={busy} onClick={()=>show(null)}>取消对照</button>
+        <strong>{uiText("保留已交付的原图，只更新图库。")}</strong>
+        <button className="adk-btn adk-border" disabled={busy} onClick={()=>show(null)}>{uiText("取消对照")}</button>
         <button className="adk-btn adk-primary" disabled={busy||!editable||
           (preview.image.png===src&&preview.image.source===image.source&&preview.book.revision===image.originRevision)}
-          onClick={update}>{busy?'保存中…':'保存为新图版'}</button>
+          onClick={update}>{busy?uiText("保存中…"):uiText("保存为新图版")}</button>
       </div>
       <div className="adk-compare-figures">
         {([image,preview.image] as Figure[]).map((item,i)=><div className="adk-picture" key={i}>
-          <strong>{i?'本次预览':'已存快照'} · {figureCaption(item)}</strong>
-          <img src={item.png} alt={i?'按源工作簿重绘':'当前图版'}/>
+          <strong>{i?uiText("本次预览"):uiText("已存快照")} · {figureCaption(item)}</strong>
+          <img src={item.png} alt={i?uiText("按源工作簿重绘"):uiText("当前图版")}/>
         </div>)}
       </div>
       {preview.image.png===src&&preview.book.revision===image.originRevision&&preview.image.source===image.source&&
-        <p role="status">与图库里保存的版本一致。</p>}
+        <p role="status">{uiText("与图库里保存的版本一致。")}</p>}
     </section>}
-    {!preview&&<div className="adk-picture"><img src={src} alt={file.title}/>{figureSource(image)&&<details className="adk-picture-source"><summary>{figureCaption(image)} · 出处明细</summary>
+    {!preview&&<div className="adk-picture"><img src={src} alt={file.title}/>{figureSource(image)&&<details className="adk-picture-source"><summary>{figureCaption(image)}{" " + uiText("· 出处明细")}</summary>
       <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{figureSource(image)}</p></details>}</div>}
-  </div>:<Empty>当前版本无法显示该图像。请从版本历史检查原文件。</Empty>}</div>
+  </div>:<Empty>{uiText("当前版本无法显示该图像。请从版本历史检查原文件。")}</Empty>}</div>
 }
 // An immutable edition never joins the active editor's save queue. It
 // can be opened beside an unsaved draft, including in a writable project.
@@ -113,7 +114,7 @@ export function Edition({file}:{file:FileData}){
   if(file.kind==='figure')return <Picture file={file} ro/>
   const Editor=file.kind==='document'?Document:file.kind==='sheet'?Sheet:Slides
   return <div className={'adk-office adk-office-'+file.kind}>
-    <Suspense fallback={<Empty>正在还原文件版式…</Empty>}>
+    <Suspense fallback={<Empty>{uiText("正在还原文件版式…")}</Empty>}>
       <Editor {...actions} title={file.title+' · v'+file.revision} project={d.p} id={file.id} data={file.data} readOnly/>
     </Suspense>
   </div>
@@ -127,7 +128,7 @@ export default function Office({file,buffer,ro}:{file:FileData;buffer:Buffer;ro:
   const [ignore,setIgnore]=useState<string[]>([])
   const add=async(row:Entry)=>{
     const buf=d.pool.cached(row.id)
-    if(buf?.dirty||buf?.saving)throw Error('请先保存 '+row.title+' 的改动。')
+    if(buf?.dirty||buf?.saving)throw Error((uiText("请先保存") + " ")+row.title+(" " + uiText("的改动。")))
     const data=buf?.file?.revision===row.revision?buf.file:await readEntry(d.p,row.id)
     const item=enrich(data,d.p,file.kind!=='sheet')
     select(old=>[item,...old.filter(o=>o.row.id!==row.id)])
@@ -161,7 +162,7 @@ export default function Office({file,buffer,ro}:{file:FileData;buffer:Buffer;ro:
   }
   if(file.kind==='figure')return <Picture key={file.id+':'+file.revision} file={file} ro={ro}/>
   const Component=file.kind==='document'?Document:file.kind==='sheet'?Sheet:Slides
-  return <div className={'adk-office adk-office-'+file.kind}><Suspense fallback={<Empty>正在打开编辑工具…</Empty>}>
+  return <div className={'adk-office adk-office-'+file.kind}><Suspense fallback={<Empty>{uiText("正在打开编辑工具…")}</Empty>}>
     <ExtraMedia.Provider value={{entries:remaining,select:add,inserted,sheets:active.flatMap(k=>k.sheets??[])}}>
       <Component {...actions} {...media} title={file.title} project={d.p} id={file.id} data={file.data} readOnly={ro}/>
     </ExtraMedia.Provider>

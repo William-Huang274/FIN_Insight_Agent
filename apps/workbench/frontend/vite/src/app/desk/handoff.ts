@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import type { JSONContent } from '@tiptap/core'
 import { strToU8, zipSync } from 'fflate'
 import { dateLabel, editionUrl, origins, readEntry, status, textOf, types, type Entry, type FileData } from './records'
@@ -11,7 +12,7 @@ type Result = { file: Blob; extension: string; detail?: string }
 type Part = { entry: Entry; name: string; detail: string; hash: string }
 export const safeName = (value: string) => Array.from(value.normalize('NFC')
   .replace(/[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ')
-  .replace(/\s+/g,' ').trim()).slice(0,52).join('').replace(/[. ]+$/g,'') || '研究成果'
+  .replace(/\s+/g,' ').trim()).slice(0,52).join('').replace(/[. ]+$/g,'') || uiText("研究成果")
 
 async function render(file: FileData, p: string, options: Options, signal: AbortSignal): Promise<Result> {
   const { data, title } = file
@@ -23,8 +24,8 @@ async function render(file: FileData, p: string, options: Options, signal: Abort
       book,
       delivery: selected.length && options.comparisons ? { mode:'comparison', title, selected } : undefined,
     }, signal)
-    if (result.asText) throw Error('有 '+result.asText+' 个计算异常或超精度单元格，请先在工作簿里核对或单独导出。')
-    if (result.skipped.length) throw Error('部分图表无法交付，请先核对 '+result.skipped[0])
+    if (result.asText) throw Error((uiText("有") + " ")+result.asText+(" " + uiText("个计算异常或超精度单元格，请先在工作簿里核对或单独导出。")))
+    if (result.skipped.length) throw Error((uiText("部分图表无法交付，请先核对") + " ")+result.skipped[0])
     const detail = [
       result.comparison ? '含 '+selected.length+' 个试算方案，保留基准输入' : selected.length ? '仅基准数据' : '',
       result.chartCount ? '「'+result.chartSheet+'」含 '+result.chartCount+' 张可编辑图表' : '',
@@ -41,12 +42,12 @@ async function render(file: FileData, p: string, options: Options, signal: Abort
   }
   if (file.kind === 'figure') {
     const url = imageData((data.figure as Figure)?.png)
-    if (!url) throw Error('未找到可导出的图版。')
+    if (!url) throw Error(uiText("未找到可导出的图版。"))
     const bytes = Uint8Array.from(atob(url.split(',')[1]), c=>c.charCodeAt(0))
     const extension = url.startsWith('data:image/jpeg') ? 'jpg' : 'png'
     return { extension, file:new Blob([bytes]) }
   }
-  throw Error('只能打包文稿、演示文稿、工作簿和图版。')
+  throw Error(uiText("只能打包文稿、演示文稿、工作簿和图版。"))
 }
 
 function cover(anchor:Entry & Partial<Pick<FileData,'data'>>, project:string, parts:Part[], notes:boolean, created:string): JSONContent {
@@ -109,7 +110,7 @@ export async function makeHandoff(anchor:Entry & Partial<Pick<FileData,'data'>>,
       const pinned=await readEntry(project,entry.id,entry.revision)
       signal.throwIfAborted()
       if(pinned.id!==entry.id||pinned.kind!==entry.kind||pinned.revision!==entry.revision||
-          pinned.digest!==entry.digest||pinned.archived)throw Error('所选版本已变化或无法核对，请重新选择。')
+          pinned.digest!==entry.digest||pinned.archived)throw Error(uiText("所选版本已变化或无法核对，请重新选择。"))
       const result=await render(pinned,project,options,signal)
       signal.throwIfAborted()
       const name=String(index+1).padStart(2,'0')+' '+safeName(entry.title)+' v'+entry.revision+'.'+result.extension
@@ -123,7 +124,7 @@ export async function makeHandoff(anchor:Entry & Partial<Pick<FileData,'data'>>,
   }
   progress('正在核对文件清单')
   const doc=cover(anchor,project,parts,options.notes,created)
-  const coverName='00 交接清单.docx'
+  const coverName=uiText("00 交接清单.docx")
   const bytes=new Uint8Array(await (await wordBlob(doc,anchor.title,{compact:true})).arrayBuffer())
   files[coverName]=bytes
   const manifest={format:'finsight.delivery.v1',created,anchor:receipt(project,anchor),

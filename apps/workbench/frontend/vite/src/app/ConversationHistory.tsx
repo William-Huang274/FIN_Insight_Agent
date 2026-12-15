@@ -1,3 +1,4 @@
+import { uiText, displayLocale } from '../i18n/locale';
 import { Component, useState, type ReactNode, type RefObject } from 'react';
 import './conversation-history.css';
 import './chat-activity.css';
@@ -5,11 +6,11 @@ import './chat-activity.css';
 export function AnswerTail({body,at,children}:{body:string;at?:string;children:ReactNode}){
   const [caption,show]=useState('复制')
   return <div className="chat-answer-tail">
-    <button type="button" aria-label="复制回答" onClick={async()=>{
+    <button type="button" aria-label={uiText("复制回答")} onClick={async()=>{
       try{await navigator.clipboard.writeText(body);show('已复制')}catch{show('请手动复制')}
     }}>{caption}</button>
     {children}
-    {at&&Number.isFinite(Date.parse(at))&&<time title={at}>{new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
+    {at&&Number.isFinite(Date.parse(at))&&<time title={at}>{new Date(at).toLocaleTimeString(displayLocale,{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
   </div>
 }
 

@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useRef,useState} from 'react';
 
 export type Scope={
@@ -64,19 +65,19 @@ async function get<T>(url:string,signal:AbortSignal):Promise<T>{
     404:'未找到这份记录，旧任务可能没有保存可回读的内容。',
     409:'资料或任务版本已变化，请刷新后重新选择。',410:'这份资料已不可用。'
   } as Record<number,string>)[response.status]||'读取暂时失败，请稍后重试。');
-  if(!response.headers.get('content-type')?.includes('json'))throw Error('没有收到有效的资料记录。');
+  if(!response.headers.get('content-type')?.includes('json'))throw Error(uiText("没有收到有效的资料记录。"));
   return response.json();
 }
 export async function readEvidence(s:Scope,item:EvidenceItem,offset:number,signal:AbortSignal){
   const path=readPath(s,item);
-  if(!path)throw Error('这条记录没有可验证的原文入口。');
+  if(!path)throw Error(uiText("这条记录没有可验证的原文入口。"));
   const page=await get<EvidenceText>(path+(offset?'&offset='+offset:''),signal);
   if(!page.item||page.item.id!==item.id||page.offset!==offset||typeof page.text!=='string'||
     (item.sha256&&item.sha256!==page.item.sha256)||(item.version&&item.version!==page.item.version)||
     (item.record_id&&item.record_id!==page.item.record_id)||(item.source_id&&item.source_id!==page.item.source_id)||
     (item.document_id&&item.document_id!==page.item.document_id)||
     (page.next_offset!=null&&(!Number.isSafeInteger(page.next_offset)||page.next_offset<=offset)))
-    throw Error('返回的记录、版本或原文位置不一致，已停止显示。');
+    throw Error(uiText("返回的记录、版本或原文位置不一致，已停止显示。"));
   return page;
 }
 async function getPage(s:Scope,signal:AbortSignal,prev?:EvidencePage){
@@ -87,10 +88,10 @@ async function getPage(s:Scope,signal:AbortSignal,prev?:EvidencePage){
   else if(s.live)q.set('include_live','true');
   if(s.run)q.set('run_id',s.run);
   const page=await get<EvidencePage>(root(s)+'?'+q,signal);
-  if(!Array.isArray(page.actions)||!Array.isArray(page.items)||!Array.isArray(page.citations))throw Error('此服务未提供可用的查阅明细。');
+  if(!Array.isArray(page.actions)||!Array.isArray(page.items)||!Array.isArray(page.citations))throw Error(uiText("此服务未提供可用的查阅明细。"));
   if((checkpoint&&page.checkpoint_id!==checkpoint)||(s.version!=null&&page.report_version!==s.version)||
     (prev&&page.checkpoint_id!==prev.checkpoint_id)||(page.next_offset!=null&&(!Number.isSafeInteger(page.next_offset)||page.next_offset<=(prev?.next_offset??0))))
-    throw Error('记录版本或页码变化，请重新读取。');
+    throw Error(uiText("记录版本或页码变化，请重新读取。"));
   if(!prev)return {...page,warnings:page.warnings||[]};
   const merge=<T extends {id:string}>(a:T[],b:T[])=>Array.from(new Map([...a,...b].map(t=>[t.id,t])).values());
   return {...page,actions:merge(prev.actions,page.actions),items:merge(prev.items,page.items),
@@ -157,18 +158,18 @@ export function useEvidence(scope:Scope){
 }
 export type Trail=ReturnType<typeof useEvidence>;
 export const operationName:Record<string,string>={
-  outline:'查看文档目录',search:'检索资料',discover:'查找相关研究',read:'读取原文',catalog:'查询目录',data:'提取数据',
-  calculate:'计算',metrics:'核对指标',browse_context:'查阅上下文',list:'查看目录'
+  outline:uiText("查看文档目录"),search:uiText("检索资料"),discover:uiText("查找相关研究"),read:uiText("读取原文"),catalog:uiText("查询目录"),data:uiText("提取数据"),
+  calculate:uiText("计算"),metrics:uiText("核对指标"),browse_context:uiText("查阅上下文"),list:uiText("查看目录")
 };
 export const stageName:Record<string,string>={
-  candidate:'搜索候选',read:'已读原文',data:'取得数据',calculated:'计算结果',cited:'明确引用'
+  candidate:uiText("搜索候选"),read:uiText("已读原文"),data:uiText("取得数据"),calculated:uiText("计算结果"),cited:uiText("明确引用")
 };
-export const kindName:Record<string,string>={document:'文献',history:'历史研究',financial:'财务数据',calculation:'计算',other:'资料'};
+export const kindName:Record<string,string>={document:uiText("文献"),history:uiText("历史研究"),financial:uiText("财务数据"),calculation:uiText("计算"),other:uiText("资料")};
 export function itemLabel(item:EvidenceItem){
   const name=item.kind==='financial'?item.title:item.original?.title||item.title;
   if(name&&!/^(?:DOC|SRC|CALC|PASSAGE|CHUNK|NUMFACT|WEB)::|^P\d+:S\d+$/i.test(name))return name;
-  if(item.kind==='calculation')return '指标计算'+(item.unit?' · '+item.unit:'');
-  return ({document:'披露原文',history:'历史研究',financial:'财务记录'}[item.kind]||'资料记录')+
+  if(item.kind==='calculation')return uiText("指标计算")+(item.unit?' · '+item.unit:'');
+  return ({document:uiText("披露原文"),history:uiText("历史研究"),financial:uiText("财务记录")}[item.kind]||uiText("资料记录"))+
     (item.publication_date?' · '+item.publication_date:'');
 }
 function shortNumber(value:string|number){

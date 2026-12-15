@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {PickField} from './FieldPins';
 import { useBuffer } from './ResearchDraft';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -16,10 +17,10 @@ import {
   type Param,
 } from '../api/desk';
 const labels: Record<string, string> = {
-  ocf: '基期经营现金流',
-  capex: '基期购建支出',
-  ocf_growth: '经营现金流增速',
-  capex_growth: '购建支出增速',
+  ocf: uiText("基期经营现金流"),
+  capex: uiText("基期购建支出"),
+  ocf_growth: uiText("经营现金流增速"),
+  capex_growth: uiText("购建支出增速"),
 };
 function fresh(q?: string | null, v?: string | null): Scenario {
   return {
@@ -103,25 +104,20 @@ export function Scenarios({
     });
   if (id && !selected)
     return (
-      <p>
-        正在核对版本。若该版本已不可用，请<a href={link(p, 'scenarios')}>返回模型列表</a>。
+      <p>{uiText("正在核对版本。若该版本已不可用，请")}<a href={link(p, 'scenarios')}>{uiText("返回模型列表")}</a>。
       </p>
     );
   const old = !!selected && !latest.includes(selected);
   return (
     <>
       <div className="rd-row">
-        <h2>现金流覆盖测算</h2>
+        <h2>{uiText("现金流覆盖测算")}</h2>
         {all.length > 0 && (
-          <label>
-            模型与版本
-            <select
+          <label>{uiText("模型与版本")}<select
               value={selected ? keyOf(selected) : ''}
               onChange={(e) => open(all.find((x) => keyOf(x) === e.target.value))}
             >
-              <option disabled value="">
-                新模型
-              </option>
+              <option disabled value="">{uiText("新模型")}</option>
               {all.map((x) => (
                 <option key={keyOf(x)} value={keyOf(x)}>
                   {x.title} · v{x.revision} · {dateLabel(x.updated_at)}
@@ -130,14 +126,14 @@ export function Scenarios({
             </select>
           </label>
         )}
-        {!ro && <button onClick={() => open()}>＋ 新建模型</button>}
+        {!ro && <button onClick={() => open()}>{uiText("＋ 新建模型")}</button>}
         {selected && !ro && (
-          <a href={carry(p, { ...selected, kind: 'model' })}>带入已保存的 v{selected.revision} ↗</a>
+          <a href={carry(p, { ...selected, kind: 'model' })}>{uiText("带入已保存的 v")}{selected.revision} ↗</a>
         )}
       </div>
-      {old && <p>正在读历史版本。请在最新版本上修订。</p>}
+      {old && <p>{uiText("正在读历史版本。请在最新版本上修订。")}</p>}
       {!selected && ro ? (
-        '暂无可读版本'
+        uiText("暂无可读版本")
       ) : (
         <Editor
           key={selected ? keyOf(selected) : 'new' + params.get('question')}
@@ -235,37 +231,31 @@ function Editor({
         });
       }}
     >
-      <details className="scenario-method"><summary>计算口径与单位</summary>
-        <p>预计经营现金流和预计购建支出均按基期金额 ×（1 ＋ 增速）计算。覆盖倍数为经营现金流 ÷ 购建支出，剩余现金为两者之差。购建支出取正数，两项金额单位须一致。增速填百分数，如 35 表示 35%。</p>
+      <details className="scenario-method"><summary>{uiText("计算口径与单位")}</summary>
+        <p>{uiText("预计经营现金流和预计购建支出均按基期金额 ×（1 ＋ 增速）计算。覆盖倍数为经营现金流 ÷ 购建支出，剩余现金为两者之差。购建支出取正数，两项金额单位须一致。增速填百分数，如 35 表示 35%。")}</p>
       </details>
       {selected && (
         <>
-          <b>
-            已保存 · v{selected.revision} · {selected.period} · {selected.unit}
+          <b>{uiText("已保存 · v")}{selected.revision} · {selected.period} · {selected.unit}
           </b>
           <Result r={selected.results} />
           <small>{selected.reason}</small>
           {(selected as Scenario & { review_hints?: string[] }).review_hints?.map((h, i) => (
-            <p key={i} role="status">
-              建议复核 · {h}
+            <p key={i} role="status">{uiText("建议复核 ·") + " "}{h}
             </p>
           ))}
         </>
       )}
       <fieldset disabled={ro || busy}>
         <div className="rd-row">
-          <label>
-            模型名称
-            <input
+          <label>{uiText("模型名称")}<input
               required
               maxLength={160}
               value={m.title}
               onChange={(e) => set({ ...m, title: e.target.value })}
             />
           </label>
-          <label>
-            预测期
-            <input
+          <label>{uiText("预测期")}<input
               required
               maxLength={80}
               value={m.period}
@@ -280,12 +270,10 @@ function Editor({
               }
             />
           </label>
-          <label>
-            金额单位
-            <input
+          <label>{uiText("金额单位")}<input
               required
               maxLength={40}
-              placeholder="如百万美元"
+              placeholder={uiText("如百万美元")}
               value={m.unit}
               onChange={(e) =>
                 set({
@@ -298,16 +286,14 @@ function Editor({
               }
             />
           </label>
-          <label>
-            关联判断
-            <select
+          <label>{uiText("关联判断")}<select
               value={q ? keyOf(q) : ''}
               onChange={(e) => {
                 const x = d.questions.find((y) => keyOf(y) === e.target.value);
                 set({ ...m, question_id: x?.id || null, question_revision: x?.revision || null });
               }}
             >
-              <option value="">独立测算</option>
+              <option value="">{uiText("独立测算")}</option>
               {versions(d.questions).map((x) => (
                 <option key={keyOf(x)} value={keyOf(x)}>
                   {x.title} · v{x.revision}
@@ -334,12 +320,10 @@ function Editor({
                   </label>
                 ))}
               </div>
-              <details key={selected?.id||'new'} open={!selected||undefined}><summary>来源与改判条件</summary>
-              {a.field_id&&<p><a target="_blank" rel="noopener" href={link(p,'database',{field:a.field_id,revision:String(a.field_revision)})}>固定字段 v{a.field_revision} ↗</a> <button type="button" onClick={()=>change(a,{field_id:null,field_revision:null,source:''})}>解除绑定后编辑</button></p>}
+              <details key={selected?.id||'new'} open={!selected||undefined}><summary>{uiText("来源与改判条件")}</summary>
+              {a.field_id&&<p><a target="_blank" rel="noopener" href={link(p,'database',{field:a.field_id,revision:String(a.field_revision)})}>{uiText("固定字段 v")}{a.field_revision} ↗</a> <button type="button" onClick={()=>change(a,{field_id:null,field_revision:null,source:''})}>{uiText("解除绑定后编辑")}</button></p>}
               {!ro&&<PickField p={p} pick={x=>change(a,{field_id:x.id,field_revision:x.revision,value:x.value,period:x.period,unit:x.unit,source:x.title+' · v'+x.revision})}/>}
-              <label>
-                依据片段
-                <select
+              <label>{uiText("依据片段")}<select
                   disabled={!d.work}
                   value={a.item_id ? a.item_id + ':' + a.item_revision : ''}
                   onChange={(e) => {
@@ -351,11 +335,11 @@ function Editor({
                     });
                   }}
                 >
-                  <option value="">手填来源</option>
+                  <option value="">{uiText("手填来源")}</option>
                   {a.item_id &&
                     !choices.some((x) => x.id === a.item_id && x.revision === a.item_revision) && (
                       <option value={a.item_id + ':' + a.item_revision}>
-                        {d.work?'固定的旧片段':'已选片段'} · v{a.item_revision}
+                        {d.work?uiText("固定的旧片段"):uiText("已选片段")} · v{a.item_revision}
                       </option>
                     )}
                   {choices.map((x) => (
@@ -365,7 +349,7 @@ function Editor({
                   ))}
                 </select>
               </label>
-              {!ro&&!d.work&&loadSources&&<button type="button" onClick={loadSources}>选择项目依据</button>}
+              {!ro&&!d.work&&loadSources&&<button type="button" onClick={loadSources}>{uiText("选择项目依据")}</button>}
               {a.item_id && (
                 <a
                   target="_blank"
@@ -375,9 +359,7 @@ function Editor({
                       ? link(p, 'network', { document: a.item_id })
                       : workUrl(p, a.item_id) + '&revision=' + a.item_revision
                   }
-                >
-                  核对依据 ↗
-                </a>
+                >{uiText("核对依据 ↗")}</a>
               )}
               {(['source', 'reason', 'condition'] as const).map((k) => (
                 <label key={k}>
@@ -395,8 +377,7 @@ function Editor({
           ))}
         </div>
         {!ro && (
-          <label>
-            本版说明{selected && '（修订必填）'}
+          <label>{uiText("本版说明")}{selected && uiText("（修订必填）")}
             <input
               required={!!selected}
               maxLength={1000}
@@ -408,9 +389,9 @@ function Editor({
       </fieldset>
       {!ro && (!selected || draft) && (
         <div className="rd-preview" aria-live="polite">
-          <strong>当前试算 · 尚未保存</strong>
+          <strong>{uiText("当前试算 · 尚未保存")}</strong>
           {selected && (
-            <small> 修改数值后，请填写对应参数的改动理由和本版说明。带入会话使用已保存的版本。</small>
+            <small>{" " + uiText("修改数值后，请填写对应参数的改动理由和本版说明。带入会话使用已保存的版本。")}</small>
           )}
           {preview?.key === json ? (
             <>
@@ -418,11 +399,11 @@ function Editor({
               <Result r={preview.result} />
             </>
           ) : (
-            '填写期间、单位、数值与来源后自动试算。'
+            uiText("填写期间、单位、数值与来源后自动试算。")
           )}
           {error}
           <button className="pw-primary" disabled={busy}>
-            {selected ? '保存新版本' : '保存首版'}
+            {selected ? uiText("保存新版本") : uiText("保存首版")}
           </button>
         </div>
       )}

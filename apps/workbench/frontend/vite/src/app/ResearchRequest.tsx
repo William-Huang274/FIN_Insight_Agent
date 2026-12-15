@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {memo,useState} from 'react'
 import {ChevronDown,FileText} from 'lucide-react'
 import remarkGfm from 'remark-gfm'
@@ -36,8 +37,8 @@ function Attachment({label,text,raw=false}:{label:string;text:string;raw?:boolea
 export const ResearchRequest=memo(function ResearchRequest({text}:{text:string}){
   const info=handoff(text)
   if(!info)return <Body text={text}/>
-  return <div className="chat-brief"><b>深度研究 · {info.role}</b><Body text={info.question}/>
-    {info.drafts.map(([label,draft])=><Attachment key={label} label={label+' · 待核原稿'} text={draft}/>)}
-    <Attachment label="完整任务原文" text={text} raw/>
+  return <div className="chat-brief"><b>{uiText("深度研究 ·") + " "}{info.role}</b><Body text={info.question}/>
+    {info.drafts.map(([label,draft])=><Attachment key={label} label={label+(" " + uiText("· 待核原稿"))} text={draft}/>)}
+    <Attachment label={uiText("完整任务原文")} text={text} raw/>
   </div>
 })

@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {ReadingTools} from './ReadingTools';
 import {BoundCitationMarkdown} from './BoundCitationMarkdown';
 import type {Citation} from '../api/reportSessions';
@@ -28,7 +29,7 @@ export function ReportBody({report,chartUrl,onCitation,lookup}:{lookup?:{text:st
   });
   function figure(chart:BoundChart,index:number){return <figure key={`chart-${index}`} id={`report-chart-${index}`} className="fs-report-figure">
     <img src={chartUrl(index)} alt={chart.title}/><figcaption><strong>{chart.title}</strong><BoundCitationMarkdown text={chart.interpretation} citations={report.citations} onCitation={onCitation}/></figcaption>
-    <details><summary>查看图表数据与单位</summary><p>单位：{chart.scale_divisor&&chart.scale_divisor!==1?`${chart.scale_divisor.toLocaleString()} × `:''}{chart.unit}</p><div className="fs-report-table"><table><thead><tr><th>项目</th><th>系列</th><th>数值</th><th>出处</th></tr></thead><tbody>{chart.points.map((p,i)=><tr key={i}><td>{p.label}</td><td>{p.series}</td><td>{p.value.toLocaleString()}</td><td>{chartSourceLinks(p.provenance).map((url,j)=><a href={url} key={url} target="_blank" rel="noopener noreferrer">原始来源 {j+1} </a>)}<details><summary>定位与计算明细</summary><code>{p.source_id}</code><pre>{JSON.stringify(p.provenance,null,2)}</pre></details></td></tr>)}</tbody></table></div></details>
+    <details><summary>{uiText("查看图表数据与单位")}</summary><p>{uiText("单位：")}{chart.scale_divisor&&chart.scale_divisor!==1?`${chart.scale_divisor.toLocaleString()} × `:''}{chart.unit}</p><div className="fs-report-table"><table><thead><tr><th>{uiText("项目")}</th><th>{uiText("系列")}</th><th>{uiText("数值")}</th><th>{uiText("出处")}</th></tr></thead><tbody>{chart.points.map((p,i)=><tr key={i}><td>{p.label}</td><td>{p.series}</td><td>{p.value.toLocaleString()}</td><td>{chartSourceLinks(p.provenance).map((url,j)=><a href={url} key={url} target="_blank" rel="noopener noreferrer">{uiText("原始来源") + " "}{j+1} </a>)}<details><summary>{uiText("定位与计算明细")}</summary><code>{p.source_id}</code><pre>{JSON.stringify(p.provenance,null,2)}</pre></details></td></tr>)}</tbody></table></div></details>
   </figure>;}
   return <ReadingTools lookup={lookup} citations={report.citations||{}} onCitation={onCitation}><div className="fs-report-body"><section><BoundCitationMarkdown text={text} citations={report.citations}
     onCitation={onCitation} reportHeadings chartsBefore={slots} renderChart={i=>figure(charts[i],i)}/>

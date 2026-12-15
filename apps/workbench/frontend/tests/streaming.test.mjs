@@ -124,7 +124,7 @@ test('research shows only the active public preview, including a restored checkp
 
 test('native EventSource paints each public snapshot before the HTTP response closes',async t=>{
   const browser=await chromium.launch({channel:process.env.FINSIGHT_TEST_BROWSER||undefined});
-  const page=await browser.newPage();
+  const page=await browser.newPage({locale:'zh-CN'});
   page.setDefaultTimeout(10000);
   const errors=[],writes=[];
   page.on('pageerror',e=>errors.push(e.message));

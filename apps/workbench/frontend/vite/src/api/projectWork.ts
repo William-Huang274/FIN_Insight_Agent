@@ -1,3 +1,4 @@
+import { uiText, displayLocale } from '../i18n/locale.ts';
 export type WorkKind='conversation'|'research';
 export type WorkPart='dialogue'|'report';
 export type WorkTurn={question:string;last_answer?:string;start:number;end:number};
@@ -38,27 +39,27 @@ export const newWorkUrl=(project:string,kind:WorkKind)=>kind==='conversation'
 export const threadUrl=(s:{thread_id:string;kind:WorkKind},report=false)=>s.kind==='conversation'
   ?'/workspace/assistant?'+new URLSearchParams({thread:s.thread_id})
   :'/workspace/session?'+new URLSearchParams({thread:s.thread_id,view:report?'report':'conversation'});
-export const kindName=(kind:WorkKind)=>kind==='research'?'个人研究':'通用对话';
+export const kindName=(kind:WorkKind)=>kind==='research'?uiText("个人研究"):uiText("通用对话");
 export const shortVersion=(id:string)=>id.length>15?id.slice(0,8)+'…'+id.slice(-6):id;
-export const partName=(part:WorkPart)=>part==='report'?'报告':'对话';
-export const failure=(e:unknown)=>e instanceof Error?e.message:'暂时无法完成操作，请重新核对。';
+export const partName=(part:WorkPart)=>part==='report'?uiText("报告"):uiText("对话");
+export const failure=(e:unknown)=>e instanceof Error?e.message:uiText("暂时无法完成操作，请重新核对。");
 export const chars=(text:string)=>Array.from(text).length;
 export const dateLabel=(value?:string)=>value&&Number.isFinite(Date.parse(value))
-  ?new Date(value).toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'时间未记录';
+  ?new Date(value).toLocaleString(displayLocale,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):uiText("时间未记录");
 export function tagsFrom(raw:string){
   return raw.trim()?[raw.trim()]:[];
 }
 export function fieldsError(f:WorkFields){
-  if(!f.title.trim()||chars(f.title.trim())>120)return '请填写 1 到 120 字的标题。';
-  if(f.tags.length>12||f.tags.some(t=>!t.trim()||chars(t)>40))return '最多 12 个标签，每个不超过 40 字。';
-  if(f.adopted&&!f.note.trim())return '请说明你采用了什么判断，以及适用的对象、期间或条件。';
-  if(chars(f.note.trim())>1000)return '备注最多 1000 字。';
+  if(!f.title.trim()||chars(f.title.trim())>120)return uiText("请填写 1 到 120 字的标题。");
+  if(f.tags.length>12||f.tags.some(t=>!t.trim()||chars(t)>40))return uiText("最多 12 个标签，每个不超过 40 字。");
+  if(f.adopted&&!f.note.trim())return uiText("请说明你采用了什么判断，以及适用的对象、期间或条件。");
+  if(chars(f.note.trim())>1000)return uiText("备注最多 1000 字。");
   return '';
 }
 export function checkWindow(page:TextWindow,offset:number){
   if(![page.offset,page.end_offset,page.characters].every(Number.isSafeInteger)||page.offset!==offset||offset<0||
     page.end_offset>page.characters||typeof page.text!=='string'||page.end_offset-offset!==chars(page.text)||
-    (page.end_offset===offset&&offset<page.characters))throw Error('原文范围不连续，请重新打开核对。');
+    (page.end_offset===offset&&offset<page.characters))throw Error(uiText("原文范围不连续，请重新打开核对。"));
 }
 export function checkSource(page:WorkSource,origin:WorkOrigin,offset:number,prior?:WorkSource){
   checkWindow(page,offset);
@@ -66,7 +67,7 @@ export function checkSource(page:WorkSource,origin:WorkOrigin,offset:number,prio
     (origin.checkpoint_id&&page.checkpoint_id!==origin.checkpoint_id)||
     (origin.part==='dialogue'&&origin.dialogue_sha256&&origin.dialogue_sha256!==page.sha256)||
     (prior&&(prior.checkpoint_id!==page.checkpoint_id||prior.sha256!==page.sha256||prior.characters!==page.characters)))
-    throw Error('来源或版本不一致，已停止读取。请重新打开原记录。');
+    throw Error(uiText("来源或版本不一致，已停止读取。请重新打开原记录。"));
 }
 export function checkItem(page:WorkRead,id:string,offset:number,prior?:WorkRead){
   checkWindow(page,offset);
@@ -74,7 +75,7 @@ export function checkItem(page:WorkRead,id:string,offset:number,prior?:WorkRead)
   if(a?.id!==id||!a.thread_id||!a.checkpoint_id||!a.sha256||!Number.isSafeInteger(a.start)||!Number.isSafeInteger(a.end)||
     a.start<0||a.end<=a.start||a.end-a.start!==page.characters||(b&&(a.revision!==b.revision||a.thread_id!==b.thread_id||
     a.checkpoint_id!==b.checkpoint_id||a.part!==b.part||a.sha256!==b.sha256||a.start!==b.start||a.end!==b.end)))
-    throw Error('整理内容已变化，请重新打开核对。');
+    throw Error(uiText("整理内容已变化，请重新打开核对。"));
 }
 // Native text controls normalize CRLF and count UTF-16 units. The API addresses
 // Unicode code points in the unmodified source, including both characters of CRLF.

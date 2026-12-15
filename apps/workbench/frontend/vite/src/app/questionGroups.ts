@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale.ts';
 /** Identities come from the permission-checked directory. Titles and dates are display fields. */
 import type {GroupFields} from '../api/reportSessions';
 export type {GroupFields} from '../api/reportSessions';
@@ -38,15 +39,15 @@ export function needsAttention(s:StateInput) {
 export function statusLabel(s:StateInput, fallback:string){
   const state=recordState(s);
   if(state==='submitted_report'||state==='submitted_answer')
-    return (state==='submitted_report'?'已提交报告':'已提交问答')+(s.execution_closed?' · 执行已关闭':isRunning(s)?' · 运行中':'');
-  if(state==='unknown')return '报告状态待核实';
-  if(state==='closed')return '执行已关闭';
-  if(state==='running')return '运行中';
-  if(state==='failed')return '执行失败';
-  if(state==='draft')return '资料准备中';
-  if(needsReview(s))return s.phase==='needs_revision'?'报告待修订':'等待审阅';
-  if(s.phase==='research_needs_attention')return '研究受阻 · 待处理';
-  if(state==='interrupted'&&!['human_completed','human_reviewed_not_released'].includes(s.phase||''))return '已中断，查看详情';
+    return (state==='submitted_report'?uiText("已提交报告"):uiText("已提交问答"))+(s.execution_closed?(" " + uiText("· 执行已关闭")):isRunning(s)?(" " + uiText("· 运行中")):'');
+  if(state==='unknown')return uiText("报告状态待核实");
+  if(state==='closed')return uiText("执行已关闭");
+  if(state==='running')return uiText("运行中");
+  if(state==='failed')return uiText("执行失败");
+  if(state==='draft')return uiText("资料准备中");
+  if(needsReview(s))return s.phase==='needs_revision'?uiText("报告待修订"):uiText("等待审阅");
+  if(s.phase==='research_needs_attention')return uiText("研究受阻 · 待处理");
+  if(state==='interrupted'&&!['human_completed','human_reviewed_not_released'].includes(s.phase||''))return uiText("已中断，查看详情");
   return fallback;
 }
 export const orgKey=(project:string,id:string)=>'org/'+project+'/'+id;
@@ -91,7 +92,7 @@ export function questionGroups(rows:ResearchRecord[],matches:Set<string>,grouped
 export type QuestionGroup=ReturnType<typeof questionGroups>[number];
 export type Assignment='link'|'separate'|'reset'|'pin'|'unpin';
 export function assignment(row:ResearchRecord,action:Assignment,target?:ResearchRecord){
-  if(!editable(row)||action==='link'&&(!target||!canJoin(row,target)))throw Error('请重新读取目录，选择同一范围内的另一道问题。');
+  if(!editable(row)||action==='link'&&(!target||!canJoin(row,target)))throw Error(uiText("请重新读取目录，选择同一范围内的另一道问题。"));
   const prefix=row.organizationProject?'organization-projects/'+encodeURIComponent(row.organizationProject)+'/':'';
   return {path:prefix+'research-groups/assignment',body:{
     record_id:row.code!,action,expected_group_id:row.question_group_id,

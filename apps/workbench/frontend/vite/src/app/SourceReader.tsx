@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from './ResearchMarkdown';
 import remarkGfm from "remark-gfm";
@@ -37,19 +38,19 @@ export function SourceReader({ id, checkpoint, source, context, quote, onClose }
     if (last.next_offset == null) return;
     const epoch = ++ticket.current; setLoading(true); setError("");
     try { const next = await sessionsApi.source(id, source.source_id, last.next_offset, checkpoint);
-      if (epoch === ticket.current) { if (next.next_offset != null && next.next_offset <= last.next_offset) throw new Error("来源分页未向后推进，已停止读取。"); setPages(old => [...old, next]); }
+      if (epoch === ticket.current) { if (next.next_offset != null && next.next_offset <= last.next_offset) throw new Error(uiText("来源分页未向后推进，已停止读取。")); setPages(old => [...old, next]); }
     } catch (e) { if (epoch === ticket.current) setError((e as Error).message); }
     finally { if (epoch === ticket.current) setLoading(false); }
   };
-  return <dialog ref={dialog} className="rg-reader" aria-label="来源上下文与原文阅读" onCancel={onClose}>
-    <header><div><small>固定研究版本 · 已保存的来源</small><h2>{sourceTitle(source)}</h2></div><button onClick={onClose}>关闭原文，返回研究图</button></header>
-    <nav><button aria-pressed={mode === "context"} onClick={() => setMode("context")}>扩展上下文</button><button aria-pressed={mode === "document"} onClick={() => setMode("document")}>已存档原文</button>{original && <a href={original} target="_blank" rel="noopener noreferrer">打开原始文献 ↗</a>}</nav>
-    <div className="rg-reader-search"><label>在已载入原文中查找<input value={search} onChange={e => { setSearch(e.target.value); setMatch(0); }} /></label><button disabled={!search.trim()} onClick={jump}>定位下一处</button></div>
+  return <dialog ref={dialog} className="rg-reader" aria-label={uiText("来源上下文与原文阅读")} onCancel={onClose}>
+    <header><div><small>{uiText("固定研究版本 · 已保存的来源")}</small><h2>{sourceTitle(source)}</h2></div><button onClick={onClose}>{uiText("关闭原文，返回研究图")}</button></header>
+    <nav><button aria-pressed={mode === "context"} onClick={() => setMode("context")}>{uiText("扩展上下文")}</button><button aria-pressed={mode === "document"} onClick={() => setMode("document")}>{uiText("已存档原文")}</button>{original && <a href={original} target="_blank" rel="noopener noreferrer">{uiText("打开原始文献 ↗")}</a>}</nav>
+    <div className="rg-reader-search"><label>{uiText("在已载入原文中查找")}<input value={search} onChange={e => { setSearch(e.target.value); setMatch(0); }} /></label><button disabled={!search.trim()} onClick={jump}>{uiText("定位下一处")}</button></div>
     <div className={`rg-reader-body ${mode}`}>
-      {mode === "context" && <aside><h3>正在核对的研究主张</h3><p>{context}</p>{quote && <><h3>保存的引用摘录</h3><blockquote>{quote}</blockquote></>}<p>对照上下文核对适用期间、限定条件与原文含义。</p></aside>}
-      <article><ReactMarkdown skipHtml remarkPlugins={[remarkGfm, highlight]} components={{ img: ({ alt }) => <span>[原文图片：{alt || "请在外部文献中查看"}]</span> }}>{text || "该来源记录未保存正文；请使用外部文献入口核对。"}</ReactMarkdown>
-        {error && <p role="alert">{error}</p>}{last.next_offset != null && <button disabled={loading} onClick={() => void more()}>{loading ? "正在读取…" : "继续读取后续原文"}</button>}
-        <p className="rg-hint">{last.next_offset == null ? "此来源对象的已存档内容已全部载入。存档对象可能只是文献片段，不等同于外部文献全文。" : "当前仅载入部分存档内容，可继续向后读取。"}</p>
+      {mode === "context" && <aside><h3>{uiText("正在核对的研究主张")}</h3><p>{context}</p>{quote && <><h3>{uiText("保存的引用摘录")}</h3><blockquote>{quote}</blockquote></>}<p>{uiText("对照上下文核对适用期间、限定条件与原文含义。")}</p></aside>}
+      <article><ReactMarkdown skipHtml remarkPlugins={[remarkGfm, highlight]} components={{ img: ({ alt }) => <span>{uiText("[原文图片：")}{alt || uiText("请在外部文献中查看")}]</span> }}>{text || uiText("该来源记录未保存正文；请使用外部文献入口核对。")}</ReactMarkdown>
+        {error && <p role="alert">{error}</p>}{last.next_offset != null && <button disabled={loading} onClick={() => void more()}>{loading ? uiText("正在读取…") : uiText("继续读取后续原文")}</button>}
+        <p className="rg-hint">{last.next_offset == null ? uiText("此来源对象的已存档内容已全部载入。存档对象可能只是文献片段，不等同于外部文献全文。") : uiText("当前仅载入部分存档内容，可继续向后读取。")}</p>
       </article>
     </div>
   </dialog>;

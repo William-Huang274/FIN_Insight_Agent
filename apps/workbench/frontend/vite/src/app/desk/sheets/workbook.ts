@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import type { Content, TableSeed, TableSource } from "../EditorBridge";
 import {
   address, area, bounds, editReference, LIMIT, offsetReference, parseAddress, parseRange, points,
@@ -17,7 +18,7 @@ export function cleanName(raw: string): string {
 }
 
 export function uniqueName(sheets: Worksheet[], title: string): string {
-  const name = cleanName(title) || "工作表";
+  const name = cleanName(title) || uiText("工作表");
   const names = new Set(sheets.map(s => s.name.toUpperCase()));
   let n = 1, result = name;
   while (names.has(result.toUpperCase())) {
@@ -41,15 +42,15 @@ export function withSheet(book: Workbook, sheet: Worksheet): Workbook {
 
 export function appendSheets(book: Workbook, extra: Worksheet[]): Workbook {
   if (!extra.length) return book;
-  if (extra.length + book.sheets.length > LIMIT.sheets) throw new Error("一个工作簿最多容纳 " + LIMIT.sheets + " 张工作表");
+  if (extra.length + book.sheets.length > LIMIT.sheets) throw new Error((uiText("一个工作簿最多容纳") + " ") + LIMIT.sheets + (" " + uiText("张工作表")));
   return { ...book, sheets: [...book.sheets, ...extra], active: extra[0].id };
 }
 
 export function validateBook(book: Workbook) {
   const count = book.sheets.reduce((sum, sheet) => sum + Object.keys(sheet.cells).length, 0);
-  if (count > LIMIT.cells) throw new Error("整个工作簿最多保存 60,000 个有内容或格式的单元格");
+  if (count > LIMIT.cells) throw new Error(uiText("整个工作簿最多保存 60,000 个有内容或格式的单元格"));
   if (new TextEncoder().encode(JSON.stringify(book)).byteLength > LIMIT.bytes - 8192) {
-    throw new Error("工作簿连同原件已超过 16 MiB，请精简内容或新建工作簿");
+    throw new Error(uiText("工作簿连同原件已超过 16 MiB，请精简内容或新建工作簿"));
   }
 }
 
@@ -65,14 +66,14 @@ export function used(sheet: Worksheet): Bounds {
 }
 
 export function expand(sheet: Worksheet, r: number, c: number): Worksheet {
-  if (!valid({ r, c })) throw new Error("工作表最多 5,000 行、256 列");
+  if (!valid({ r, c })) throw new Error(uiText("工作表最多 5,000 行、256 列"));
   return { ...sheet, rows: Math.max(sheet.rows, r + 1), cols: Math.max(sheet.cols, c + 1) };
 }
 
 function seedValue(seed: TableSeed, key: string, value: string | number | null, format?: Format): Cell {
   const source = seed.sourceCells?.[key] ?? (seed.originId || (!seed.sourceCells && seed.sources?.length === 1) ? seed.sources?.[0] : undefined);
   const raw = String(value ?? "");
-  if (raw.length > LIMIT.text) throw new Error("数据中存在超过 32,767 个字符的单元格");
+  if (raw.length > LIMIT.text) throw new Error(uiText("数据中存在超过 32,767 个字符的单元格"));
   return { raw, kind: "source", original: value, sourceAddress: key, source, format: inferFormat(raw, format) };
 }
 
@@ -95,7 +96,7 @@ export function refreshMatches(sheet: Worksheet, seed: TableSeed): boolean {
 
 export function fromSeed(seed: TableSeed, name: string, id = uid()): Worksheet {
   const rows = seed.rows.length, cols = seed.rows.reduce((max, row) => Math.max(max, row.length), 0);
-  if (rows > LIMIT.rows || cols > LIMIT.cols) throw new Error("来源表超过 5,000 行或 256 列，请先缩小范围");
+  if (rows > LIMIT.rows || cols > LIMIT.cols) throw new Error(uiText("来源表超过 5,000 行或 256 列，请先缩小范围"));
   const sheet = expand(newSheet(name, id), Math.max(0, rows - 1), Math.max(0, cols - 1));
   sheet.seedTitle = seed.title;
   sheet.upstream = upstream(seed);
@@ -107,7 +108,7 @@ export function fromSeed(seed: TableSeed, name: string, id = uid()): Worksheet {
   seed.rows.forEach((row, r) => row.forEach((value, c) => {
     const key = address({ r, c });
     if ((value === null || value === "") && !seed.sourceCells?.[key]) return;
-    if (++count > LIMIT.cells) throw new Error("来源表超过 60,000 个单元格");
+    if (++count > LIMIT.cells) throw new Error(uiText("来源表超过 60,000 个单元格"));
     const format = r === 0 ? { bold: true, fill: "#e9f2f9", color: "#264c67" } : undefined;
     sheet.cells[key] = seedValue(seed, key, value, format);
     if (r === 0 && c > 0 && typeof value === "string" && value.length > 10) sheet.widths[c] = Math.min(240, 12 * value.length + 18);
@@ -117,9 +118,9 @@ export function fromSeed(seed: TableSeed, name: string, id = uid()): Worksheet {
 
 /** Seed addresses stay tied to the upstream revision, even after local insertions or deletions. */
 export function refreshSeed(sheet: Worksheet, seed: TableSeed) {
-  if (!refreshMatches(sheet, seed)) throw new Error("来源工作簿或工作表不匹配，请另建工作表核对");
+  if (!refreshMatches(sheet, seed)) throw new Error(uiText("来源工作簿或工作表不匹配，请另建工作表核对"));
   if (seed.originRevision !== undefined && sheet.upstream?.revision !== undefined && seed.originRevision < sheet.upstream.revision) {
-    throw new Error("选中的是较早版本，可导入新工作表进行对照");
+    throw new Error(uiText("选中的是较早版本，可导入新工作表进行对照"));
   }
   const cells = { ...sheet.cells };
   const originals = new Map(Object.values(cells).filter(c => c.sourceAddress).map(c => [c.sourceAddress, c.original]));
@@ -153,11 +154,11 @@ export function loadBook(data: Content): Workbook {
     const book = data as Workbook;
     if (book.sheets.length > LIMIT.sheets || book.sheets.some(s => !s?.name || !s.cells || !s.widths || !s.heights ||
       !Number.isInteger(s.rows) || !Number.isInteger(s.cols) || !valid({ r: s.rows - 1, c: s.cols - 1 }) ||
-      !Array.isArray(s.charts) || !Array.isArray(s.scenarios))) throw new Error("工作簿结构不完整，请查看历史版本");
+      !Array.isArray(s.charts) || !Array.isArray(s.scenarios))) throw new Error(uiText("工作簿结构不完整，请查看历史版本"));
     return book;
   }
   const seed = data.seed as TableSeed | undefined;
-  if (Object.keys(data).length && !Array.isArray(seed?.rows)) throw new Error("此工作簿版本暂不支持编辑，请保留原件");
+  if (Object.keys(data).length && !Array.isArray(seed?.rows)) throw new Error(uiText("此工作簿版本暂不支持编辑，请保留原件"));
   const sheet = seed ? fromSeed(seed, uniqueName([], seed.title), "s1") : newSheet("工作表 1", "s1");
   return { format: "finsight.sheet.v1", active: sheet.id, sheets: [sheet] };
 }
@@ -216,7 +217,7 @@ function inferFormat(raw: string, format?: Format): Format | undefined {
 }
 
 export function editedCell(old: Cell | undefined, raw: string, kind: "input" | "ai" = "input"): Cell {
-  if (raw.length > LIMIT.text) throw new Error("每个单元格最多输入 32,767 个字符");
+  if (raw.length > LIMIT.text) throw new Error(uiText("每个单元格最多输入 32,767 个字符"));
   if (old && old.raw === raw) return old;
   const format = inferFormat(raw, old?.format);
   const formula = raw.startsWith("=") && format?.number !== "text";
@@ -224,7 +225,7 @@ export function editedCell(old: Cell | undefined, raw: string, kind: "input" | "
 }
 
 export function editRange(sheet: Worksheet, box: Bounds, update: (cell: Cell | undefined, p: Point) => Cell | undefined) {
-  if (area(box) > LIMIT.cells) throw new Error("一次最多编辑 60,000 个单元格");
+  if (area(box) > LIMIT.cells) throw new Error(uiText("一次最多编辑 60,000 个单元格"));
   const cells = { ...sheet.cells };
   for (const p of points(box)) {
     const key = address(p), next = update(sheet.cells[key], p);
@@ -266,10 +267,10 @@ function updateReferences(sheet: Worksheet, rewrite: (raw: string) => string) {
 
 export function changeSheetName(book: Workbook, sheet: Worksheet, raw?: string): Workbook {
   const name = raw === undefined ? undefined : cleanName(raw);
-  if (raw !== undefined && (!name || name !== raw.trim())) throw new Error("名称需为 1 至 31 个字符，不能含有 [ ] \\ / * ? : 等符号");
+  if (raw !== undefined && (!name || name !== raw.trim())) throw new Error(uiText("名称需为 1 至 31 个字符，不能含有 [ ] \\ / * ? : 等符号"));
   const other = book.sheets.filter(s => s.id !== sheet.id);
-  if (name === undefined && !other.length) throw new Error("请至少保留一张工作表");
-  if (name && other.some(s => s.name.toUpperCase() === name.toUpperCase())) throw new Error("名称已存在，请换一个名称");
+  if (name === undefined && !other.length) throw new Error(uiText("请至少保留一张工作表"));
+  if (name && other.some(s => s.name.toUpperCase() === name.toUpperCase())) throw new Error(uiText("名称已存在，请换一个名称"));
   const sheets = (name ? book.sheets : other).map(s => {
     const changed = updateReferences(s, raw => rewriteFormula(raw, ref =>
       ref.sheet?.toUpperCase() !== sheet.name.toUpperCase() ? ref : name ? { ...ref, sheet: name } : undefined));
@@ -282,9 +283,9 @@ export function editStructure(book: Workbook, sheet: Worksheet, edit: DimensionE
   const { axis, count, remove, index } = edit;
   const total = axis === "r" ? sheet.rows : sheet.cols;
   const newSize = total + (remove ? -count : count);
-  if (count <= 0 || index < 0 || index > total || (remove && index + count > total)) throw new Error("行列范围有误");
-  if (newSize < 1) throw new Error("请至少保留一行一列");
-  if (newSize > (axis === "r" ? LIMIT.rows : LIMIT.cols)) throw new Error("工作表最多 5,000 行、256 列");
+  if (count <= 0 || index < 0 || index > total || (remove && index + count > total)) throw new Error(uiText("行列范围有误"));
+  if (newSize < 1) throw new Error(uiText("请至少保留一行一列"));
+  if (newSize > (axis === "r" ? LIMIT.rows : LIMIT.cols)) throw new Error(uiText("工作表最多 5,000 行、256 列"));
   const cells: Record<string, Cell> = {};
   for (const [key, cell] of Object.entries(sheet.cells)) {
     const p = parseAddress(key)!;
@@ -324,7 +325,7 @@ export function editStructure(book: Workbook, sheet: Worksheet, edit: DimensionE
 
 export function rangeText(sheet: Worksheet, selected: Region, calc: Calculation, formulas: boolean) {
   const box = bounds(selected);
-  if (area(box) > LIMIT.cells) throw new Error("请缩小选区至 60,000 个单元格以内");
+  if (area(box) > LIMIT.cells) throw new Error(uiText("请缩小选区至 60,000 个单元格以内"));
   const lines: string[] = [];
   for (let r = box.top; r <= box.bottom; r++) {
     const row: string[] = [];
@@ -346,9 +347,9 @@ export function paste(sheet: Worksheet, selected: Region, rows: string[][], kind
   const target = bounds(selected);
   const height = internal ? internal.box.bottom - internal.box.top + 1 : rows.length;
   const width = internal ? internal.box.right - internal.box.left + 1 : rows.reduce((n, line) => Math.max(n, line.length), 0);
-  if (!height || !width) throw new Error("没有可粘贴的内容");
+  if (!height || !width) throw new Error(uiText("没有可粘贴的内容"));
   if (kind === "ai" && (height !== target.bottom - target.top + 1 || rows.some(row => row.length !== target.right - target.left + 1))) {
-    throw new Error("建议的行列数与原选区不同。请让助手按原尺寸返回制表符分隔的内容");
+    throw new Error(uiText("建议的行列数与原选区不同。请让助手按原尺寸返回制表符分隔的内容"));
   }
   const repeat = (target.bottom - target.top + 1) % height === 0 && (target.right - target.left + 1) % width === 0;
   const box = repeat ? target : { ...target, bottom: target.top + height - 1, right: target.left + width - 1 };

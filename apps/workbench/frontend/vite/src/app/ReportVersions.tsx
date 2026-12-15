@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import { useEffect, useRef, useState } from "react";
 import { sessionsApi, type ReportVersion, type ReportSnapshot, type ReportDiff } from "../api/reportSessions";
 import { ReportDiffView } from "./ReportDiffView";
@@ -53,19 +54,19 @@ export function ReportVersions({ id, currentVersion, onSelect, api=sessionsApi }
     finally { if (request === epoch.current) setLoading(false); }
   }
   const version = versions.find(v => v.checkpoint_id === selected);
-  return <section className="rs-version-browser" aria-label="报告版本">
+  return <section className="rs-version-browser" aria-label={uiText("报告版本")}>
     <div className="rs-export-actions">
-      <label>阅读版本 <select aria-label="阅读报告版本" value={selected} disabled={loading} onChange={e => void choose(e.target.value)}>
-        <option value="">当前 v{currentVersion}</option>
+      <label>{uiText("阅读版本") + " "}<select aria-label={uiText("阅读报告版本")} value={selected} disabled={loading} onChange={e => void choose(e.target.value)}>
+        <option value="">{uiText("当前 v")}{currentVersion}</option>
         {versions.filter(v => v.version !== currentVersion).map(v => <option key={v.checkpoint_id} value={v.checkpoint_id}>v{v.version} · {v.title}</option>)}
       </select></label>
-      {cursor && <button disabled={loading} onClick={() => void more()}>载入更早记录</button>}
-      {selected && <button disabled={loading} onClick={() => void compare()}>与当前版本比较</button>}
-      {loading && <span role="status">正在读取版本…</span>}
+      {cursor && <button disabled={loading} onClick={() => void more()}>{uiText("载入更早记录")}</button>}
+      {selected && <button disabled={loading} onClick={() => void compare()}>{uiText("与当前版本比较")}</button>}
+      {loading && <span role="status">{uiText("正在读取版本…")}</span>}
     </div>
-    {version && <p>正在阅读历史 v{version.version}；引用、图表和导出均对应此版。修订原因：{version.reason}</p>}
+    {version && <p>{uiText("正在阅读历史 v")}{version.version}{uiText("；引用、图表和导出均对应此版。修订原因：")}{version.reason}</p>}
     {error && <p role="alert">{error}</p>}
-    {diff && <details open className="rs-version-diff"><summary>v{diff.before_version} → v{diff.after_version} 的实际变化</summary>
+    {diff && <details open className="rs-version-diff"><summary>v{diff.before_version} → v{diff.after_version}{" " + uiText("的实际变化")}</summary>
       <ReportDiffView value={diff} />
     </details>}
   </section>;

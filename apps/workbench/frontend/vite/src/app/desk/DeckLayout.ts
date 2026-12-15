@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import type { TableSeed } from './EditorBridge';
 import { figureCaption, slideSources, tableSources, type Slide } from './PublishingContent';
 
@@ -86,7 +87,7 @@ export function slidePlan(slide: Slide) {
   const media = wide ? box(66, 289, 1148, 300)
     : box(530, 219, 682, 370);
   const mediaTitle = slide.table?.title || slide.figure?.title;
-  const label = [mediaTitle === slide.title ? '' : mediaTitle, slide.tableSlice, slide.editedTable ? '数据已编辑' : ''].filter(Boolean).join(' · ');
+  const label = [mediaTitle === slide.title ? '' : mediaTitle, slide.tableSlice, slide.editedTable ? uiText("数据已编辑") : ''].filter(Boolean).join(' · ');
   const caption = fit(label, box(media.x, 599, media.w, 46), 18, 13, 1.22);
   const footer = box(66, 659, 1148, 36);
   const sources = slideSources(slide);
@@ -103,7 +104,7 @@ export function slidePlan(slide: Slide) {
     const first = slide.table?.sources?.[0] ?? Object.values(slide.table?.sourceCells ?? {})[0];
     const main = [first?.title, first?.period, first?.unit].filter(Boolean).join(' · ') || (figure && figureCaption(figure)) || sources[0];
     const summary = units(main) < 43 ? main : Array.from(main).slice(0, 32).join('') + '…';
-    source = units(compact) <= 62 ? '来源　' + compact : '来源　' + summary + '（完整出处见备注）';
+    source = units(compact) <= 62 ? uiText("来源")+"　" + compact : uiText("来源")+"　" + summary + uiText("（完整出处见备注）");
   }
   return {dark, cover, marker, counter, title, body, media, label, caption, source, footer, sources};
 }
@@ -142,10 +143,10 @@ export function gridPlan(table: TableSeed, area: Box) {
 
 export function layoutProblem(slide: Slide) {
   const plan = slidePlan(slide);
-  if (plan.title.overflow) return '标题太长，请精简或移入正文。';
-  if (plan.body.overflow) return '正文超出可见区域，请拆分长文。';
-  if (plan.caption.overflow) return '图表标题太长，请精简图题。';
-  if (slide.table && gridPlan(slide.table, plan.media).overflow) return '单元格内容太长，请编辑表格，把长说明移到备注。';
+  if (plan.title.overflow) return uiText("标题太长，请精简或移入正文。");
+  if (plan.body.overflow) return uiText("正文超出可见区域，请拆分长文。");
+  if (plan.caption.overflow) return uiText("图表标题太长，请精简图题。");
+  if (slide.table && gridPlan(slide.table, plan.media).overflow) return uiText("单元格内容太长，请编辑表格，把长说明移到备注。");
   return '';
 }
 

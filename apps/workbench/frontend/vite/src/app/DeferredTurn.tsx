@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {conversationRequest} from '../api/conversationRequest';
 import type {Event} from '../api/reportSessions';
@@ -25,16 +26,16 @@ export function DeferredTurn({thread,snapshot,checkpoint,index,run,expected,refr
         (run&&value.events.some(e=>e.run_id!==run))||value.messages.length!==rows.length||value.messages.some((m,i)=>m.turn_index!==index||m.deferred||
           m.id!==rows[i].id||m.role!==rows[i].role||!!m.final_answer!==!!rows[i].final_answer||
           typeof m.content!=='string'||(m.role==='user'&&m.content!==rows[i].content)))
-        throw Error('无法核对这一轮的版本，请重新读取。');
+        throw Error(uiText("无法核对这一轮的版本，请重新读取。"));
       set(value);
     }).catch(e=>{
       if(!current)return;
       if([401,403,404,409,503].includes(e.status))latest.current.refresh();
-      fail(e.status===409?'会话已更新，正在核对最新版本。':e.message||'本轮暂时无法读取。');
+      fail(e.status===409?uiText("会话已更新，正在核对最新版本。"):e.message||uiText("本轮暂时无法读取。"));
     });
     return ()=>{current=false;};
   },[thread,snapshot,checkpoint,index,run,attempt]);
   if(page)return <>{children(page.messages,page.events)}</>;
-  if(error)return <p role="alert">{error} <button onClick={()=>{fail('');latest.current.refresh();retry(a=>a+1);}}>重新读取</button></p>;
-  return <p role="status">{run?'正在读取这次活动…':'正在读取第 '+index+' 轮正文与活动…'}</p>;
+  if(error)return <p role="alert">{error} <button onClick={()=>{fail('');latest.current.refresh();retry(a=>a+1);}}>{uiText("重新读取")}</button></p>;
+  return <p role="status">{run?uiText("正在读取这次活动…"):(uiText("正在读取第") + " ")+index+(" " + uiText("轮正文与活动…"))}</p>;
 }

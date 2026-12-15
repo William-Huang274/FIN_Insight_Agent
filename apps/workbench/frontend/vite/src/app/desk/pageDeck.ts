@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {asSource,type Source,type Start,titleFor} from './records'
 import {chapterContent,referenceLink,type ChapterInput} from './chapterContent'
 import {blankSlide,paginate,tablePages} from './DeckModel'
@@ -52,7 +53,7 @@ export async function pageDeck(input:ChapterInput,theme:ThemeName):Promise<Start
   }
   for(const [i,slide] of slides.entries()){
     const problem=layoutProblem(slide)
-    if(problem)throw Error('第 '+(i+1)+' 页「'+slide.title+'」'+problem)
+    if(problem)throw Error((uiText("第") + " ")+(i+1)+(" " + uiText("页「"))+slide.title+'」'+problem)
   }
   return {kind:'deck',values:{...values,category:'研究简报'},data:{theme,slides}}
 }

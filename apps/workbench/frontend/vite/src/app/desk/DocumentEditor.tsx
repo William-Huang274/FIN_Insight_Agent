@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import React from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { Extension, getSchema, type Editor, type JSONContent } from '@tiptap/core';
@@ -28,7 +29,7 @@ const localImage = Image.extend({
   parseHTML: () => [{tag: 'img[src]', getAttrs: node => imageData(node.getAttribute('src')) ? {} : false}],
   renderHTML: ({HTMLAttributes}) => {
     const src = imageData(HTMLAttributes.src);
-    return src ? ['img', {...HTMLAttributes, src}] : ['span', '【图片未加载】'];
+    return src ? ['img', {...HTMLAttributes, src}] : ['span', uiText("【图片未加载】")];
   }
 }).configure({inline: true, allowBase64: true});
 
@@ -60,7 +61,7 @@ const extensions = [
 ];
 
 type Panel = 'replaceFigure' | 'media' | 'export' | 'link' | 'citation' | 'table' | 'origins' | '';
-const message = (e: unknown) => e instanceof Error ? e.message : '无法完成操作，请检查输入。';
+const message = (e: unknown) => e instanceof Error ? e.message : uiText("无法完成操作，请检查输入。");
 
 export default function DocumentEditor(props: EditorProps) {
   return <Draft key={props.project + ':' + props.id} {...props}/>;
@@ -80,9 +81,7 @@ function Draft(props: EditorProps) {
       return null;
     }
   });
-  if (!initial) return <div className="fp-editor"><div className="fp-bar" role="alert">
-    文稿格式无法读取。为保护原文，本次未进入编辑，请检查历史版本。
-  </div></div>;
+  if (!initial) return <div className="fp-editor"><div className="fp-bar" role="alert">{uiText("文稿格式无法读取。为保护原文，本次未进入编辑，请检查历史版本。")}</div></div>;
   return <Writer {...props} initial={initial}/>;
 }
 
@@ -209,7 +208,7 @@ function Writer(props: EditorProps & {initial: JSONContent}) {
       if (node.type.name === 'paragraph' && node.attrs.finTrace && node.textContent.trim()) {
         origins.push({label: node.textContent, detail: node.attrs.finTrace});
       }
-      if (node.type.name === 'heading') headings.push({pos: pos + 1, level: node.attrs.level, label: node.textContent || '空标题'});
+      if (node.type.name === 'heading') headings.push({pos: pos + 1, level: node.attrs.level, label: node.textContent || uiText("空标题")});
       if (node.isText) characters += node.text!.replace(/\s/g, '').length;
     });
     return {headings, characters, origins};
@@ -224,7 +223,7 @@ function Writer(props: EditorProps & {initial: JSONContent}) {
     const blocks = 'figure' in media ? figureBlocks(media.figure) : tableBlocks(media.table);
     if (panel === 'replaceFigure') {
       if (!selected || !('figure' in media) || active.state.doc !== selected.doc || !media.figure.originId)
-        throw new Error('原图或编辑位置已改变，请重新选择。');
+        throw new Error(uiText("原图或编辑位置已改变，请重新选择。"));
       const picture = blocks[0]?.content?.[0];
       if (selected.width && picture?.attrs) picture.attrs.width = selected.width;
       // Exclude the trailing insertion point. Keep the original paragraph after the caption.
@@ -235,7 +234,7 @@ function Writer(props: EditorProps & {initial: JSONContent}) {
       return;
     }
     checkSize({doc: active.getJSON(), blocks});
-    if (!active.chain().focus().insertContent(blocks).run()) throw new Error('请把光标移到正文段落中再插入。');
+    if (!active.chain().focus().insertContent(blocks).run()) throw new Error(uiText("请把光标移到正文段落中再插入。"));
   }
 
   async function openFile(file: File) {
@@ -244,7 +243,7 @@ function Writer(props: EditorProps & {initial: JSONContent}) {
     try {
       const draft = await readDocument(active, file);
       if (active.isDestroyed || latest.current.readOnly) return;
-      if (active.state.doc !== doc || !selection.eq(active.state.selection)) throw new Error('读取期间文稿已变化，请重新选择文件。');
+      if (active.state.doc !== doc || !selection.eq(active.state.selection)) throw new Error(uiText("读取期间文稿已变化，请重新选择文件。"));
       setImporting(draft);
     } catch (e) { latest.current.onNotify(message(e)); }
     finally { setBusy(''); }
@@ -255,7 +254,7 @@ function Writer(props: EditorProps & {initial: JSONContent}) {
       if (!replace) checkSize([active.getJSON(), importing.doc]);
       const chain = active.chain().focus();
       const result = replace ? chain.setContent(importing.doc).run() : chain.insertContent(importing.doc.content ?? []).run();
-      if (!result) throw new Error('无法在此处导入，请选择一个普通段落。');
+      if (!result) throw new Error(uiText("无法在此处导入，请选择一个普通段落。"));
       close();
       props.onNotify('已导入 ' + importing.name + '，可撤销。');
     } catch (e) { props.onNotify(message(e)); }
@@ -286,44 +285,44 @@ function Writer(props: EditorProps & {initial: JSONContent}) {
       if (e.key.toLowerCase() === 'k' && !readOnly) {e.preventDefault(); active.commands.extendMarkRange('link'); setPanel('link');}
     }
   }}>
-    <div className="fp-bar fp-doc-tools" role="toolbar" aria-label="文稿工具">
+    <div className="fp-bar fp-doc-tools" role="toolbar" aria-label={uiText("文稿工具")}>
       <div className="fp-group">
-        <Tool icon={ListTree} label="文稿大纲" caption="大纲" active={outline} action={() => setOutline(!outline)}/>
-        <Tool icon={Search} label="查找和替换" shortcut="Ctrl+F" active={find} action={() => setFind(!find)}/>
+        <Tool icon={ListTree} label={uiText("文稿大纲")} caption={uiText("大纲")} active={outline} action={() => setOutline(!outline)}/>
+        <Tool icon={Search} label={uiText("查找和替换")} shortcut="Ctrl+F" active={find} action={() => setFind(!find)}/>
       </div>
       {!readOnly && <>
         <div className="fp-group">
-          <Tool icon={Undo2} label="撤销" shortcut="Ctrl+Z" disabled={!editor.can().undo()} action={() => editor.chain().focus().undo().run()}/>
-          <Tool icon={Redo2} label="重做" shortcut="Ctrl+Y" disabled={!editor.can().redo()} action={() => editor.chain().focus().redo().run()}/>
+          <Tool icon={Undo2} label={uiText("撤销")} shortcut="Ctrl+Z" disabled={!editor.can().undo()} action={() => editor.chain().focus().undo().run()}/>
+          <Tool icon={Redo2} label={uiText("重做")} shortcut="Ctrl+Y" disabled={!editor.can().redo()} action={() => editor.chain().focus().redo().run()}/>
         </div>
         <div className="fp-group">
-          <Tool icon={Table2} label="插入空白表格" caption="表格" disabled={table} action={() => setPanel('table')}/>
-          <Tool icon={ChartColumn} label="插入图片或项目数据" caption="图表与数据" action={() => setPanel('media')}/>
-          <Tool icon={Link2} label="编辑或插入链接" shortcut="Ctrl+K" active={editor.isActive('link')} action={() => {
+          <Tool icon={Table2} label={uiText("插入空白表格")} caption={uiText("表格")} disabled={table} action={() => setPanel('table')}/>
+          <Tool icon={ChartColumn} label={uiText("插入图片或项目数据")} caption={uiText("图表与数据")} action={() => setPanel('media')}/>
+          <Tool icon={Link2} label={uiText("编辑或插入链接")} shortcut="Ctrl+K" active={editor.isActive('link')} action={() => {
             editor.commands.extendMarkRange('link');
             setPanel('link');
           }}/>
-          <Tool icon={BookOpen} label="添加引用" caption="引用" action={() => setPanel('citation')}/>
+          <Tool icon={BookOpen} label={uiText("添加引用")} caption={uiText("引用")} action={() => setPanel('citation')}/>
         </div>
       </>}
       <span className="fp-spacer"/>
       <div className="fp-group">
-        <Tool icon={Sparkles} label="向 AI 提问或编辑选区" caption="AI" action={ask}/>
+        <Tool icon={Sparkles} label={uiText("向 AI 提问或编辑选区")} caption="AI" action={ask}/>
         {!readOnly && <>
-          <Tool icon={FileUp} label="导入 Word、Markdown 或 TXT" caption="导入" disabled={!!busy} action={() => fileInput.current?.click()}/>
-          <input type="file" hidden ref={fileInput} aria-label="选择文稿文件" accept=".docx,.md,.markdown,.txt" onChange={e => {
+          <Tool icon={FileUp} label={uiText("导入 Word、Markdown 或 TXT")} caption={uiText("导入")} disabled={!!busy} action={() => fileInput.current?.click()}/>
+          <input type="file" hidden ref={fileInput} aria-label={uiText("选择文稿文件")} accept=".docx,.md,.markdown,.txt" onChange={e => {
             const file = e.target.files?.[0]; e.target.value = ''; if (file) void openFile(file);
           }}/>
         </>}
-        <Tool icon={Download} label="导出文稿" caption="导出" primary disabled={!!busy} action={() => setPanel('export')}/>
+        <Tool icon={Download} label={uiText("导出文稿")} caption={uiText("导出")} primary disabled={!!busy} action={() => setPanel('export')}/>
       </div>
     </div>
     {!readOnly && <FormatBar editor={editor}/>}
     {find && <FindBar editor={editor} readOnly={readOnly} close={() => {setFind(false); editor.commands.focus();}}/>}
     <div className="fp-doc-layout">
-      {outline && <nav className="fp-outline" aria-label="章节导航">
-        <strong>大纲</strong>
-        {!stats.headings.length && <p className="fp-help">为段落设置标题样式后，可从此处跳转。</p>}
+      {outline && <nav className="fp-outline" aria-label={uiText("章节导航")}>
+        <strong>{uiText("大纲")}</strong>
+        {!stats.headings.length && <p className="fp-help">{uiText("为段落设置标题样式后，可从此处跳转。")}</p>}
         {stats.headings.map(h => <button key={h.pos} type="button" title={h.label}
           style={{paddingLeft: 8 + (h.level - 1) * 10}} onClick={() => {
             editor.chain().focus().setTextSelection(h.pos).run();
@@ -342,14 +341,14 @@ function Writer(props: EditorProps & {initial: JSONContent}) {
     {!readOnly && table && <TableBar editor={editor}/>}
     {!readOnly && editor.isActive('image') && <PictureBar editor={editor} replace={selected ? () => setPanel('replaceFigure') : undefined}/>}
     <div className="fp-status">
-      <span>{readOnly ? '只读　' : ''}{stats.characters.toLocaleString()} 字符</span>
+      <span>{readOnly ? (uiText("只读") + " ") : ''}{stats.characters.toLocaleString()}{" " + uiText("字符")}</span>
       {!!stats.origins.length && <button type="button" onClick={() => setPanel('origins')} className="fp-origin-toggle">
-        <BookOpen size={14}/>图表出处 · {stats.origins.length}
+        <BookOpen size={14}/>{uiText("图表出处 ·") + " "}{stats.origins.length}
       </button>}
       {busy && <span role="status">{busy}</span>}
-      {editor.isActive('link') && !readOnly && <span>按 Ctrl 并单击打开链接</span>}
+      {editor.isActive('link') && !readOnly && <span>{uiText("按 Ctrl 并单击打开链接")}</span>}
       <span className="fp-spacer"/>
-      <select aria-label="文稿缩放" value={zoom} onChange={e => setZoom(+e.target.value)}>
+      <select aria-label={uiText("文稿缩放")} value={zoom} onChange={e => setZoom(+e.target.value)}>
         {[.75, .9, 1, 1.1, 1.25, 1.5].map(n => <option value={n} key={n}>{Math.round(n * 100)}%</option>)}
       </select>
     </div>
@@ -357,8 +356,8 @@ function Writer(props: EditorProps & {initial: JSONContent}) {
       replacing={panel === 'replaceFigure' ? selected?.label : undefined} figures={props.figures} tables={props.tables} insert={insertMedia} close={close}/>}
     {panel === 'table' && <TableDialog editor={editor} close={close}/>}
     {(panel === 'citation' || panel === 'link') && <ReferenceDialog editor={editor} citation={panel === 'citation'} close={close}/>}
-    {panel === 'origins' && <Dialog title="图表出处" close={close} kind="fp-media-dialog">
-      <p className="fp-help">按插入时的版本保存。编辑图注不会改变原始记录。</p>
+    {panel === 'origins' && <Dialog title={uiText("图表出处")} close={close} kind="fp-media-dialog">
+      <p className="fp-help">{uiText("按插入时的版本保存。编辑图注不会改变原始记录。")}</p>
       {stats.origins.map(({label, detail}, index) => <details key={index} open={index === 0} className="fp-trace-view">
         <summary>{label}</summary><pre>{detail}</pre>
       </details>)}

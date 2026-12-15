@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import React, {useEffect, useMemo, useRef, useState} from 'react'
 import {useSearchParams} from 'react-router'
 import {useOptionalDesk} from './desk/workspace'
@@ -35,19 +36,19 @@ function SourceDialog({detail, close}: {detail:SourceDetail; close:()=>void}) {
     onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
     <div>
       <header><strong>{entity}</strong>
-        <button type="button" aria-label="关闭数据详情" onClick={() => dialog.current?.close()}><X size={18}/></button>
+        <button type="button" aria-label={uiText("关闭数据详情")} onClick={() => dialog.current?.close()}><X size={18}/></button>
       </header>
       <h3 id="fact-title">{title}</h3>
       {row.label && row.label !== title && <p>{row.label}</p>}
       <div className="fact-value">{raw} <small>{unit}</small></div>
       <dl>
-        {period && <><dt>{row.trade_date ? '交易日' : '报告期间'}</dt><dd>{period}</dd></>}
-        {row.tagged_value != null && <><dt>原表口径</dt><dd>按现金流量表列示正负号</dd><dt>XBRL 标签值</dt><dd>{amount(row.tagged_value,1)} {unit}</dd></>}
-        {row.instant && <><dt>余额日期</dt><dd>{row.instant}</dd></>}
-        {row.form && <><dt>申报类型</dt><dd>{row.form}</dd></>}
-        {row.filed_at && <><dt>披露日期</dt><dd>{row.filed_at}</dd></>}
+        {period && <><dt>{row.trade_date ? uiText("交易日") : uiText("报告期间")}</dt><dd>{period}</dd></>}
+        {row.tagged_value != null && <><dt>{uiText("原表口径")}</dt><dd>{uiText("按现金流量表列示正负号")}</dd><dt>{uiText("XBRL 标签值")}</dt><dd>{amount(row.tagged_value,1)} {unit}</dd></>}
+        {row.instant && <><dt>{uiText("余额日期")}</dt><dd>{row.instant}</dd></>}
+        {row.form && <><dt>{uiText("申报类型")}</dt><dd>{row.form}</dd></>}
+        {row.filed_at && <><dt>{uiText("披露日期")}</dt><dd>{row.filed_at}</dd></>}
       </dl>
-      <a href={href} onClick={() => dialog.current?.close()}>查看来源材料 <ExternalLink size={15}/></a>
+      <a href={href} onClick={() => dialog.current?.close()}>{uiText("查看来源材料") + " "}<ExternalLink size={15}/></a>
     </div>
   </dialog>
 }
@@ -75,7 +76,7 @@ const FactCell=React.memo(function FactCell({facts, project, company, divisor, u
   }
   if (facts.length === 1) return <td>{entry(facts[0])}{suffix && <small className="position-unit">{suffix}</small>}</td>
   return <td><details className="disclosures" onToggle={e=>expand(e.currentTarget.open)}>
-    <summary title="展开查看各次披露及来源">{conflict ? '披露值有差异' : amount(facts[0].value, divisor, quote)}</summary>
+    <summary title={uiText("展开查看各次披露及来源")}>{conflict ? uiText("披露值有差异") : amount(facts[0].value, divisor, quote)}</summary>
     {expanded&&facts.map((fact, i) => <div key={i}><small>{fact.row.filed_at}</small>{entry(fact)}</div>)}
   </details>{suffix && <small className="position-unit">{suffix}</small>}</td>
 })
@@ -108,7 +109,7 @@ export default function EntityAnalysis({project}: {project:string}) {
     const c = new AbortController()
     fail('')
     Promise.all([companyChoices(c.signal),fetch('/api/v1/data-library/entity-coverage',{signal:c.signal}).then(r=>{
-      if (!r.ok) throw Error('无法读取各主体的数据范围')
+      if (!r.ok) throw Error(uiText("无法读取各主体的数据范围"))
       return r.json()
     })]).then(([v,available]) => {
       if (!c.signal.aborted) {channels(available);setCatalog(v)}
@@ -219,21 +220,21 @@ export default function EntityAnalysis({project}: {project:string}) {
   const loaded = pages.reduce((n,p) => n+p.items.length,0)
   const commonUnit = new Set(rows.map(([,r]) => unitOf(r).text)).size === 1 ? unitOf(rows[0][1]).text : ''
   const compareMode = peers.length > 1
-  const heading = kind === 'positions' ? '持仓证券' : kind === 'prices' ? '交易指标' : '科目'
+  const heading = kind === 'positions' ? uiText("持仓证券") : kind === 'prices' ? uiText("交易指标") : uiText("科目")
   return <SourceContext.Provider value={inspect}><ChartActions.Provider value={host}>
     <div className="ed statements">
-      {unmatched&&<p role="status">暂无与「{unmatched}」精确匹配的已收录实体，请在下方手动选择。<button onClick={()=>matchError('')}>知道了</button></p>}
-      {exporting&&desk&&<React.Suspense fallback={<p>准备导出范围…</p>}><DataExport title={sheet} basis={financial?[originalSheet?'原表列示':'标准科目',duration,activeScale].join(' · '):sheet}
+      {unmatched&&<p role="status">{uiText("暂无与「")}{unmatched}{uiText("」精确匹配的已收录实体，请在下方手动选择。")}<button onClick={()=>matchError('')}>{uiText("知道了")}</button></p>}
+      {exporting&&desk&&<React.Suspense fallback={<p>{uiText("准备导出范围…")}</p>}><DataExport title={sheet} basis={financial?[originalSheet?'原表列示':'标准科目',duration,activeScale].join(' · '):sheet}
         rows={rows} peers={peers} periods={periods} units={unitOf} partial={hasMore} close={()=>showExport(false)}/></React.Suspense>}
       {detail && <SourceDialog detail={detail} close={() => inspect(null)}/>}
       <div className="entity-toolbar">
-        <select aria-label="实体类型" value={area} onChange={e => {
+        <select aria-label={uiText("实体类型")} value={area} onChange={e => {
           matchError('');setArea(e.target.value); setSheet(e.target.value==='公司'?'现金流量表':'申报持仓');setBasis('原表列示');setId(''); compare([]); resetFilters()
         }}>
-          <option>公司</option><option>投资机构</option>
+          <option value="公司">{uiText("公司")}</option><option value="投资机构">{uiText("投资机构")}</option>
         </select>
         {main && <>
-          <select className="entity-name" aria-label="查看" title={label(main)} value={main.entity_id}
+          <select className="entity-name" aria-label={uiText("查看")} title={label(main)} value={main.entity_id}
             onChange={e => {
               const selected = names.find(c => c.entity_id === e.target.value)!
               matchError('');setId(selected.entity_id); compare([]);resetFilters()
@@ -243,40 +244,40 @@ export default function EntityAnalysis({project}: {project:string}) {
           </select>
           <PeerPicker key={area} names={peerOptions.map(label)} primary={label(main)} chosen={others} change={compare}/>
         </>}
-        {desk&&!desk.ro&&<button type="button" disabled={!rows.length||waiting||!!unmatched} onClick={()=>showExport(true)} className="aw-export"><FileSpreadsheet size={15}/>写入工作簿</button>}
+        {desk&&!desk.ro&&<button type="button" disabled={!rows.length||waiting||!!unmatched} onClick={()=>showExport(true)} className="aw-export"><FileSpreadsheet size={15}/>{uiText("写入工作簿")}</button>}
         <div className="chart-host" ref={setHost}/>
       </div>
       <div className="statement-tools">
         <div className="ed-tabs">{selectedTabs.map(n =>
-          <button key={n} aria-pressed={sheet === n} onClick={() => {setSheet(n); resetFilters();compare(others.filter(o => names.some(c=>label(c)===o && tabsFor(c).includes(n) && (n!=='现金流量表' || basis!=='原表列示'||!available(main).includes('original')||available(c).includes('original')))))}}>{n}</button>
+          <button key={n} aria-pressed={sheet === n} onClick={() => {setSheet(n); resetFilters();compare(others.filter(o => names.some(c=>label(c)===o && tabsFor(c).includes(n) && (n!=='现金流量表' || basis!=='原表列示'||!available(main).includes('original')||available(c).includes('original')))))}}>{uiText(n)}</button>
         )}</div>
         <div className="statement-filters">
-          {isCash && main && available(main).includes('original') && available(main).includes('financial') && <InputSelect label="数据" value={basis} items={['原表列示','标准科目']} set={v=>{
+          {isCash && main && available(main).includes('original') && available(main).includes('financial') && <InputSelect label={uiText("数据")} value={basis} items={['原表列示','标准科目']} set={v=>{
             setBasis(v)
             const scope=v==='原表列示'?'original':'financial'
             compare(others.filter(n=>names.some(c=>label(c)===n&&available(c).includes(scope))))
           }}/>}
-          {financial && sheet !== '资产负债表' && <InputSelect label="口径" items={durationChoices} value={duration} set={filterDuration}/>}
-          <label>截止日<select value={cutoff} onChange={e => filterCutoff(e.target.value)}>
-            <option value="">全部期间</option>{cutoff&&!ends.includes(cutoff)&&<option value={cutoff}>{cutoff}{waiting?'':' · 无对应期间'}</option>}{ends.map(d => <option key={d}>{d}</option>)}
+          {financial && sheet !== '资产负债表' && <InputSelect label={uiText("口径")} items={durationChoices} value={duration} set={filterDuration}/>}
+          <label>{uiText("截止日")}<select value={cutoff} onChange={e => filterCutoff(e.target.value)}>
+            <option value="">{uiText("全部期间")}</option>{cutoff&&!ends.includes(cutoff)&&<option value={cutoff}>{cutoff}{waiting?'':(" " + uiText("· 无对应期间"))}</option>}{ends.map(d => <option key={d}>{d}</option>)}
           </select></label>
-          {kind !== 'prices' && <InputSelect label="金额" items={Object.keys(scales)} value={activeScale} set={v => (financial ? setScale : setPositionScale)(v as Scale)}/>}
+          {kind !== 'prices' && <InputSelect label={uiText("金额")} items={Object.keys(scales)} value={activeScale} set={v => (financial ? setScale : setPositionScale)(v as Scale)}/>}
           {kind !== 'prices' && <form className="statement-search" onSubmit={e => {
             e.preventDefault()
             if (!financial) submit(search.trim())
           }}>
             <Search size={15}/>
-            <input type="search" aria-label="搜索数据" maxLength={200} placeholder={financial ? '查找中英文科目' : '搜索持仓证券'}
+            <input type="search" aria-label={uiText("搜索数据")} maxLength={200} placeholder={financial ? uiText("查找中英文科目") : uiText("搜索持仓证券")}
               value={search} onChange={e => {
                 setSearch(e.target.value)
                 if (!e.target.value) submit('')
               }}/>
-            {!financial && <button>搜索</button>}
+            {!financial && <button>{uiText("搜索")}</button>}
           </form>}
         </div>
       </div>
-      {error && <p role="alert">{error} <button onClick={() => again(retry+1)}>重试</button></p>}
-      <Charts key={key} scope={chartScope} legacy={JSON.stringify([project,peers.map(c=>c.entity_id),sheet,kind,query,retry])} original={originalSheet} metrics={[...metrics.keys()]} caption={k => metrics.get(k)?.name || (originalSheet?'当前筛选未包含此科目':k.split(' · ')[0])} group={k=>metrics.get(k)?.group||''} get={k => {
+      {error && <p role="alert">{error} <button onClick={() => again(retry+1)}>{uiText("重试")}</button></p>}
+      <Charts key={key} scope={chartScope} legacy={JSON.stringify([project,peers.map(c=>c.entity_id),sheet,kind,query,retry])} original={originalSheet} metrics={[...metrics.keys()]} caption={k => metrics.get(k)?.name || (originalSheet?uiText("当前筛选未包含此科目"):k.split(' · ')[0])} group={k=>metrics.get(k)?.group||''} get={k => {
         const r = metrics.get(k)
         const labels = [...periods].reverse().map(([d]) => d)
         const unit = r ? unitOf(r) : {text:'', divisor:1}
@@ -290,17 +291,17 @@ export default function EntityAnalysis({project}: {project:string}) {
         }))}
       }}>
         <div className="ed-table financial-grid" tabIndex={0}>
-          {kind === 'positions' ? <table className="position-table" aria-label="申报持仓">
+          {kind === 'positions' ? <table className="position-table" aria-label={uiText("申报持仓")}>
             <thead>
               <tr>
-                <th rowSpan={2}>持仓证券</th>
+                <th rowSpan={2}>{uiText("持仓证券")}</th>
                 {periods.flatMap(([d]) => peers.map(p =>
                   <th className="manager" key={d+p.entity_id} colSpan={2} scope="colgroup" title={p.name+' · '+d}>
                     {compareMode && <span>{p.name}</span>}{d}
                   </th>))}
               </tr>
               <tr>{periods.flatMap(([d]) => peers.map(p =>
-                <React.Fragment key={d+p.entity_id}><th scope="col">市值</th><th scope="col">持有数量</th></React.Fragment>
+                <React.Fragment key={d+p.entity_id}><th scope="col">{uiText("市值")}</th><th scope="col">{uiText("持有数量")}</th></React.Fragment>
               ))}</tr>
             </thead>
             <tbody>{[...holdings].map(([key,h]) => <tr key={key}>
@@ -312,24 +313,24 @@ export default function EntityAnalysis({project}: {project:string}) {
                 const row = facts?.[0].row
                 const unit = row ? String(field === 'shares' ? row.shares_type || '数量单位未标注' : row.value_unit || '') : ''
                 const converted = displayUnit(unit,activeScale)
-                return <FactCell key={d+p.entity_id+field} facts={facts} project={project} company={p} title={h.name+' · '+(field === 'shares' ? '持有数量' : '市值')}
+                return <FactCell key={d+p.entity_id+field} facts={facts} project={project} company={p} title={h.name+' · '+(field === 'shares' ? uiText("持有数量") : uiText("市值"))}
                   unit={unit} divisor={converted.divisor} suffix={converted.text} financial={false}/>
               })))}
             </tr>)}</tbody>
-          </table> : <table aria-label={sheet}>
+          </table> : <table aria-label={uiText(sheet)}>
             <thead><tr><th>{heading}{commonUnit && <span className="unit-caption">{commonUnit}</span>}</th>
               {periods.flatMap(([d,period]) => peers.map(p =>
                 <th scope="col" key={d+p.entity_id} title={p.name+' · '+d}>
                   {period.end}
-                  {(compareMode || period.start) && <small>{[compareMode ? p.ticker || p.name : '',period.start ? period.kind : ''].filter(Boolean).join(' · ')}</small>}
+                  {(compareMode || period.start) && <small>{[compareMode ? p.ticker || p.name : '',period.start ? uiText(period.kind) : ''].filter(Boolean).join(' · ')}</small>}
                 </th>
               ))}
-            </tr></thead>
+          </tr></thead>
             <tbody>{rows.map(([metricId,r],idx) => {
               const unit = unitOf(r)
               return <React.Fragment key={metricId}>
                 {r.group && rows[idx-1]?.[1].group !== r.group && <tr className="ed-group">
-                  <th scope="rowgroup">{r.group}</th><td colSpan={periods.length * peers.length}/>
+                  <th scope="rowgroup">{groupOrder.includes(r.group)?uiText(r.group):r.group}</th><td colSpan={periods.length * peers.length}/>
                 </tr>}
                 <tr className={r.summary ? 'statement-total' : ''}>
                   <th scope="row" title={r.name + ' · ' + r.original + ' · ' + r.unit}>
@@ -342,17 +343,17 @@ export default function EntityAnalysis({project}: {project:string}) {
               </React.Fragment>
             })}</tbody>
           </table>}
-          {!rows.length && !error && <p className="statement-empty">{waiting || !catalog.length ? '正在读取数据…' : '当前条件下没有已收录的数据。'}</p>}
+          {!rows.length && !error && <p className="statement-empty">{waiting || !catalog.length ? uiText("正在读取数据…") : uiText("当前条件下没有已收录的数据。")}</p>}
         </div>
         <footer className="statement-status">
-          <span>{kind === 'positions' ? holdings.size : rows.length} 项{heading} · {periods.length} 个期间</span>
+          <span>{kind === 'positions' ? holdings.size : rows.length}{" " + uiText("项")}{heading} · {periods.length}{" " + uiText("个期间")}</span>
           {isCash && main && <span>{originalSheet ?
-            '按原表符号 · 已读 '+pages.reduce((n,p)=>n+(p.parsed||0),0)+' 份申报 · 各期仅列本期栏' +
-              (pages.some(p=>p.skipped || p.available!==p.parsed) ? ' · 部分标记未解析' : '') :
-            (available(main).includes('original')?'标准科目 · 按标签取值，支出可能为正':'无可用 SEC 原表 · 仅显示已归类的标准科目')}</span>}
-          <span>{waiting ? '正在读取 ' : ''}{hasMore && !originalSheet ? loaded.toLocaleString()+' / ' : ''}{total.toLocaleString()} 条{financial ? '披露' : '记录'}</span>
-          {hasMore && !waiting && <button onClick={() => next(more+1)}>加载更多</button>}
-          {main&&!error&&<button disabled={waiting} onClick={()=>again(n=>n+1)}>刷新数据</button>}
+            (uiText("按原表符号 · 已读") + " ")+pages.reduce((n,p)=>n+(p.parsed||0),0)+(" " + uiText("份申报 · 各期仅列本期栏")) +
+              (pages.some(p=>p.skipped || p.available!==p.parsed) ? (" " + uiText("· 部分标记未解析")) : '') :
+            (available(main).includes('original')?uiText("标准科目 · 按标签取值，支出可能为正"):uiText("无可用 SEC 原表 · 仅显示已归类的标准科目"))}</span>}
+          <span>{waiting ? (uiText("正在读取") + " ") : ''}{hasMore && !originalSheet ? loaded.toLocaleString()+' / ' : ''}{total.toLocaleString()}{" " + uiText("条")}{financial ? uiText("披露") : uiText("记录")}</span>
+          {hasMore && !waiting && <button onClick={() => next(more+1)}>{uiText("加载更多")}</button>}
+          {main&&!error&&<button disabled={waiting} onClick={()=>again(n=>n+1)}>{uiText("刷新数据")}</button>}
         </footer>
       </Charts>
     </div>

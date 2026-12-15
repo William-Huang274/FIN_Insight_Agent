@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {extractDocument,extractDeck,figureSource} from './PublishingContent'
 import type {Figure,TableSeed} from './EditorBridge'
 import type {FileData} from './records'
@@ -36,7 +37,7 @@ export function readCsv(text:string):TableSeed['rows']{
     else if(c==='\n'){line.push(value);rows.push(line);line=[];value=''}
     else value+=c
   }
-  if(quoted)throw Error('原始记录含未闭合引号，请打开原件检查。')
+  if(quoted)throw Error(uiText("原始记录含未闭合引号，请打开原件检查。"))
   if(value||line.length){line.push(value);rows.push(line)}
   return rows.map(row=>row.map(cell=>{
     if(!cell)return null

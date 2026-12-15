@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import { createContext, createElement, useContext, type ReactNode, useEffect, useRef, useState } from "react";
 import { browserOwner } from './IdentityBoundary';
 
@@ -17,7 +18,7 @@ function useProjectStore() {
   const reload = async () => {
     setError('');
     try { const response=await fetch('/api/v1/projects'); const body=await response.json();
-      if (!response.ok || !Number.isInteger(body.revision) || !Array.isArray(body.projects)) throw new Error('无法读取服务端项目，请重试。');
+      if (!response.ok || !Number.isInteger(body.revision) || !Array.isArray(body.projects)) throw new Error(uiText("无法读取服务端项目，请重试。"));
       setIndex(current=>body.revision>=current.revision?body:current); setReady(true); return true;
     } catch (e) { setError((e as Error).message); return false; }
   };
@@ -27,9 +28,9 @@ function useProjectStore() {
     inFlight.current=true; setSaving(true); setError('');
     try { const response=await fetch('/api/v1/projects',{method:'PUT',headers:{'Content-Type':'application/json','X-Workbench-Request':'1'},body:JSON.stringify({...next,revision:index.revision})});
       const body=await response.json();
-      if (!response.ok) { if(response.status===409) await reload(); throw new Error(typeof body.detail==='string' ? body.detail : '项目保存失败，请检查名称和研究归属。'); }
+      if (!response.ok) { if(response.status===409) await reload(); throw new Error(typeof body.detail==='string' ? body.detail : uiText("项目保存失败，请检查名称和研究归属。")); }
       setIndex(current=>body.revision>=current.revision?body:current); return true;
-    } catch (e) { setError((e as Error).message+' 未自动重试，请重新载入确认保存结果。'); return false; }
+    } catch (e) { setError((e as Error).message+(" " + uiText("未自动重试，请重新载入确认保存结果。"))); return false; }
     finally { inFlight.current=false; setSaving(false); }
   };
   return { index, error, update, ready, saving, reload, legacy: index.revision===0 ? legacy : null };

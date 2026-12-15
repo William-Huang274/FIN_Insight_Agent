@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {fmt,label,method,positive,references,type Run,scenario} from './cashOutlook'
 import {asSource,today,type Start,type Entry} from './records'
 
@@ -16,12 +17,12 @@ export function detail(r:Run){
       positive(actual.oc.minus(p.oc)),positive(p.cap.minus(actual.cap))]
   })
 }
-export const scoreHead=['方法','验证 MAE','测试 MAE','正负相反次数','下季余量']
-export const periodHead=['期间','分段','此前资料齐备','预测','实际','偏差','经营现金贡献','购建贡献']
+export const scoreHead=[uiText("方法"),uiText("验证 MAE"),uiText("测试 MAE"),uiText("正负相反次数"),uiText("下季余量")]
+export const periodHead=[uiText("期间"),uiText("分段"),uiText("此前资料齐备"),uiText("预测"),uiText("实际"),uiText("偏差"),uiText("经营现金贡献"),uiText("购建贡献")]
 export function record(plan:Plan,run:Run,s:Estimate,parent?:Entry):Start{
   const {name,inputs:values,note,subject}=plan
   const brief=run.target+' 单季余量，基准 '+fmt(s.base.net)+'，情景 '+fmt(s.adjusted.net)+'，年初至该季 '+fmt(s.cumulative)+'（百万美元）。'
-  const title=name+'｜'+run.target+' 现金预测与回测'
+  const title=name+'｜'+run.target+(" " + uiText("现金预测与回测"))
   const markdown=[
     brief,'**口径**　经营活动现金流减现金购建毛额，不加处置或激励回款。自然年累计还原单季。末期 '+run.rows.at(-1)!.period+'，历史资料最晚齐备于 '+run.cutoff+'。',
     '## 方法与历史误差',

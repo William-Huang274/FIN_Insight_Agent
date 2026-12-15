@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {useState} from 'react'
 import Decimal from 'decimal.js'
 import {asSource, type Start} from './records'
@@ -35,14 +36,14 @@ export function trial(rows:Point[],train:number,validation:number):Result|string
 function report(v:Result):Start{
   const {points,errors,chosen,train,validation,adjustment,valid,test}=v
   const last=points[points.length-1].forecast
-  const labels=['原预测','均值纠偏']
+  const labels=[uiText("原预测"),uiText("均值纠偏")]
   const lines=points.map(({forecast:f},i)=>{
     const section=i<train?'训练':i<train+validation?'验证':'测试'
     const adj=i<train?'—':fmt(new D(f.expected).plus(adjustment))
     const moving=i<train?['—','—']:[fmt(v.rolling[i].plus(f.expected)),fmt(errors[i].minus(v.rolling[i]))]
     return '| '+[section,f.period.replaceAll('|','／'),f.as_of,f.released_on,f.expected,adj,f.actual,fmt(errors[i]),...moving].join(' | ')+' |'
   })
-  const title=last.metric+' · 分段检验'
+  const title=last.metric+(" " + uiText("· 分段检验"))
   const brief='按验证期选择'+labels[Number(chosen)]+'，测试期平均绝对误差 '+fmt(test[Number(chosen)])+' '+last.unit
   const markdown=['# '+title,brief,
     '按信息截止日排序。训练期用实绩减原预测的平均值 '+signed(adjustment.toDecimalPlaces(3))+' 作固定修正。验证期误差相同时保留原预测。测试结果不参与选择。',
@@ -57,28 +58,28 @@ export default function ForecastTrial({rows}:{rows:Point[]}){
   const [train,setTrain]=useState(Math.max(2,Math.floor(n*.5)))
   const [validation,setValidation]=useState(Math.max(1,Math.floor(n*.25)))
   const result=trial(rows,train,validation)
-  return <details className="adk-panel adk-trial"><summary>训练、验证与测试　·　检验预测偏差</summary>
-    <p>在训练期计算「实际减预测」的平均值，加回后续原预测。验证期按平均绝对误差选取方案，平手保留原预测。测试期不参与选型。</p>
+  return <details className="adk-panel adk-trial"><summary>{uiText("训练、验证与测试　·　检验预测偏差")}</summary>
+    <p>{uiText("在训练期计算「实际减预测」的平均值，加回后续原预测。验证期按平均绝对误差选取方案，平手保留原预测。测试期不参与选型。")}</p>
     <div className="adk-row">
-      <label>训练期数 <select className="adk-input" value={train} onChange={e=>{const count=Number(e.target.value);setTrain(count);setValidation(Math.min(validation,n-count-1))}}>
+      <label>{uiText("训练期数") + " "}<select className="adk-input" value={train} onChange={e=>{const count=Number(e.target.value);setTrain(count);setValidation(Math.min(validation,n-count-1))}}>
         {Array.from({length:n-3},(_,i)=><option key={i}>{i+2}</option>)}</select></label>
-      <label>验证期数 <select className="adk-input" value={validation} onChange={e=>setValidation(Number(e.target.value))}>
+      <label>{uiText("验证期数") + " "}<select className="adk-input" value={validation} onChange={e=>setValidation(Number(e.target.value))}>
         {Array.from({length:n-train-1},(_,i)=><option key={i}>{i+1}</option>)}</select></label>
-      <b>测试 {n-train-validation} 期</b>
+      <b>{uiText("测试") + " "}{n-train-validation}{" " + uiText("期")}</b>
     </div>
     {typeof result==='string'?<p className="adk-period-watch">{result}</p>:<>
-      <p>训练修正量 {signed(result.adjustment.toDecimalPlaces(3))}　·　验证期选择 <b>{result.chosen?'均值纠偏':'原预测'}</b></p>
-      <p>平均绝对误差（{rows[0].forecast.unit}）</p>
-      {['原预测','均值纠偏'].map((label,i)=><div key={label} className="adk-row"><b>{label}</b><span>验证 {fmt(result.valid[i])}</span><span>测试 {fmt(result.test[i])}</span></div>)}
-      <details><summary>滚动回测　·　测试期平均绝对误差 {fmt(result.rollingTest)}</summary>
-        <p>每期只取前 {train} 期已披露的平均偏差，加回本期原预测。单独作为参照，不参与上方选型。</p>
+      <p>{uiText("训练修正量") + " "}{signed(result.adjustment.toDecimalPlaces(3))}{" " + uiText("·　验证期选择") + " "}<b>{result.chosen?uiText("均值纠偏"):uiText("原预测")}</b></p>
+      <p>{uiText("平均绝对误差（")}{rows[0].forecast.unit}）</p>
+      {['原预测','均值纠偏'].map((label,i)=><div key={label} className="adk-row"><b>{label}</b><span>{uiText("验证") + " "}{fmt(result.valid[i])}</span><span>{uiText("测试") + " "}{fmt(result.test[i])}</span></div>)}
+      <details><summary>{uiText("滚动回测　·　测试期平均绝对误差") + " "}{fmt(result.rollingTest)}</summary>
+        <p>{uiText("每期只取前") + " "}{train}{" " + uiText("期已披露的平均偏差，加回本期原预测。单独作为参照，不参与上方选型。")}</p>
         {rows.map(({id,forecast:f},i)=>i>=train&&<div key={id} className="adk-row">
-          <b>{f.period} · {i<train+validation?'验证':'测试'}</b><span>滚动预测 {fmt(result.rolling[i].plus(f.expected))}</span>
-          <span>实绩减滚动预测 {fmt(result.errors[i].minus(result.rolling[i]))}</span>
+          <b>{f.period} · {i<train+validation?uiText("验证"):uiText("测试")}</b><span>{uiText("滚动预测") + " "}{fmt(result.rolling[i].plus(f.expected))}</span>
+          <span>{uiText("实绩减滚动预测") + " "}{fmt(result.errors[i].minus(result.rolling[i]))}</span>
         </div>)}
       </details>
-      <p className="adk-subtle">历史回放。调整分段会重新选型和计算，请勿将反复调参后的结果当成前瞻成绩。</p>
-      {!d.ro&&<button className="adk-btn adk-border" onClick={()=>void d.create(report(result)).catch(e=>d.notify(e.message))}>保存检验报告与逐期依据</button>}
+      <p className="adk-subtle">{uiText("历史回放。调整分段会重新选型和计算，请勿将反复调参后的结果当成前瞻成绩。")}</p>
+      {!d.ro&&<button className="adk-btn adk-border" onClick={()=>void d.create(report(result)).catch(e=>d.notify(e.message))}>{uiText("保存检验报告与逐期依据")}</button>}
     </>}
   </details>
 }

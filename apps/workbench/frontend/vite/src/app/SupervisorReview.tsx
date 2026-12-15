@@ -1,3 +1,4 @@
+import { uiText, displayLocale } from '../i18n/locale';
 import { useEffect, useRef, useState } from 'react';
 import { assetRequest } from '../api/assetWorkspace';
 import {
@@ -15,7 +16,7 @@ import { failure, type WorkItem } from '../api/projectWork';
 import { ReadingLink } from './ResearchMarkdown';
 import './supervisor-review.css';
 
-const labels = { method: '方法指导', evidence: '证据纠错', objection: '提出异议', other: '其他意见' };
+const labels = { method: uiText("方法指导"), evidence: uiText("证据纠错"), objection: uiText("提出异议"), other: uiText("其他意见") };
 type Category = keyof typeof labels;
 export type Review = Version & {
   category: Category;
@@ -42,22 +43,20 @@ function Opinion({ row }: { row: Review }) {
   return (
     <div className="sv-opinion">
       <small>
-        {labels[row.category]} · 第 {row.revision} 版 · {row.status === 'withdrawn' ? '已撤销' : '记录时有效'}{' '}
-        · {new Date(row.updated_at).toLocaleString('zh-CN')}
+        {labels[row.category]}{" " + uiText("· 第") + " "}{row.revision}{" " + uiText("版 ·") + " "}{row.status === 'withdrawn' ? uiText("已撤销") : uiText("记录时有效")}{' '}
+        · {new Date(row.updated_at).toLocaleString(displayLocale)}
       </small>
       <strong>
         <ReadingLink href={row.original_url}>
-          {row.original_title} · 原判断 v{row.item_revision}
+          {row.original_title}{" " + uiText("· 原判断 v")}{row.item_revision}
         </ReadingLink>
       </strong>
       <p>{row.comment}</p>
       <p>
-        <b>{row.status === 'withdrawn' ? '撤销理由' : '理由'}</b>　{row.reason}
+        <b>{row.status === 'withdrawn' ? uiText("撤销理由") : uiText("理由")}</b>　{row.reason}
       </p>
       {row.evidence.map((e) => (
-        <div key={keyOf(e)}>
-          附证　
-          <ReadingLink href={e.url}>
+        <div key={keyOf(e)}>{uiText("附证")}<ReadingLink href={e.url}>
             {e.title} · v{e.revision}
           </ReadingLink>
         </div>
@@ -103,13 +102,13 @@ export function ItemReview({
   return (
     <>
       <button type="button" aria-expanded={open} onClick={() => set(!open)}>
-        {open ? '收起主管纠偏' : '主管纠偏与修订记录'}
+        {open ? uiText("收起主管纠偏") : uiText("主管纠偏与修订记录")}
       </button>
       {open &&
         (error ? (
           <p role="alert">
             {error}
-            <button onClick={() => refresh((x) => x + 1)}>重查</button>
+            <button onClick={() => refresh((x) => x + 1)}>{uiText("重查")}</button>
           </p>
         ) : data ? (
           <SupervisorReview
@@ -120,7 +119,7 @@ export function ItemReview({
             refresh={() => refresh((x) => x + 1)}
           />
         ) : (
-          <p>正在核对原判断…</p>
+          <p>{uiText("正在核对原判断…")}</p>
         ))}
     </>
   );
@@ -174,7 +173,7 @@ export function SupervisorReview({
         desk(p) + '/history/' + encodeURIComponent(row.id),
       );
       if (!result.items.length || result.items.some((r) => r.id !== row.id))
-        throw Error('无法核对该条意见的历史。');
+        throw Error(uiText("无法核对该条意见的历史。"));
       show(result.items);
     } catch (e) {
       warn(failure(e));
@@ -188,7 +187,7 @@ export function SupervisorReview({
     const { row, category, reason, comment, evidence, mode } = form;
     const source = originals.find((x) => keyOf(x) === form.target);
     if (!row && !source) {
-      warn('请先选择原判断。');
+      warn(uiText("请先选择原判断。"));
       return;
     }
     lock.current = true;
@@ -208,7 +207,7 @@ export function SupervisorReview({
         status: mode === 'withdraw' ? 'withdrawn' : 'active',
       });
       if (!saved.id || (row && saved.id !== row.id) || saved.revision !== (row?.revision || 0) + 1)
-        throw Error('未能核对保存回执，请刷新查看记录。');
+        throw Error(uiText("未能核对保存回执，请刷新查看记录。"));
       edit(undefined);
       show(undefined);
       tell(
@@ -218,7 +217,7 @@ export function SupervisorReview({
       );
       refresh();
     } catch (e) {
-      warn(failure(e) + ' 请核对最新记录。未自动重试。');
+      warn(failure(e) + (" " + uiText("请核对最新记录。未自动重试。")));
       refresh();
     } finally {
       wait(false);
@@ -229,38 +228,30 @@ export function SupervisorReview({
   const older = form?.row?.evidence.filter((e) => !choices.some((x) => keyOf(x) === keyOf(e))) || [];
   const withdrawing = form?.mode === 'withdraw';
   return (
-    <section className="sv-review" aria-label="研究主管纠偏">
+    <section className="sv-review" aria-label={uiText("研究主管纠偏")}>
       <header>
-        <button type="button" aria-expanded={open} onClick={() => set(!open)}>
-          主管纠偏 · {active} 条现行意见 {open ? '⌃' : '⌄'}
+        <button type="button" aria-expanded={open} onClick={() => set(!open)}>{uiText("主管纠偏 ·") + " "}{active}{" " + uiText("条现行意见") + " "}{open ? '⌃' : '⌄'}
         </button>
         {!ro && !form && (
-          <button type="button" onClick={() => start('add')}>
-            ＋ 记录纠偏
-          </button>
+          <button type="button" onClick={() => start('add')}>{uiText("＋ 记录纠偏")}</button>
         )}
       </header>
       {open && (
         <>
-          <p>
-            先将回答中需要复核的判断整理成项目片段。每项意见单独留版，原答不变，也不会自动采纳。后续研究仅在权限、历史设置和资料截止日允许时参考。
-          </p>
-          {!fixed && <a href={link(p, 'work')}>从会话整理原判断或证据 →</a>}
+          <p>{uiText("先将回答中需要复核的判断整理成项目片段。每项意见单独留版，原答不变，也不会自动采纳。后续研究仅在权限、历史设置和资料截止日允许时参考。")}</p>
+          {!fixed && <a href={link(p, 'work')}>{uiText("从会话整理原判断或证据 →")}</a>}
           {notice && <p role="status">{notice}</p>}
           {error && <p role="alert">{error}</p>}
           {form && !ro && (
             <div className="sv-editor">
-              <h3>{withdrawing ? '撤销这条意见' : form.row ? '修订主管意见' : '记录一条主管意见'}</h3>
+              <h3>{withdrawing ? uiText("撤销这条意见") : form.row ? uiText("修订主管意见") : uiText("记录一条主管意见")}</h3>
               {form.row ? (
                 <Opinion row={form.row} />
               ) : fixed ? (
-                <strong>
-                  原判断 · {fixed.title} · v{fixed.revision}
+                <strong>{uiText("原判断 ·") + " "}{fixed.title} · v{fixed.revision}
                 </strong>
               ) : (
-                <label>
-                  原判断
-                  <select
+                <label>{uiText("原判断")}<select
                     value={form.target}
                     disabled={busy}
                     onChange={(e) =>
@@ -271,7 +262,7 @@ export function SupervisorReview({
                       })
                     }
                   >
-                    <option value="">选择已整理的原答片段</option>
+                    <option value="">{uiText("选择已整理的原答片段")}</option>
                     {originals.map((x) => (
                       <option key={keyOf(x)} value={keyOf(x)}>
                         {x.title} · v{x.revision} · {x.preview?.slice(0, 60)}
@@ -288,16 +279,12 @@ export function SupervisorReview({
                       item: form.target.split(':')[0],
                       revision: form.target.split(':')[1],
                     })}
-                  >
-                    核对完整原判断
-                  </ReadingLink>
+                  >{uiText("核对完整原判断")}</ReadingLink>
                 </p>
               )}
               {!withdrawing && (
                 <>
-                  <label>
-                    意见类型
-                    <select
+                  <label>{uiText("意见类型")}<select
                       disabled={busy}
                       value={form.category}
                       onChange={(e) => edit({ ...form, category: e.target.value as Category })}
@@ -309,20 +296,18 @@ export function SupervisorReview({
                       ))}
                     </select>
                   </label>
-                  <label>
-                    主管意见
-                    <textarea
-                      aria-label="主管意见"
+                  <label>{uiText("主管意见")}<textarea
+                      aria-label={uiText("主管意见")}
                       disabled={busy}
                       maxLength={2000}
                       value={form.comment}
                       onChange={(e) => edit({ ...form, comment: e.target.value })}
-                      placeholder="指出哪一项判断需要复核，以及建议怎样改进"
+                      placeholder={uiText("指出哪一项判断需要复核，以及建议怎样改进")}
                     />
                   </label>
                   <details>
-                    <summary>附上证据（可选，已选 {form.evidence.length}/8）</summary>
-                    {!choices.length && !older.length && <p>可先整理会话片段或在证据网摘录项目文件。</p>}
+                    <summary>{uiText("附上证据（可选，已选") + " "}{form.evidence.length}/8）</summary>
+                    {!choices.length && !older.length && <p>{uiText("可先整理会话片段或在证据网摘录项目文件。")}</p>}
                     {[...older, ...choices].map((x) => {
                       const on = form.evidence.some((r) => keyOf(r) === keyOf(x));
                       return (
@@ -349,9 +334,7 @@ export function SupervisorReview({
                                   ? link(p, 'network', { document: x.id })
                                   : link(p, 'work', { item: x.id, revision: String(x.revision) })
                             }
-                          >
-                            核对
-                          </ReadingLink>
+                          >{uiText("核对")}</ReadingLink>
                         </label>
                       );
                     })}
@@ -359,9 +342,9 @@ export function SupervisorReview({
                 </>
               )}
               <label>
-                {withdrawing ? '撤销理由' : form.row ? '修订理由' : '理由'}
+                {withdrawing ? uiText("撤销理由") : form.row ? uiText("修订理由") : uiText("理由")}
                 <textarea
-                  aria-label={withdrawing ? '撤销理由' : form.row ? '修订理由' : '理由'}
+                  aria-label={withdrawing ? uiText("撤销理由") : form.row ? uiText("修订理由") : uiText("理由")}
                   maxLength={1000}
                   disabled={busy}
                   value={form.reason}
@@ -374,7 +357,7 @@ export function SupervisorReview({
                   disabled={busy || !form.target || !form.reason.trim() || !form.comment.trim()}
                   onClick={() => void save()}
                 >
-                  {withdrawing ? '确认撤销' : form.row ? '保存修订' : '保存纠偏'}
+                  {withdrawing ? uiText("确认撤销") : form.row ? uiText("保存修订") : uiText("保存纠偏")}
                 </button>{' '}
                 <button
                   type="button"
@@ -383,9 +366,7 @@ export function SupervisorReview({
                     edit(undefined);
                     warn('');
                   }}
-                >
-                  取消
-                </button>
+                >{uiText("取消")}</button>
               </div>
             </div>
           )}
@@ -395,15 +376,15 @@ export function SupervisorReview({
               <div>
                 {!ro && !form && row.status === 'active' && (
                   <>
-                    <button onClick={() => start('change', row)}>修订意见</button>{' '}
-                    <button onClick={() => start('withdraw', row)}>撤销意见</button>{' '}
+                    <button onClick={() => start('change', row)}>{uiText("修订意见")}</button>{' '}
+                    <button onClick={() => start('withdraw', row)}>{uiText("撤销意见")}</button>{' '}
                   </>
                 )}
                 <button
                   disabled={busy}
                   onClick={() => (history?.[0]?.id === row.id ? show(undefined) : void versions(row))}
                 >
-                  {history?.[0]?.id === row.id ? '收起历版' : '查看历版'}
+                  {history?.[0]?.id === row.id ? uiText("收起历版") : uiText("查看历版")}
                 </button>
               </div>
               {history?.[0]?.id === row.id && (
@@ -415,7 +396,7 @@ export function SupervisorReview({
               )}
             </article>
           ))}
-          {!rows.length && !form && <p>暂无可查看的主管意见。</p>}
+          {!rows.length && !form && <p>{uiText("暂无可查看的主管意见。")}</p>}
         </>
       )}
     </section>

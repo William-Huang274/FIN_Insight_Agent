@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import type { JSONContent } from '@tiptap/core';
 import {
   AlignmentType, BorderStyle, CommentRangeEnd, CommentRangeStart, CommentReference, Document, ExternalHyperlink, Footer, HeadingLevel, HighlightColor,
@@ -74,7 +75,7 @@ export async function wordBlob(doc: JSONContent, title: string, {compact = false
   async function table(node: JSONContent, ctx: Context) {
     const rows: TableRow[] = [];
     const width = (node.content?.[0]?.content ?? []).reduce((n, cell) => n + (cell.attrs?.colspan ?? 1), 0);
-    if (width > 63) throw new Error('Word 表格最多支持 63 列，请先拆分宽表后再导出。');
+    if (width > 63) throw new Error(uiText("Word 表格最多支持 63 列，请先拆分宽表后再导出。"));
     const columnWidths = Array.from({length: width}, () => Math.floor((ctx.maxWidth ?? fullWidth) * 15 / width));
     for (const row of node.content ?? []) {
       const cells: TableCell[] = [];

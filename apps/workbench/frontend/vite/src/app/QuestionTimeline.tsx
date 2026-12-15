@@ -1,3 +1,4 @@
+import { displayLocale, uiText } from '../i18n/locale';
 import {type ReactNode} from 'react';
 import {ArrowRight,Bookmark,ChevronDown,GitBranch,Layers3} from 'lucide-react';
 import {editable, type QuestionGroup, type ResearchRecord} from './questionGroups';
@@ -10,8 +11,8 @@ export function activityDate(row:ResearchRecord,withTime=false){
   if(!value)return '日期未记录';
   const date=new Date(value);
   if(!Number.isFinite(date.getTime()))return '日期未记录';
-  if(withTime)return date.toLocaleString('zh-CN',{hour12:false});
-  return date.toLocaleDateString('zh-CN');
+  if(withTime)return date.toLocaleString(displayLocale,{hour12:false});
+  return date.toLocaleDateString(displayLocale);
 }
 export function recordName(r:ResearchRecord){
   return r.title+(r.version?' · v'+r.version:'')+' · '+r.status;
@@ -44,41 +45,40 @@ export function QuestionTimeline({group,expanded,toggle,follow,renderRow,showMat
   const titles=new Set(records.map(r=>r.title)).size;
   return <section className="qg-question">
     <div className="qg-meta"><span>{primary.origin}</span><span>{primary.project}</span>
-      <span className="qg-time">最近活动 {activityDate(latest)}</span></div>
+      <span className="qg-time">{uiText("最近活动") + " "}{activityDate(latest)}</span></div>
     <h2><a href={primary.url} title={mainTitle}>{mainTitle}</a></h2>
     {question&&question!==mainTitle&&<div className="qg-subtitle" title={question}>{question}</div>}
     {primary.note&&<small>{primary.note}</small>}
     <div className="qg-summary">
-      <span><Layers3 size={15}/>{editions.length} 期 · {openings} 次开题 · {records.length} 条记录</span>
-      {titles>1&&<span>{titles} 个历史标题</span>}
-      {counts.some(([,n])=>n>0)&&<span>已提交 {counts.filter(([,n])=>n).map(([type,n])=>type+' '+n).join(' · ')}</span>}
+      <span><Layers3 size={15}/>{editions.length}{" " + uiText("期 ·") + " "}{openings}{" " + uiText("次开题 ·") + " "}{records.length}{" " + uiText("条记录")}</span>
+      {titles>1&&<span>{titles}{" " + uiText("个历史标题")}</span>}
+      {counts.some(([,n])=>n>0)&&<span>{uiText("已提交") + " "}{counts.filter(([,n])=>n).map(([type,n])=>type+' '+n).join(' · ')}</span>}
       {flags.map(([name,kind,rows])=>rows.length>0&&<a key={kind} className={'qg-flag qg-'+kind} href={kind==='running'&&rows[0].activityUrl?rows[0].activityUrl:rows[0].url}
-        title={'打开最近一条'+name+'记录'}>{name} {rows.length}</a>)}
+        title={uiText("打开最近一条")+name+uiText("记录")}>{name} {rows.length}</a>)}
     </div>
     <div className="qg-tools">
       {shortcuts.map(r=><a key={r.key} className="qg-open" href={r.url} title={recordName(r)}>
-        {r===reference&&<><Bookmark size={14}/>我的参考 · </>}
-        {r===report?'打开报告':r===answer?'打开问答':r.report?'查看稿件':'查看记录'}
+        {r===reference&&<><Bookmark size={14}/>{uiText("我的参考 ·") + " "}</>}
+        {r===report?uiText("打开报告"):r===answer?uiText("打开问答"):r.report?uiText("查看稿件"):uiText("查看记录")}
         {r.version?' v'+r.version:''}<ArrowRight size={14}/></a>)}
       {!shortcuts.some(r=>r.record_state?.startsWith('submitted_'))&&<span>{primary.status}</span>}
-      {firstEditable&&<button onClick={()=>follow(firstEditable)}><GitBranch size={14}/>追踪新一期</button>}
-      {records.length===1&&editable(primary)&&<button onClick={()=>organize(primary)}>整理</button>}
-      <button className="qg-toggle" aria-expanded={expanded} onClick={toggle}>{expanded?'收起记录':'展开全部记录'}<ChevronDown size={15}/></button>
+      {firstEditable&&<button onClick={()=>follow(firstEditable)}><GitBranch size={14}/>{uiText("追踪新一期")}</button>}
+      {records.length===1&&editable(primary)&&<button onClick={()=>organize(primary)}>{uiText("整理")}</button>}
+      <button className="qg-toggle" aria-expanded={expanded} onClick={toggle}>{expanded?uiText("收起记录"):uiText("展开全部记录")}<ChevronDown size={15}/></button>
     </div>
-    {latest!==primary&&!shortcuts.includes(latest)&&<div className="qg-latest">最近一次 · <a href={latest.url}>{latest.status} · {latest.title}</a></div>}
+    {latest!==primary&&!shortcuts.includes(latest)&&<div className="qg-latest">{uiText("最近一次 ·") + " "}<a href={latest.url}>{latest.status} · {latest.title}</a></div>}
     {showMatches&&!expanded&&<div className="qg-hits">
-      <small>符合筛选的记录 · {hits.length}</small>
+      <small>{uiText("符合筛选的记录 ·") + " "}{hits.length}</small>
       {hits.slice(0,3).map(r=><a key={r.key} href={r.url}>{recordName(r)} · {day(r.research_as_of||r.date)}</a>)}
-      {hits.length>3&&<button onClick={toggle}>展开查看其余 {hits.length-3} 条匹配</button>}
+      {hits.length>3&&<button onClick={toggle}>{uiText("展开查看其余") + " "}{hits.length-3}{" " + uiText("条匹配")}</button>}
     </div>}
-    {expanded&&question&&question!==mainTitle&&<details className="qg-original"><summary>完整原问</summary><p>{question}</p></details>}
+    {expanded&&question&&question!==mainTitle&&<details className="qg-original"><summary>{uiText("完整原问")}</summary><p>{question}</p></details>}
     {expanded&&<div className="qg-timeline">
       {editions.map(({first,openings:sets})=><section className="qg-edition" key={first.key}>
-        <h3>{first.research_as_of?'截至 '+day(first.research_as_of):'未记录截止日'}
-          <small>{sets.length} 次开题
-          {first.question_relation==='linked'?' · 手动关联':first.question_relation==='separate'?' · 独立收纳':''}</small></h3>
+        <h3>{first.research_as_of?(uiText("截至") + " ")+day(first.research_as_of):uiText("未记录截止日")}
+          <small>{sets.length}{" " + uiText("次开题")}{first.question_relation==='linked'?(" " + uiText("· 手动关联")):first.question_relation==='separate'?(" " + uiText("· 独立收纳")):''}</small></h3>
         {sets.map(rows=><section className="qg-opening" key={rows[0].key}>
-          <div className="qg-opening-title">{rows[0].title} <small>{rows.length} 条记录</small></div>
+          <div className="qg-opening-title">{rows[0].title} <small>{rows.length}{" " + uiText("条记录")}</small></div>
           {rows[0].question&&rows[0].question.trim()!==question&&rows[0].question!==rows[0].title&&<p>{rows[0].question}</p>}
           {rows.map(r=>renderRow(r,showMatches&&hitKeys.has(r.key),rows[0].title))}
         </section>)}

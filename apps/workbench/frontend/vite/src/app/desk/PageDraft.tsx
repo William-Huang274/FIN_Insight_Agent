@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {useState,type FormEvent} from 'react'
 import {FileText,Presentation} from 'lucide-react'
 import {type FileData,textOf} from './records'
@@ -30,54 +31,54 @@ export function PageDraft({file,page,buffer,close}:{
     try{
       const [saved,writer]=await Promise.all([buffer.flush(),talk?import('./pageDeck'):import('./pageDocument')])
       const stale=()=>buffer.get().dirty||buffer.get().saving
-      if(!saved||stale()||saved.data!==file.data)throw Error('研究页有更新，请关闭后重新选择。')
+      if(!saved||stale()||saved.data!==file.data)throw Error(uiText("研究页有更新，请关闭后重新选择。"))
       const input={pool:d.pool,file:saved,title,blocks:selected,entries:d.entries,includeMedia}
       const draft='pageDeck' in writer?await writer.pageDeck(input,theme):await writer.pageDocument(input)
-      if(stale())throw Error('研究页有更新，请关闭后重新选择。')
+      if(stale())throw Error(uiText("研究页有更新，请关闭后重新选择。"))
       await d.create(draft)
       close()
     }catch(e){fail(textOf(e))}
     finally{working(false)}
   }
-  return <Modal title="用所选章节创建文稿" onClose={close} block={busy}>
+  return <Modal title={uiText("用所选章节创建文稿")} onClose={close} block={busy}>
     <form className="adk-form" onSubmit={create}>
       <div className="adk-form-body">
         <div className="adk-row">
-          <div className="adk-filter" role="group" aria-label="交付格式">
-            <button type="button" className="adk-btn" aria-pressed={!talk} disabled={busy} onClick={()=>{setTalk(false);fail('')}}><FileText/>文稿</button>
-            <button type="button" className="adk-btn" aria-pressed={talk} disabled={busy} onClick={()=>{setTalk(true);fail('')}}><Presentation/>演示文稿</button>
+          <div className="adk-filter" role="group" aria-label={uiText("交付格式")}>
+            <button type="button" className="adk-btn" aria-pressed={!talk} disabled={busy} onClick={()=>{setTalk(false);fail('')}}><FileText/>{uiText("文稿")}</button>
+            <button type="button" className="adk-btn" aria-pressed={talk} disabled={busy} onClick={()=>{setTalk(true);fail('')}}><Presentation/>{uiText("演示文稿")}</button>
           </div>
-          {talk&&<select className="adk-input" style={{width:'auto'}} aria-label="演示主题" value={theme} disabled={busy}
+          {talk&&<select className="adk-input" style={{width:'auto'}} aria-label={uiText("演示主题")} value={theme} disabled={busy}
             onChange={e=>setTheme(e.target.value as ThemeName)}>
-            <option value="navy">海军蓝</option><option value="jade">松石绿</option>
-            <option value="blue">钴蓝</option><option value="umber">墨金</option>
+            <option value="navy">{uiText("海军蓝")}</option><option value="jade">{uiText("松石绿")}</option>
+            <option value="blue">{uiText("钴蓝")}</option><option value="umber">{uiText("墨金")}</option>
           </select>}
         </div>
-        <Field label="文稿标题"><input className="adk-input" data-focus value={name} required maxLength={180}
+        <Field label={uiText("文稿标题")}><input className="adk-input" data-focus value={name} required maxLength={180}
           disabled={busy} onChange={e=>rename(e.target.value)}/></Field>
-        <div className="adk-row"><strong>{file.kind==='work'?'工作记录':page.title}</strong><div className="adk-grow"/>
+        <div className="adk-row"><strong>{file.kind==='work'?uiText("工作记录"):page.title}</strong><div className="adk-grow"/>
           <button className="adk-btn adk-quiet" type="button" disabled={busy}
-            onClick={()=>pick(selected.length===usable.length?[]:usable.map(b=>b.id))}>{selected.length===usable.length?'取消全选':'全选'}</button>
+            onClick={()=>pick(selected.length===usable.length?[]:usable.map(b=>b.id))}>{selected.length===usable.length?uiText("取消全选"):uiText("全选")}</button>
         </div>
         <div className="adk-draft-picks">{usable.map(block=>{
           const entries=block.links.map(id=>links.get(id))
           const summary=[block.text.trim()?'笔记':'',...entries.map((r,i)=>r?
-            (block.tables?.[r.id]?.range||r.title)+' · v'+r.revision:'第 '+(i+1)+' 项不可用'),
+            (block.tables?.[r.id]?.range||r.title)+' · v'+r.revision:(uiText("第") + " ")+(i+1)+(" " + uiText("项不可用"))),
             block.sources?.length?block.sources.length+' 份原始资料':''].filter(Boolean)
           return <label key={block.id}>
             <input type="checkbox" disabled={busy} checked={picked.includes(block.id)} aria-label={block.title}
               onChange={e=>pick(e.target.checked?[...picked,block.id]:picked.filter(id=>id!==block.id))}/>
-            <span>{block.title||'未命名章节'}<small>{summary.join('、')}</small></span>
+            <span>{block.title||uiText("未命名章节")}<small>{summary.join('、')}</small></span>
           </label>
         })}</div>
         {!!media.length&&<label className="adk-row"><input type="checkbox" checked={includeMedia} disabled={busy}
-          onChange={e=>include(e.target.checked)}/>插入所选表格区域和图表（{media.length} 处）</label>}
-        <small>{talk?'按章节分页，图表与判断单列，原文链接保留在演讲者备注。':'按本页顺序生成独立草稿，保留版本出处和判断状态。'}未选区的表格仅附引用。不会更新原件或调用模型。</small>
+          onChange={e=>include(e.target.checked)}/>{uiText("插入所选表格区域和图表（")}{media.length}{" " + uiText("处）")}</label>}
+        <small>{talk?uiText("按章节分页，图表与判断单列，原文链接保留在演讲者备注。"):uiText("按本页顺序生成独立草稿，保留版本出处和判断状态。")}{uiText("未选区的表格仅附引用。不会更新原件或调用模型。")}</small>
         {error&&<p role="alert" className="adk-error">{error}</p>}
       </div>
-      <footer><span>已选 {selected.length} / {usable.length} 节</span><div className="adk-grow"/>
-        <button className="adk-btn adk-border" type="button" onClick={close} disabled={busy}>取消</button>
-        <button className="adk-btn adk-primary" disabled={busy||!selected.length||!title}>{talk?<Presentation/>:<FileText/>}{busy?'正在整理…':talk?'创建演示文稿':'创建文稿'}</button>
+      <footer><span>{uiText("已选") + " "}{selected.length} / {usable.length}{" " + uiText("节")}</span><div className="adk-grow"/>
+        <button className="adk-btn adk-border" type="button" onClick={close} disabled={busy}>{uiText("取消")}</button>
+        <button className="adk-btn adk-primary" disabled={busy||!selected.length||!title}>{talk?<Presentation/>:<FileText/>}{busy?uiText("正在整理…"):talk?uiText("创建演示文稿"):uiText("创建文稿")}</button>
       </footer>
     </form>
   </Modal>

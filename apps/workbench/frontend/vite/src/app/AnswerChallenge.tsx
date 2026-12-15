@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useRef,useState} from 'react';
 
 import {BoundCitationMarkdown} from './BoundCitationMarkdown';
@@ -12,7 +13,7 @@ export function SelectAnswerPassage({text,version,onChoose,forResearch=false}:{t
   const field=useRef<HTMLTextAreaElement>(null);
   function choose(start:number,end:number){
     const quote=text.slice(start,end);
-    if(!quote.trim()||Array.from(quote).length>4000){setError('请选中 1 至 4000 字的原文。');return;}
+    if(!quote.trim()||Array.from(quote).length>4000){setError(uiText("请选中 1 至 4000 字的原文。"));return;}
     onChoose({version,offset:Array.from(text.slice(0,start)).length,quote});setOpen(false);setError('');
   }
   return <section><button type="button" onMouseDown={e=>e.preventDefault()} onClick={e=>{
@@ -20,10 +21,10 @@ export function SelectAnswerPassage({text,version,onChoose,forResearch=false}:{t
     if(quote&&e.currentTarget.closest('.org-finding')?.contains(sel?.anchorNode||null)&&text.indexOf(quote)>=0&&text.indexOf(quote)===text.lastIndexOf(quote))
       choose(text.indexOf(quote),text.indexOf(quote)+quote.length);
     else setOpen(!open);
-  }}>{forResearch?'选取要带入新研究的原文':'核查这份回答中的选段'}</button>{open&&<div>
-    <label>在当前版本中选中原句<textarea aria-label="选择待核查原文" ref={field} readOnly value={text} rows={8}/></label>
-    <button type="button" onClick={()=>{const t=field.current;if(t)choose(t.selectionStart,t.selectionEnd);}}>使用选中原文</button>
-    {!forResearch&&<button type="button" onClick={()=>{onChoose({version,quote:'',offset:0});setOpen(false);setError('');}}>直接就这版回答提出核查问题</button>}
+  }}>{forResearch?uiText("选取要带入新研究的原文"):uiText("核查这份回答中的选段")}</button>{open&&<div>
+    <label>{uiText("在当前版本中选中原句")}<textarea aria-label={uiText("选择待核查原文")} ref={field} readOnly value={text} rows={8}/></label>
+    <button type="button" onClick={()=>{const t=field.current;if(t)choose(t.selectionStart,t.selectionEnd);}}>{uiText("使用选中原文")}</button>
+    {!forResearch&&<button type="button" onClick={()=>{onChoose({version,quote:'',offset:0});setOpen(false);setError('');}}>{uiText("直接就这版回答提出核查问题")}</button>}
     {error&&<p role="alert">{error}</p>}</div>}</section>;
 }
 
@@ -31,10 +32,10 @@ export function AnswerReviewResult({result,onCitation,before,after}:{result:Revi
   const report=result.artifact==='report';
   const edits=Array.isArray(result.edits)?result.edits:undefined;
   const response=report?result.author_response:result.reason;
-  return <section className="answer-review" aria-label={report?'报告复核与作者修改':'选段核查与作者修改'}><h4>核查与修改</h4><blockquote>{result.quote||(report?'针对整份报告的复核':'针对这版回答的问题')}</blockquote>{result.question&&<p>{result.question}</p>}
-    {report&&result.reviewed_report_version!=null&&<p>复核稿：第 {result.reviewed_report_version} 版{result.revised_report_version!=null&&<>；修订稿：第 {result.revised_report_version} 版</>}。</p>}
-    <details><summary>独立核查意见 · {result.reviewer}</summary><BoundCitationMarkdown text={result.opinion} citations={result.citations} onCitation={onCitation}/></details>
-    {response&&<><h5>原作者的处理说明</h5><BoundCitationMarkdown text={response} citations={after} onCitation={onCitation}/></>}{edits?.length?<details open><summary>与所选原稿相比修改了 {edits.length} 处</summary>
-      {edits.map((edit,i)=><section className="answer-edit" key={i}><h5>第 {i+1} 处修改</h5><div className="answer-edit-before"><small>原文</small><BoundCitationMarkdown text={edit.before} citations={before} onCitation={onCitation}/></div><div className="answer-edit-after"><small>修订后</small><BoundCitationMarkdown text={edit.after} citations={after} onCitation={onCitation}/></div></section>)}
-      <small>其余原文沿用所选版本。</small></details>:<p>{report||!edits?'本次记录未附逐句修改对照，请结合复核意见、作者说明与报告版本阅读。':'作者保留了原稿。'}</p>}</section>;
+  return <section className="answer-review" aria-label={report?uiText("报告复核与作者修改"):uiText("选段核查与作者修改")}><h4>{uiText("核查与修改")}</h4><blockquote>{result.quote||(report?uiText("针对整份报告的复核"):uiText("针对这版回答的问题"))}</blockquote>{result.question&&<p>{result.question}</p>}
+    {report&&result.reviewed_report_version!=null&&<p>{uiText("复核稿：第") + " "}{result.reviewed_report_version}{" " + uiText("版")}{result.revised_report_version!=null&&<>{uiText("；修订稿：第") + " "}{result.revised_report_version}{" " + uiText("版")}</>}。</p>}
+    <details><summary>{uiText("独立核查意见 ·") + " "}{result.reviewer}</summary><BoundCitationMarkdown text={result.opinion} citations={result.citations} onCitation={onCitation}/></details>
+    {response&&<><h5>{uiText("原作者的处理说明")}</h5><BoundCitationMarkdown text={response} citations={after} onCitation={onCitation}/></>}{edits?.length?<details open><summary>{uiText("与所选原稿相比修改了") + " "}{edits.length}{" " + uiText("处")}</summary>
+      {edits.map((edit,i)=><section className="answer-edit" key={i}><h5>{uiText("第") + " "}{i+1}{" " + uiText("处修改")}</h5><div className="answer-edit-before"><small>{uiText("原文")}</small><BoundCitationMarkdown text={edit.before} citations={before} onCitation={onCitation}/></div><div className="answer-edit-after"><small>{uiText("修订后")}</small><BoundCitationMarkdown text={edit.after} citations={after} onCitation={onCitation}/></div></section>)}
+      <small>{uiText("其余原文沿用所选版本。")}</small></details>:<p>{report||!edits?uiText("本次记录未附逐句修改对照，请结合复核意见、作者说明与报告版本阅读。"):uiText("作者保留了原稿。")}</p>}</section>;
 }

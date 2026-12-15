@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useState} from 'react';
 import {failure} from '../api/projectWork';
 import {readPage,useDirectoryDenial,type DirectoryPage} from './projectReads';
@@ -13,7 +14,7 @@ export function usePage(project:string,base:DirectoryPage|undefined,params?:Reco
     let current=true;
     const args=JSON.parse(key);
     const timer=window.setTimeout(()=>void readPage(project,args).then(data=>{
-      if(!data.view)throw Error('目录版本已变化，请重新读取。');
+      if(!data.view)throw Error(uiText("目录版本已变化，请重新读取。"));
       if(current)set({base,key,data});
     }).catch(e=>{if(!current)return;if([401,403,503].includes(e?.status)||(e?.status===404&&args.view!=='thread'))deny(failure(e));else set({base,key,error:failure(e)});}),args.query?180:0);
     return ()=>{current=false;window.clearTimeout(timer);};

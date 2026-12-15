@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {memo,useMemo,useState} from 'react'
 import {ArrowUpRight,TableProperties} from 'lucide-react'
 import type {Entry} from './records'
@@ -16,14 +17,14 @@ function RangeDialog({sheets,view,change,close}:{sheets:PublicationSheet[];view?
   const [id,pick]=useState(view?.sheetId)
   const sheet=sheets.find(s=>s.id===id)||sheets.find(s=>s.active)||sheets[0]
   const saved=sheet.id===view?.sheetId?view:undefined
-  return <Modal title="选择研究页的表格区域" onClose={close} wide>
+  return <Modal title={uiText("选择研究页的表格区域")} onClose={close} wide>
     <div className="fp-editor adk-study-range">
       <div className="fp-range-row">
-        <label>工作表 <select value={sheet.id} aria-label="预览工作表" onChange={e=>pick(e.target.value)}>
+        <label>{uiText("工作表") + " "}<select value={sheet.id} aria-label={uiText("预览工作表")} onChange={e=>pick(e.target.value)}>
           {sheets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
         </select></label>
-        <span className="fp-help">按坐标显示已保存的数据，修改原表结构后请重新核对。</span>
-        {view&&<button type="button" className="fp-button" onClick={()=>{change();close()}}>恢复自动预览</button>}
+        <span className="fp-help">{uiText("按坐标显示已保存的数据，修改原表结构后请重新核对。")}</span>
+        {view&&<button type="button" className="fp-button" onClick={()=>{change();close()}}>{uiText("恢复自动预览")}</button>}
       </div>
       <TableRange key={sheet.key} sheet={sheet} back={close} busy={false}
         study={{...saved,save:(range,raw,title)=>{
@@ -62,18 +63,16 @@ export function StudyTable({entry,sheets,view,change}:Options){
   return <div className="adk-embed adk-study-grid">
     <div className="adk-study-source">
       <EntryRow e={entry} tail={<ArrowUpRight/>}/>
-      {change&&<button type="button" className="adk-btn adk-border" aria-label={'选择区域 '+entry.title} onClick={()=>edit(true)}>
-        <TableProperties/>{view?'调整区域':'选择区域'}
+      {change&&<button type="button" className="adk-btn adk-border" aria-label={(uiText("选择区域") + " ")+entry.title} onClick={()=>edit(true)}>
+        <TableProperties/>{view?uiText("调整区域"):uiText("选择区域")}
       </button>}
     </div>
     {selected?<><div className="adk-study-caption">
       {view?.title&&view.title!==selected.sheet.name&&<strong>{view.title}</strong>}
-      <small>工作表预览 · {selected.sheet.name} · {selected.location} · v{entry.revision}{view?.raw?' · 原始数值':''}
-        {selected.more?' · 仅显示左上部分':''}</small>
-      {updated&&<small className="adk-study-changed">原表有新版本，选区设于 v{view.revision}，请核对行列。</small>}
-    </div><Grid rows={selected.rows} name={name}/></>:<small className="adk-study-changed">
-      原工作表或区域 {view?.name} {view?.range} 已变化。请打开原表重新选择。
-    </small>}
+      <small>{uiText("工作表预览 ·") + " "}{selected.sheet.name} · {selected.location} · v{entry.revision}{view?.raw?(" " + uiText("· 原始数值")):''}
+        {selected.more?(" " + uiText("· 仅显示左上部分")):''}</small>
+      {updated&&<small className="adk-study-changed">{uiText("原表有新版本，选区设于 v")}{view.revision}{uiText("，请核对行列。")}</small>}
+    </div><Grid rows={selected.rows} name={name}/></>:<small className="adk-study-changed">{uiText("原工作表或区域") + " "}{view?.name} {view?.range}{" " + uiText("已变化。请打开原表重新选择。")}</small>}
     {editing&&change&&<RangeDialog sheets={sheets} view={view} change={change} close={()=>edit(false)}/>}
   </div>
 }

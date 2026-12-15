@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useState} from 'react';
 import {FolderOpen,Paperclip,X} from 'lucide-react';
 import {assetRequest} from '../api/assetWorkspace';
@@ -27,16 +28,16 @@ export function DocumentChoices({project,docs,change,single=false}:{project:stri
     return ()=>{live=false;clearTimeout(timer);};
   },[project,query,offset]);
   return <div className="pl-docs">
-    <input type="search" placeholder="按文件名查找" aria-label="查找项目资料" value={query} onChange={e=>{search(e.target.value);page(0);}}/>
-    {error?<p role="alert">{error}</p>:!data?'正在读取…':!data.items.length?'没有匹配的项目资料。':data.items.map(d=>{
-      if(single)return <button type="button" key={d.document_id} disabled={d.access_status!=='active'} onClick={()=>change([d])}>打开 {d.name}{d.version_info&&' · v'+d.version_info.sequence}{d.access_status!=='active'&&' · 不可用'}</button>;
+    <input type="search" placeholder={uiText("按文件名查找")} aria-label={uiText("查找项目资料")} value={query} onChange={e=>{search(e.target.value);page(0);}}/>
+    {error?<p role="alert">{error}</p>:!data?uiText("正在读取…"):!data.items.length?uiText("没有匹配的项目资料。"):data.items.map(d=>{
+      if(single)return <button type="button" key={d.document_id} disabled={d.access_status!=='active'} onClick={()=>change([d])}>{uiText("打开") + " "}{d.name}{d.version_info&&' · v'+d.version_info.sequence}{d.access_status!=='active'&&(" " + uiText("· 不可用"))}</button>;
       const checked=docs.some(old=>old.document_id===d.document_id);
       return <label key={d.document_id}><input type="checkbox" checked={checked} disabled={!checked&&d.access_status!=='active'}
         onChange={()=>change(checked?docs.filter(old=>old.document_id!==d.document_id):[...docs,d])}/>{d.name}
-        {d.version_info&&' · v'+d.version_info.sequence}{d.access_status!=='active'&&' · 不可用'}</label>;
+        {d.version_info&&' · v'+d.version_info.sequence}{d.access_status!=='active'&&(" " + uiText("· 不可用"))}</label>;
     })}
-    {(offset>0||data?.next_offset!=null)&&<div><button disabled={!offset} onClick={()=>page(offset-30)}>上一页</button>
-      <button disabled={data?.next_offset==null} onClick={()=>page(data!.next_offset!)}>下一页</button></div>}
+    {(offset>0||data?.next_offset!=null)&&<div><button disabled={!offset} onClick={()=>page(offset-30)}>{uiText("上一页")}</button>
+      <button disabled={data?.next_offset==null} onClick={()=>page(data!.next_offset!)}>{uiText("下一页")}</button></div>}
   </div>;
 }
 
@@ -46,12 +47,12 @@ export function LaunchMaterials({project,research,docs,files,change,add}:{
   const [pick,show]=useState(false);
   return <>
     <div className="pl-materials">
-      <label className="pl-upload"><Paperclip size={16}/>添加附件<input type="file" multiple aria-label="添加附件"
+      <label className="pl-upload"><Paperclip size={16}/>{uiText("添加附件")}<input type="file" multiple aria-label={uiText("添加附件")}
         accept={research?'.pdf,.docx,.md,.txt,.csv,.html,.htm,.png,.jpg,.jpeg,.webp':'.pdf,.docx,.md,.txt,.html,.htm'}
         onChange={e=>{add([...files,...Array.from(e.target.files||[])]);e.target.value='';}}/></label>
-      {research&&project&&<button type="button" aria-expanded={pick} onClick={()=>show(!pick)}><FolderOpen size={16}/>选项目资料</button>}
-      {files.map((f,i)=><button key={i} aria-label={'移除 '+f.name} onClick={()=>add(files.filter((_,j)=>j!==i))}>{f.name}<X size={13}/></button>)}
-      {research&&docs.map(d=><button key={d.document_id} aria-label={'移除 '+d.name}
+      {research&&project&&<button type="button" aria-expanded={pick} onClick={()=>show(!pick)}><FolderOpen size={16}/>{uiText("选项目资料")}</button>}
+      {files.map((f,i)=><button key={i} aria-label={(uiText("移除") + " ")+f.name} onClick={()=>add(files.filter((_,j)=>j!==i))}>{f.name}<X size={13}/></button>)}
+      {research&&docs.map(d=><button key={d.document_id} aria-label={(uiText("移除") + " ")+d.name}
         onClick={()=>change(docs.filter(v=>v!==d))}>{d.name}<X size={13}/></button>)}
     </div>
     {pick&&research&&<DocumentChoices project={project} docs={docs} change={change}/>}

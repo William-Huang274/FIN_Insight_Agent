@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import Decimal from "decimal.js";
 import { address, area, bounds, LIMIT, points, type Point, type Reference } from "./addresses";
 import { FormulaError, Fx, limitError, parseFormula, refError, type Expression } from "./formulas";
@@ -9,8 +10,8 @@ export type Dependency = { sheet: Worksheet; key: string };
 type Evaluated = Scalar | Scalar[];
 
 const invalid = (message = "运算需要数字，请检查引用的内容") => new FormulaError("#VALUE!", message);
-const noNumber = () => new FormulaError("#NUM!", "输入超出数值范围或函数无实数解");
-const zero = () => new FormulaError("#DIV/0!", "除数为零或缺少可计算的数字");
+const noNumber = () => new FormulaError("#NUM!", uiText("输入超出数值范围或函数无实数解"));
+const zero = () => new FormulaError("#DIV/0!", uiText("除数为零或缺少可计算的数字"));
 const numericPattern = /^[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/;
 
 function checked(value: Decimal): Decimal {

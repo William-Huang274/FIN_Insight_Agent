@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {Component,lazy,memo,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode} from 'react'
 import {AlertCircle,GripVertical,LoaderCircle,X} from 'lucide-react'
 import {ProjectNavigation} from '../ProjectNavigation'
@@ -26,7 +27,7 @@ class SafeWindow extends Component<{children:ReactNode},{failed:boolean}>{
   state={failed:false}
   static getDerivedStateFromError(){return {failed:true}}
   componentDidCatch(error:Error){console.error('Workspace editor error',error.name)}
-  render(){return this.state.failed?<Empty action={<button className="adk-btn adk-border" onClick={()=>this.setState({failed:false})}>重新打开</button>}>当前区域无法显示，其他页面仍可继续使用。</Empty>:this.props.children}
+  render(){return this.state.failed?<Empty action={<button className="adk-btn adk-border" onClick={()=>this.setState({failed:false})}>{uiText("重新打开")}</button>}>{uiText("当前区域无法显示，其他页面仍可继续使用。")}</Empty>:this.props.children}
 }
 function Page({tab,source,native,visible}:{tab:SheetWindow;source?:Source;native:Render;visible:boolean}){
   const d=useDesk()
@@ -46,7 +47,7 @@ function Page({tab,source,native,visible}:{tab:SheetWindow;source?:Source;native
     case 'templates':return <Templates/>
     case 'source':{
       const item=source||d.materials.find(m=>keyOf(m)===tab.id)||referencedSource(tab.id,d.index)
-      return item?<SourcePage source={item}/>:<Empty>{d.pending?'正在核对资料…':'这一版本不在当前目录，请回到原件检查权限或版本。'}</Empty>
+      return item?<SourcePage source={item}/>:<Empty>{d.pending?uiText("正在核对资料…"):uiText("这一版本不在当前目录，请回到原件检查权限或版本。")}</Empty>
     }
     default:return <Home/>
   }
@@ -57,7 +58,7 @@ function Page({tab,source,native,visible}:{tab:SheetWindow;source?:Source;native
 type PaneProps={name:string;desk:DeskState;tab:SheetWindow;source?:Source;native:Render;visible:boolean}
 const Pane=memo(function Pane({name,desk,...props}:PaneProps){
   return <DeskContext.Provider value={desk}>
-    <SafeWindow><Suspense fallback={<Empty>正在打开{name}…</Empty>}><Page {...props}/></Suspense></SafeWindow>
+    <SafeWindow><Suspense fallback={<Empty>{uiText("正在打开")}{name}…</Empty>}><Page {...props}/></Suspense></SafeWindow>
   </DeskContext.Provider>
 },(a,b)=>{
   if(a.visible||b.visible||b.tab.key.startsWith('native/'))return false
@@ -77,19 +78,19 @@ function WindowsView({windows:w,native}:{windows:Windows;native:Render}){
       return <section key={t.key} className={'adk-window'+(t.key===w.anchor?' adk-second':' adk-first')} role="tabpanel" aria-label={name}
         data-focused={w.focused===t.key} hidden={!show} onFocusCapture={focus} onPointerDownCapture={focus}>
         {show&&second&&<header className="adk-minihead"><Glyph/><span className="adk-ellipsis">{name}</span>
-          <div className="adk-grow"/><button title={'单独查看 '+name} className="adk-btn adk-icon" onClick={()=>{
+          <div className="adk-grow"/><button title={(uiText("单独查看") + " ")+name} className="adk-btn adk-icon" onClick={()=>{
             if(t.key===w.anchor)w.visit('/workspace/projects'+t.search)
             w.changeSplit('',false)
           }}><X/></button></header>}
         <Pane name={name} desk={desk} tab={t} visible={show} native={native} source={w.sources.get(t.id)}/>
       </section>
     })}
-    {second&&<Divider value={w.ratio} change={w.resize} vertical={w.stacked} min={20} max={80} label="调整工作区比例"/>}
+    {second&&<Divider value={w.ratio} change={w.resize} vertical={w.stacked} min={20} max={80} label={uiText("调整工作区比例")}/>}
   </div>
 }
 function TabList({windows:w,close}:{windows:Windows;close:()=>void}){
   const describe=useTabLabel(w)
-  return <Modal title="已打开的页面" onClose={close}><div className="adk-form-body">
+  return <Modal title={uiText("已打开的页面")} onClose={close}><div className="adk-form-body">
     {w.list.map(t=>{
       const [label,Glyph]=describe(t)
       return <button key={t.key} className="adk-line" aria-pressed={w.active.key===t.key} onClick={()=>{w.pick(t);close()}}>
@@ -152,26 +153,26 @@ export default function AnalystDesk({project,native}:{project:WorkspaceProject;n
     window.addEventListener('keydown',keydown)
     return ()=>{window.removeEventListener('keydown',keydown);window.clearTimeout(clock.current)}
   },[p,ro])
-  if(data.locked)return <div className="adk"><Empty action={<a href="/workspace/projects">返回项目</a>}>{data.problem||'当前项目不可用。'}</Empty></div>
+  if(data.locked)return <div className="adk"><Empty action={<a href="/workspace/projects">{uiText("返回项目")}</a>}>{data.problem||uiText("当前项目不可用。")}</Empty></div>
   const expanded=()=>{sessionStorage.setItem(key+'.compact',compact?'0':'1');collapse(!compact)}
   return <DeskContext.Provider value={desk}>
     <ProjectNavigation project={project} projects={projects.index.projects} view={w.active.screen}/>
-    <main className={'adk adk-shell'+(compact?' adk-compact':'')} aria-label="研究工作台">
+    <main className={'adk adk-shell'+(compact?' adk-compact':'')} aria-label={uiText("研究工作台")}>
       <DeskHeader windows={w} compact={compact} collapse={expanded} assistant={side} busy={running}/>
-      {data.problem&&<div role="status" className="adk-problem"><AlertCircle/>{data.problem}<button className="adk-btn adk-border" disabled={data.pending} onClick={()=>data.refresh(true)}>重新读取</button></div>}
+      {data.problem&&<div role="status" className="adk-problem"><AlertCircle/>{data.problem}<button className="adk-btn adk-border" disabled={data.pending} onClick={()=>data.refresh(true)}>{uiText("重新读取")}</button></div>}
       <div className={'adk-workbench'+(side?' adk-ai-open':'')} style={{'--side':width+'%'} as CSSProperties}>
         <div className="adk-window-stack">
           <TabBar windows={w}/>
           <WindowsView windows={w} native={native}/>
         </div>
-        {side&&<Divider reverse min={22} max={65} reset={33} label="调整助手宽度" value={width} change={n=>{resize(n);sessionStorage.setItem(key+'.side',String(n))}}/>}
-        {mounted&&<aside hidden={!side} aria-label="研究助手" className="adk-assistant">
-          <SafeWindow><Suspense fallback={<Empty>正在打开研究助手…</Empty>}>
+        {side&&<Divider reverse min={22} max={65} reset={33} label={uiText("调整助手宽度")} value={width} change={n=>{resize(n);sessionStorage.setItem(key+'.side',String(n))}}/>}
+        {mounted&&<aside hidden={!side} aria-label={uiText("研究助手")} className="adk-assistant">
+          <SafeWindow><Suspense fallback={<Empty>{uiText("正在打开研究助手…")}</Empty>}>
             <Partner focus={requested} onBusy={mark} visible={side} close={()=>reveal(false)}/>
           </Suspense></SafeWindow>
         </aside>}
       </div>
-      {data.pending&&<span className="adk-loading" role="status" aria-label="正在核对项目目录"/>}
+      {data.pending&&<span className="adk-loading" role="status" aria-label={uiText("正在核对项目目录")}/>}
       {dialog?.mode==='tabs'?<TabList windows={w} close={()=>modal(null)}/>:dialog?<Suspense fallback={null}><WithDirectory close={()=>modal(null)}><Modals state={dialog}/></WithDirectory></Suspense>:null}
       {notice&&<div className="adk-toast" role="status">{notice}<button className="adk-btn adk-icon" onClick={()=>message('')}><X/></button></div>}
     </main>

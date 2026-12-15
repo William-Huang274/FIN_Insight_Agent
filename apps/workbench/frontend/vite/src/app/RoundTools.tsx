@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {fieldNames} from './FinancialFields';
 import { VersionText } from './VersionText';
 import { useEffect, useRef, useState } from 'react';
@@ -40,7 +41,7 @@ type Options = {
   initial?: Ref[];
   acceptLink?: boolean;
 };
-const titles = { field:'财务字段与公式',item: '会话与原件片段', question: '跟踪问题', model: '研究模型与假设' };
+const titles = { field:uiText("财务字段与公式"),item: uiText("会话与原件片段"), question: uiText("跟踪问题"), model: uiText("研究模型与假设") };
 export function useRound(opts: Options) {
   const { project: p, day, locked, initial, acceptLink } = opts;
   const [params, set] = useSearchParams(),
@@ -180,8 +181,8 @@ export function RoundTools({
       <button
         type="button"
         className="rt-plus"
-        aria-label="添加资料或复用研究"
-        title="添加资料或复用研究"
+        aria-label={uiText("添加资料或复用研究")}
+        title={uiText("添加资料或复用研究")}
         disabled={r.disabled}
         ref={button}
         onClick={() => {
@@ -198,27 +199,25 @@ export function RoundTools({
       <dialog
         className="rt-menu"
         ref={menu}
-        aria-label="添加与研究设置"
+        aria-label={uiText("添加与研究设置")}
         onClick={(e) => {
           const a = e.currentTarget.getBoundingClientRect();
           if (e.clientX < a.left || e.clientY < a.top || e.clientX > a.right || e.clientY > a.bottom)
             menu.current?.close();
         }}
       >
-        {(upload || materials) && <small>添加到本轮</small>}
+        {(upload || materials) && <small>{uiText("添加到本轮")}</small>}
         {upload && (
           <button type="button" onClick={run(upload)}>
-            <Paperclip />
-            本地文件 <span>选择附件</span>
+            <Paperclip />{uiText("本地文件") + " "}<span>{uiText("选择附件")}</span>
           </button>
         )}
         {materials && (
           <button type="button" onClick={run(materials)}>
-            <Files />
-            项目资料 <span>选择已有文件</span>
+            <Files />{uiText("项目资料") + " "}<span>{uiText("选择已有文件")}</span>
           </button>
         )}
-        <small>复用研究</small>
+        <small>{uiText("复用研究")}</small>
         {(
           [
             ['item', MessagesSquare],
@@ -228,42 +227,33 @@ export function RoundTools({
         ).map(([k, Icon]) => (
           <button key={k} type="button" disabled={!allowed} onClick={run(() => open(k))}>
             <Icon />
-            {titles[k]} <span>选择版本</span>
+            {titles[k]} <span>{uiText("选择版本")}</span>
           </button>
         ))}
-        {!allowed && <small>{r.locked || '先选择个人项目，即可带入已整理内容。'}</small>}
-        <small>查阅与设置</small>
+        {!allowed && <small>{r.locked || uiText("先选择个人项目，即可带入已整理内容。")}</small>}
+        <small>{uiText("查阅与设置")}</small>
         <a href="/workspace/assets?view=library" target="_blank" rel="noopener">
-          <BookOpen />
-          原始披露 <span>另页查阅</span>
+          <BookOpen />{uiText("原始披露") + " "}<span>{uiText("另页查阅")}</span>
         </a>
         <a href="/workspace/assets?view=financial-data" target="_blank" rel="noopener">
-          <Database />
-          财务数据 <span>另页查阅</span>
+          <Database />{uiText("财务数据") + " "}<span>{uiText("另页查阅")}</span>
         </a>
         {r.project && (
           <a href={link(r.project, 'work')} target="_blank" rel="noopener">
-            <Target />
-            项目目标与整理 <span>另页管理</span>
+            <Target />{uiText("项目目标与整理") + " "}<span>{uiText("另页管理")}</span>
           </a>
         )}
         {date && (
           <button type="button" onClick={run(date)}>
-            <CalendarDays />
-            资料范围与截止日
-          </button>
+            <CalendarDays />{uiText("资料范围与截止日")}</button>
         )}
         {notes && (
           <button type="button" onClick={run(notes)}>
-            <Files />
-            工作底稿与记忆
-          </button>
+            <Files />{uiText("工作底稿与记忆")}</button>
         )}
         {settings && (
           <button type="button" onClick={run(settings)}>
-            <Settings />
-            会话设置与费用
-          </button>
+            <Settings />{uiText("会话设置与费用")}</button>
         )}
       </dialog>
       {!!r.refs.length && (
@@ -274,16 +264,14 @@ export function RoundTools({
               disabled={r.disabled}
               key={refKey(x)}
               onClick={() => r.change(r.refs.filter((_, j) => j !== i))}
-              title="移除此版本"
+              title={uiText("移除此版本")}
             >
               {r.rows.find((y) => refKey(y) === refKey(x))?.title || titles[x.kind]} · v{x.revision}
               <X size={13} />
             </button>
           ))}
           {!!r.rows.length && (
-            <button type="button" onClick={() => open('preview')}>
-              查看带入原文
-            </button>
+            <button type="button" onClick={() => open('preview')}>{uiText("查看带入原文")}</button>
           )}
         </div>
       )}
@@ -291,19 +279,19 @@ export function RoundTools({
         <small role="status">
           {r.block}{' '}
           <button type="button" onClick={() => (r.bring ? open('bring') : r.retry())}>
-            {r.bring ? '核对版本' : '重新核对'}
+            {r.bring ? uiText("核对版本") : uiText("重新核对")}
           </button>
         </small>
       )}
       {mode && (
         <WorkDialog
-          title={mode === 'bring' ? '从研究工作台带入' : mode === 'preview' ? '本轮选定内容' : titles[mode]}
-          caption="仅带入确认的版本 · 最多 8 项 · 发送时再次核权"
+          title={mode === 'bring' ? uiText("从研究工作台带入") : mode === 'preview' ? uiText("本轮选定内容") : titles[mode]}
+          caption={uiText("仅带入确认的版本 · 最多 8 项 · 发送时再次核权")}
           close={close}
         >
           <div className="rd rt-picker">
             {!allowed ? (
-              <p>{r.locked || '请先选择项目。'}</p>
+              <p>{r.locked || uiText("请先选择项目。")}</p>
             ) : mode === 'preview' ? (
               r.rows.map((x) => (
                 <details open key={refKey(x)}>
@@ -318,8 +306,8 @@ export function RoundTools({
                 {mode !== 'bring' && (
                   <input
                     type="search"
-                    aria-label="查找工作台记录"
-                    placeholder="按标题查找"
+                    aria-label={uiText("查找工作台记录")}
+                    placeholder={uiText("按标题查找")}
                     value={query}
                     onChange={(e) => search(e.target.value)}
                   />
@@ -331,13 +319,12 @@ export function RoundTools({
                     disabled={pending || r.refs.length >= 8 || r.refs.some((y) => refKey(y) === refKey(x))}
                     onClick={() => pick(x)}
                   >
-                    {x.title} · v{x.revision}　查看内容
-                  </button>
+                    {x.title} · v{x.revision}{" " + uiText("查看内容")}</button>
                 ))}
-                {!filtered?.length && <p>{options ? '没有符合条件的可选记录。' : '正在核对版本…'}</p>}
+                {!filtered?.length && <p>{options ? uiText("没有符合条件的可选记录。") : uiText("正在核对版本…")}</p>}
                 {preview && (
                   <>
-                    <h3>确认本轮将带入的内容</h3>
+                    <h3>{uiText("确认本轮将带入的内容")}</h3>
                     {preview.map((x) => (
                       <details open key={refKey(x)}>
                         <summary>
@@ -353,9 +340,7 @@ export function RoundTools({
                         r.change(preview.map(refOnly));
                         close();
                       }}
-                    >
-                      确认带入本轮
-                    </button>
+                    >{uiText("确认带入本轮")}</button>
                   </>
                 )}
                 {error && <p role="alert">{error}</p>}
@@ -366,13 +351,11 @@ export function RoundTools({
                   )}
                   target="_blank"
                   rel="noopener"
-                >
-                  打开工作台整理 ↗
-                </a>
+                >{uiText("打开工作台整理 ↗")}</a>
               </>
             )}
             <button type="button" onClick={close}>
-              {mode === 'bring' ? '取消带入' : '返回会话'}
+              {mode === 'bring' ? uiText("取消带入") : uiText("返回会话")}
             </button>
           </div>
         </WorkDialog>

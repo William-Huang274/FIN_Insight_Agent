@@ -1,15 +1,16 @@
+import { uiText } from '../../i18n/locale';
 import {assetRequest, type AssetRef} from '../../api/assetWorkspace'
 import {link, type Scenario, type Desk, current} from '../../api/desk'
 import {threadUrl, type ProjectWork, type WorkRecord} from '../../api/projectWork'
 import type {Content} from './EditorBridge'
 
-export const types={subject:'研究对象',work:'研究工作',claim:'研究判断',forecast:'预测',document:'文稿',sheet:'工作簿',deck:'演示文稿',figure:'图表',folder:'文件夹',settings:'偏好'}
+export const types={subject:uiText("研究对象"),work:uiText("研究工作"),claim:uiText("研究判断"),forecast:uiText("预测"),document:uiText("文稿"),sheet:uiText("工作簿"),deck:uiText("演示文稿"),figure:uiText("图表"),folder:uiText("文件夹"),settings:uiText("偏好")}
 export type Kind=keyof typeof types
-export const status={draft:'草稿',active:'进行中',done:'已完成',review:'待核实',adopted:'已采用',rejected:'保留异议',locked:'待披露',checked:'已复盘'}
-export const positions={support:'支持',oppose:'反对',uncertain:'暂不确定','':'暂未标明立场'}
-export const origins={manual:'我创建',assistant:'AI 起草',catalog:'资料整理',replay:'历史回放'}
-export const sourceNames={document:'项目文件',sec:'财务快照',model:'模型',question:'研究问题',item:'研究记忆',thread:'会话',entry:'版本',field:'财务字段',disclosure:'披露',web:'网页',archive:'研究归档',receipt:'取数回执'}
-export const roleNames:Record<string,string>={database:'原始快照',passage:'原件选段',working:'工作稿',primary:'专题主稿',alternative:'备选与异议',scenario:'情景试算',history:'历史参考',test:'验收记录',capture:'摘录',report:'报告',adopted:'已采用',reference:'参考',pending:'待核实',tracked:'跟踪中',draft:'草稿'}
+export const status={draft:uiText("草稿"),active:uiText("进行中"),done:uiText("已完成"),review:uiText("待核实"),adopted:uiText("已采用"),rejected:uiText("保留异议"),locked:uiText("待披露"),checked:uiText("已复盘")}
+export const positions={support:uiText("支持"),oppose:uiText("反对"),uncertain:uiText("暂不确定"),'':uiText("暂未标明立场")}
+export const origins={manual:uiText("我创建"),assistant:uiText("AI 起草"),catalog:uiText("资料整理"),replay:uiText("历史回放")}
+export const sourceNames={document:uiText("项目文件"),sec:uiText("财务快照"),model:uiText("模型"),question:uiText("研究问题"),item:uiText("研究记忆"),thread:uiText("会话"),entry:uiText("版本"),field:uiText("财务字段"),disclosure:uiText("披露"),web:uiText("网页"),archive:uiText("研究归档"),receipt:uiText("取数回执")}
+export const roleNames:Record<string,string>={database:uiText("原始快照"),passage:uiText("原件选段"),working:uiText("工作稿"),primary:uiText("专题主稿"),alternative:uiText("备选与异议"),scenario:uiText("情景试算"),history:uiText("历史参考"),test:uiText("验收记录"),capture:uiText("摘录"),report:uiText("报告"),adopted:uiText("已采用"),reference:uiText("参考"),pending:uiText("待核实"),tracked:uiText("跟踪中"),draft:uiText("草稿")}
 export const fileKinds:Kind[]=['document','sheet','deck','figure']
 export const deliverables:Kind[]=[...fileKinds,'claim','forecast']
 export type Source={
@@ -108,7 +109,7 @@ export function referencedSource(key:string,index:Index):Source|undefined{
   }
 }
 export const listOf=(text:string)=>Array.from(new Set(text.split(/[,，、;\n；]/).map(x=>x.trim()).filter(Boolean)))
-export const textOf=(e:unknown)=>e instanceof Error?e.message:'操作未完成，请稍后重试。'
+export const textOf=(e:unknown)=>e instanceof Error?e.message:uiText("操作未完成，请稍后重试。")
 export const normalize=(s:string)=>s.normalize('NFKC').toLowerCase().trim()
 export const includes=(q:string,...parts:unknown[])=>!q||normalize(parts.filter(Boolean).join(' ')).includes(normalize(q))
 export const tagsOf=(s:Entry|Material)=>[s.title,...s.tags||[],'brief' in s?s.brief:s.preview].join(' ')

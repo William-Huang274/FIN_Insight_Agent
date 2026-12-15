@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {createContext,lazy,Suspense,useCallback,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
@@ -52,8 +53,8 @@ export function useAccessResource(thread:string|undefined,enabled:boolean,revisi
         const status=e instanceof AccessFailure?e.status:0;
         transient=!status||status===408||status===429||status>=500;
         const delay=transient?Math.min(60000,(status===429?30000:3000)*2**Math.min(failures++,5)):300000;
-        const error=transient?(timedOut?'核对模型和额度超时。':'暂时无法同步模型和额度。')+'页面可见时会自动重试。':
-          e instanceof AccessFailure?e.message:'无法核对当前权限。';
+        const error=transient?(timedOut?uiText("核对模型和额度超时。"):uiText("暂时无法同步模型和额度。"))+uiText("页面可见时会自动重试。"):
+          e instanceof AccessFailure?e.message:uiText("无法核对当前权限。");
         // Keep the editor and input mounted during a transient background outage.
         set(old=>silent&&transient&&old.thread===thread&&old.result.data?
           {thread,result:{...old.result,busy:false,error}}:{thread,result:{busy:false,error}});
@@ -100,7 +101,7 @@ export function RetryAccess({resource}:{resource:Resource}){
   };
   return resource.error?<span className="ma-retry" role="status">{resource.error}{' '}
     <button type="button" disabled={resource.busy} onClick={retry}>
-      {resource.busy?'正在核对…':'重新核对额度'}
+      {resource.busy?uiText("正在核对…"):uiText("重新核对额度")}
     </button>
   </span>:null;
 }
@@ -120,10 +121,10 @@ function DeskDialog({target,close}:{target:DeskTarget;close:()=>void}){
     el.showModal();
     return ()=>{el.close();if(previous instanceof HTMLElement&&previous.isConnected)previous.focus({preventScroll:true});};
   },[]);
-  return createPortal(<dialog ref={ref} className="ma-dialog" aria-label="模型与额度" data-theme={localStorage.getItem('finsight.theme')||'system'}
+  return createPortal(<dialog ref={ref} className="ma-dialog" aria-label={uiText("模型与额度")} data-theme={localStorage.getItem('finsight.theme')||'system'}
     onCancel={e=>{e.preventDefault();close();}}>
-    <button className="ma-close" type="button" onClick={close} aria-label="关闭模型与额度"><X size={19}/></button>
-    <Suspense fallback={<p role="status">正在打开模型与额度…</p>}><ModelDesk target={target} embedded/></Suspense>
+    <button className="ma-close" type="button" onClick={close} aria-label={uiText("关闭模型与额度")}><X size={19}/></button>
+    <Suspense fallback={<p role="status">{uiText("正在打开模型与额度…")}</p>}><ModelDesk target={target} embedded/></Suspense>
   </dialog>,document.body);
 }
 export function AccessLink({target,children='模型与额度'}:{target?:DeskTarget;children?:ReactNode}){

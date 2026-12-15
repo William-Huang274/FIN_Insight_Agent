@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react'
 import {ArrowDown,ArrowLeft,ArrowRight,ArrowUp,BookmarkPlus,Check,ChevronDown,ChevronRight,CornerUpRight,FileText,House,Link2,MoreHorizontal,Pencil,Plus,Trash2} from 'lucide-react'
 import type {Block} from './organization'
@@ -20,22 +21,22 @@ function PageDialog({mode,groups,active,commit,close}:{
   const removing=mode==='remove'
   const title=name.trim()
   const duplicate=!!title&&groups.some(g=>(mode==='new'||g!==active)&&g.title.trim().toLocaleLowerCase()===title.toLocaleLowerCase())
-  const label={new:'新建研究页面',rename:'重命名页面',remove:'移除页面'}[mode]
+  const label={new:uiText("新建研究页面"),rename:uiText("重命名页面"),remove:uiText("移除页面")}[mode]
   return <Modal title={label} onClose={close}>
     <form className="adk-form" onSubmit={e=>{
       e.preventDefault()
       if(removing||title&&!duplicate)commit(title)
     }}>
       <div className="adk-form-body">
-        {removing?<p>移除「{active.title}」？{active.blocks.length?'其中的 '+active.blocks.length+' 个章节将移到「研究框架」末尾，文字和展示内容全部保留。':'原有研究关联和历史版本都会保留。'}</p>:<>
-          <Field label="页面名称"><input className="adk-input" data-focus autoComplete="off" maxLength={64} value={name}
-            placeholder="例如，云业务、获客成本、资本开支" onChange={e=>setName(e.target.value)}/></Field>
-          {mode==='new'&&<small>在这里单独跟踪一项业务或问题，可放入笔记、图表、数据和原始依据。</small>}
+        {removing?<p>{uiText("移除「")}{active.title}」？{active.blocks.length?(uiText("其中的") + " ")+active.blocks.length+(" " + uiText("个章节将移到「研究框架」末尾，文字和展示内容全部保留。")):uiText("原有研究关联和历史版本都会保留。")}</p>:<>
+          <Field label={uiText("页面名称")}><input className="adk-input" data-focus autoComplete="off" maxLength={64} value={name}
+            placeholder={uiText("例如，云业务、获客成本、资本开支")} onChange={e=>setName(e.target.value)}/></Field>
+          {mode==='new'&&<small>{uiText("在这里单独跟踪一项业务或问题，可放入笔记、图表、数据和原始依据。")}</small>}
         </>}
       </div>
-      <footer>{!removing&&duplicate&&<span role="alert">本研究已有同名页面。</span>}
-        <button type="button" className="adk-btn" onClick={close}>取消</button>
-        <button className="adk-btn adk-primary" disabled={!removing&&(!title||duplicate)}>{mode==='new'?'创建页面':removing?'保留章节并移除页面':'保存名称'}</button>
+      <footer>{!removing&&duplicate&&<span role="alert">{uiText("本研究已有同名页面。")}</span>}
+        <button type="button" className="adk-btn" onClick={close}>{uiText("取消")}</button>
+        <button className="adk-btn adk-primary" disabled={!removing&&(!title||duplicate)}>{mode==='new'?uiText("创建页面"):removing?uiText("保留章节并移除页面"):uiText("保存名称")}</button>
       </footer>
     </form>
   </Modal>
@@ -105,16 +106,16 @@ export function Notes({file,buffer,ro}:{file:FileData;buffer:Buffer;ro:boolean})
     try{
       const saved=await buffer.flush()
       if(!holder.current||!section.isConnected||section.closest('[hidden]'))return
-      if(!saved||saved.data!==file.data||buffer.get().dirty||buffer.get().saving)throw Error('本节仍在编辑，请稍后重试。')
+      if(!saved||saved.data!==file.data||buffer.get().dirty||buffer.get().saving)throw Error(uiText("本节仍在编辑，请稍后重试。"))
       const locator=[subject?selected.title:'工作记录',block.title].filter(Boolean).join(' / ')
       const sources=[{...asSource(saved),locator}]
       const refs=new Map(saved.sources.map(s=>[keyOf(s),s]))
       for(const key of block.sources||[]){
         const source=refs.get(key)
-        if(!source)throw Error('这节的依据已解除关联，请先在「管理内容」中核对。')
+        if(!source)throw Error(uiText("这节的依据已解除关联，请先在「管理内容」中核对。"))
         sources.push({...source,locator:source.locator||''})
       }
-      if(sources.length>160)throw Error('本节依据超过 159 份，请从页首记录判断并选择相关依据。')
+      if(sources.length>160)throw Error(uiText("本节依据超过 159 份，请从页首记录判断并选择相关依据。"))
       const subjects=d.entries.filter(e=>e.kind==='subject'&&saved.links.includes(e.id))
       d.show({kind:'claim',values:{
         title:block.title,brief:copy.length<=2400?copy:'',category:'研究判断',state:'review',
@@ -126,25 +127,25 @@ export function Notes({file,buffer,ro}:{file:FileData;buffer:Buffer;ro:boolean})
   const chosen=blocks.find(b=>b.id===pin)
   return <div className="adk-stack adk-sections" ref={holder}>
     {subject&&<div className="adk-page-selector">
-      <div className="adk-page-links" role="group" aria-label="研究页面" ref={nav}>
+      <div className="adk-page-links" role="group" aria-label={uiText("研究页面")} ref={nav}>
         {groups.map(g=><button key={g.id} className="adk-btn" title={g.title} aria-pressed={selected===g}
-          onClick={()=>{if(g!==selected)enter(g.id)}}>{g===start&&<House aria-label="首页"/>}
+          onClick={()=>{if(g!==selected)enter(g.id)}}>{g===start&&<House aria-label={uiText("首页")}/>}
           <span className="adk-ellipsis">{g.title}</span><small>{g.blocks.length}</small></button>)}
       </div>
-      {!ro&&<button className="adk-btn adk-quiet" onClick={()=>dialog('new')}><Plus/>新建页面</button>}
+      {!ro&&<button className="adk-btn adk-quiet" onClick={()=>dialog('new')}><Plus/>{uiText("新建页面")}</button>}
     </div>}
-    <div className="adk-row adk-notehead"><h2>{!subject?'工作记录':selected.title}</h2><div className="adk-grow"/>
+    <div className="adk-row adk-notehead"><h2>{!subject?uiText("工作记录"):selected.title}</h2><div className="adk-grow"/>
       {!ro&&<>
         {blocks.some(b=>b.text.trim()||b.links.length||b.sources?.length)&&
-          <button className="adk-btn adk-quiet" title="选择章节和图表，整理为文稿或演示文稿" onClick={()=>compose(true)}><FileText/>选章成稿</button>}
-        <button className="adk-btn adk-border" onClick={add}><Plus/>添加章节</button>
-        {subject&&groups.length>1&&<Menu title="页面设置" variant="adk-icon" label={<MoreHorizontal/>} align="right">
-          <button onClick={()=>put(groups,selected.id)} disabled={start===selected}><House/>{start===selected?'当前首页':'设为首页'}</button>
+          <button className="adk-btn adk-quiet" title={uiText("选择章节和图表，整理为文稿或演示文稿")} onClick={()=>compose(true)}><FileText/>{uiText("选章成稿")}</button>}
+        <button className="adk-btn adk-border" onClick={add}><Plus/>{uiText("添加章节")}</button>
+        {subject&&groups.length>1&&<Menu title={uiText("页面设置")} variant="adk-icon" label={<MoreHorizontal/>} align="right">
+          <button onClick={()=>put(groups,selected.id)} disabled={start===selected}><House/>{start===selected?uiText("当前首页"):uiText("设为首页")}</button>
           {index>0&&<>
-            <button onClick={()=>dialog('rename')}><Pencil/>重命名页面</button>
-            <button disabled={index===1} onClick={()=>put(arrange(groups,index,-1))}><ArrowLeft/>页面左移</button>
-            <button disabled={index===groups.length-1} onClick={()=>put(arrange(groups,index,1))}><ArrowRight/>页面右移</button>
-            <button onClick={()=>dialog('remove')}><Trash2/>移除页面</button>
+            <button onClick={()=>dialog('rename')}><Pencil/>{uiText("重命名页面")}</button>
+            <button disabled={index===1} onClick={()=>put(arrange(groups,index,-1))}><ArrowLeft/>{uiText("页面左移")}</button>
+            <button disabled={index===groups.length-1} onClick={()=>put(arrange(groups,index,1))}><ArrowRight/>{uiText("页面右移")}</button>
+            <button onClick={()=>dialog('remove')}><Trash2/>{uiText("移除页面")}</button>
           </>}
         </Menu>}
       </>}
@@ -154,34 +155,34 @@ export function Notes({file,buffer,ro}:{file:FileData;buffer:Buffer;ro:boolean})
       const attached=(b.sources||[]).map(k=>file.sources.find(s=>keyOf(s)===k))
       const expandable=collapsed.includes(b.id),active=editing===b.id
       return <section className="adk-panel adk-note" key={b.id}>
-        <header><button className="adk-btn adk-icon" title={expandable?'展开':'折叠'} onClick={()=>fold(expandable?collapsed.filter(k=>k!==b.id):[...collapsed,b.id])}>{expandable?<ChevronRight/>:<ChevronDown/>}</button>
-          {!ro&&active?<input className="adk-plain" aria-label="章节标题" maxLength={140} value={b.title} onChange={e=>patch(b.id,{title:e.target.value})}/>:<h2>{b.title||'未命名章节'}</h2>}
+        <header><button className="adk-btn adk-icon" title={expandable?uiText("展开"):uiText("折叠")} onClick={()=>fold(expandable?collapsed.filter(k=>k!==b.id):[...collapsed,b.id])}>{expandable?<ChevronRight/>:<ChevronDown/>}</button>
+          {!ro&&active?<input className="adk-plain" aria-label={uiText("章节标题")} maxLength={140} value={b.title} onChange={e=>patch(b.id,{title:e.target.value})}/>:<h2>{b.title||uiText("未命名章节")}</h2>}
           <div className="adk-grow"/>
-          {!ro&&<><button title="添加图表、表格或判断" aria-label={'展示内容 '+b.title} className="adk-btn adk-quiet adk-add-content" onClick={()=>setPin(b.id)}><Link2/><span>{b.links.length||attached.length?'管理内容':'添加内容'}</span></button>
+          {!ro&&<><button title={uiText("添加图表、表格或判断")} aria-label={(uiText("展示内容") + " ")+b.title} className="adk-btn adk-quiet adk-add-content" onClick={()=>setPin(b.id)}><Link2/><span>{b.links.length||attached.length?uiText("管理内容"):uiText("添加内容")}</span></button>
             {(b.text.trim()||attached.length>0)&&<button type="button" className="adk-btn adk-quiet adk-add-content"
-              title="将选中文字或本节笔记与原始依据带入待核实判断" aria-label={'记录本节判断 '+b.title}
+              title={uiText("将选中文字或本节笔记与原始依据带入待核实判断")} aria-label={(uiText("记录本节判断") + " ")+b.title}
               disabled={!!recording||!d.indexed} onMouseDown={event=>event.preventDefault()}
               onClick={event=>void record(b,event.currentTarget.closest('section'))}>
-              <BookmarkPlus/><span>{recording===b.id?'保存中…':'记判断'}</span>
+              <BookmarkPlus/><span>{recording===b.id?uiText("保存中…"):uiText("记判断")}</span>
             </button>}
-            <button className="adk-btn adk-quiet" onClick={()=>{edit(active?'':b.id);fold(collapsed.filter(k=>k!==b.id))}}>{active?<><Check/>完成</>:<><Pencil/>编辑</>}</button>
-            <Menu title={'调整章节 '+b.title} variant="adk-icon" label={<MoreHorizontal/>} align="right">
-              <button disabled={i===0} onClick={()=>store(arrange(blocks,i,-1))}><ArrowUp/>上移</button>
-              <button disabled={i===blocks.length-1} onClick={()=>store(arrange(blocks,i,1))}><ArrowDown/>下移</button>
-              {subject&&groups.length>1&&groups.filter(g=>g!==selected).map(g=><button key={g.id} title={g.title} onClick={()=>transfer(b,g.id)}><CornerUpRight/><span className="adk-ellipsis">移至「{g.title}」</span></button>)}
-              <button onClick={()=>{if(!b.text&&!b.links.length&&!attached.length||confirm('从本版移除此章节？之前已保存的版本仍会保留。'))store(blocks.filter(x=>x!==b))}}><Trash2/>移除章节</button>
+            <button className="adk-btn adk-quiet" onClick={()=>{edit(active?'':b.id);fold(collapsed.filter(k=>k!==b.id))}}>{active?<><Check/>{uiText("完成")}</>:<><Pencil/>{uiText("编辑")}</>}</button>
+            <Menu title={(uiText("调整章节") + " ")+b.title} variant="adk-icon" label={<MoreHorizontal/>} align="right">
+              <button disabled={i===0} onClick={()=>store(arrange(blocks,i,-1))}><ArrowUp/>{uiText("上移")}</button>
+              <button disabled={i===blocks.length-1} onClick={()=>store(arrange(blocks,i,1))}><ArrowDown/>{uiText("下移")}</button>
+              {subject&&groups.length>1&&groups.filter(g=>g!==selected).map(g=><button key={g.id} title={g.title} onClick={()=>transfer(b,g.id)}><CornerUpRight/><span className="adk-ellipsis">{uiText("移至「")}{g.title}」</span></button>)}
+              <button onClick={()=>{if(!b.text&&!b.links.length&&!attached.length||confirm(uiText("从本版移除此章节？之前已保存的版本仍会保留。")))store(blocks.filter(x=>x!==b))}}><Trash2/>{uiText("移除章节")}</button>
             </Menu></>}
         </header>
         {!expandable&&<>
-          {active&&!ro?<textarea className="adk-input" value={b.text} rows={Math.max(5,Math.min(16,b.text.split('\n').length+2))} aria-label={b.title+'内容'} autoFocus placeholder="记录证据、自己的理解、还要验证的假设…" onChange={e=>patch(b.id,{text:e.target.value})}
+          {active&&!ro?<textarea className="adk-input" value={b.text} rows={Math.max(5,Math.min(16,b.text.split('\n').length+2))} aria-label={b.title+uiText("内容")} autoFocus placeholder={uiText("记录证据、自己的理解、还要验证的假设…")} onChange={e=>patch(b.id,{text:e.target.value})}
             onSelect={e=>{
               const t=e.currentTarget,a=t.selectionStart,z=t.selectionEnd,was=b.text
               if(z>a)d.noteSelection(file.id,{label:selected.id?selected.title+' / '+b.title:b.title,text:was.slice(a,z),apply(replacement){
                 const current=buffer.get().file!,list=current.data.blocks as Block[]
-                if(list.find(s=>s.id===b.id)?.text!==was)throw Error('这段文字已修改，请重新选择。')
+                if(list.find(s=>s.id===b.id)?.text!==was)throw Error(uiText("这段文字已修改，请重新选择。"))
                 buffer.change({...current.data,blocks:list.map(s=>s.id===b.id?{...s,text:was.slice(0,a)+replacement+was.slice(z)}:s)})
               }})
-            }}/>:b.text?<p className="adk-bodytext" onDoubleClick={()=>!ro&&edit(b.id)}>{b.text}</p>:!b.links.length&&!attached.length&&<button className="adk-blank-note" disabled={ro} onClick={()=>edit(b.id)}>{ro?'未记录':'写下你的理解，或关联已有图表和数据…'}</button>}
+            }}/>:b.text?<p className="adk-bodytext" onDoubleClick={()=>!ro&&edit(b.id)}>{b.text}</p>:!b.links.length&&!attached.length&&<button className="adk-blank-note" disabled={ro} onClick={()=>edit(b.id)}>{ro?uiText("未记录"):uiText("写下你的理解，或关联已有图表和数据…")}</button>}
           {entries.map(e=><Suspense fallback={<EntryRow e={e}/>} key={e.id}><OverviewData entry={e}
             view={b.tables?.[e.id]} change={ro?undefined:next=>{
               const tables={...b.tables}
@@ -189,13 +190,13 @@ export function Notes({file,buffer,ro}:{file:FileData;buffer:Buffer;ro:boolean})
               else delete tables[e.id]
               patch(b.id,{tables})
             }}/></Suspense>)}
-          {entries.length!==b.links.length&&<small>{d.indexed?'部分展示内容已归档或不再可见。':d.pending?'正在核对关联内容…':'关联内容尚未取得。'}</small>}
-          {attached.map((s,i)=>s?<div key={keyOf(s)}><SourceButton s={s}/>{s.kind==='web'&&s.locator&&<div className="adk-webref-note">{s.locator}</div>}</div>:<small key={i}>固定依据已解除关联，请重新选择。</small>)}
+          {entries.length!==b.links.length&&<small>{d.indexed?uiText("部分展示内容已归档或不再可见。"):d.pending?uiText("正在核对关联内容…"):uiText("关联内容尚未取得。")}</small>}
+          {attached.map((s,i)=>s?<div key={keyOf(s)}><SourceButton s={s}/>{s.kind==='web'&&s.locator&&<div className="adk-webref-note">{s.locator}</div>}</div>:<small key={i}>{uiText("固定依据已解除关联，请重新选择。")}</small>)}
         </>}
       </section>
     })}
-    {!blocks.length&&<Empty action={!ro&&<button className="adk-btn adk-border" onClick={add}>写第一节</button>}>
-      {ro?'暂无研究记录':'从一节笔记开始，放入资料、工作簿或图表。'}
+    {!blocks.length&&<Empty action={!ro&&<button className="adk-btn adk-border" onClick={add}>{uiText("写第一节")}</button>}>
+      {ro?uiText("暂无研究记录"):uiText("从一节笔记开始，放入资料、工作簿或图表。")}
     </Empty>}
     {writing&&!ro&&<WithDirectory close={()=>compose(false)}>
       <PageDraft buffer={buffer} file={file} page={selected} close={()=>compose(false)}/>

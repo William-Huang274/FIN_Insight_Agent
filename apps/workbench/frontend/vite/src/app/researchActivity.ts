@@ -1,41 +1,42 @@
+import { uiText } from '../i18n/locale.ts';
 import type {Event} from '../api/reportSessions';
 
 const sourceLabels:Record<string,string>={
-  find_model_workbooks:'检索项目工作簿',inspect_model_workbook:'读取假设与公式',
-  diagnose_model_workbook:'分析历史预测偏差',backtest_model_copy:'在副本上回测',
-  read_statement_rows:'核对财报原表',search_project_assets:'检索项目资产',read_project_asset:'读取项目资产',
-  save_research_progress:'保存阶段底稿',run_isolated_python:'隔离计算',WriteWorkingNote:'提交底稿修订',
-  save_sources_to_knowledge:'保存研究资料',read_financial_facts:'核对财务数据',
-  read_filing:'查阅监管原文',read_filing_table:'读取报表',read_public_data:'查询公开数据',
-  read_public_source:'查阅公开网页',
-  read_company_library:'查询公司原文与财务数据',
-  read_source_document:'检索和阅读研究资料',
-  RequestSourceAction:'查询研究资料',
-  RequestCalculationAction:'核算指标',
-  submit_report_review:'提交报告复核意见',
-  search_research_sources:'查找报告依据',
-  submit_workpaper:'提交研究底稿',
-  read_current_workpaper:'阅读研究底稿',
-  read_current_source:'核查引用原文',
-  RequestResearchAction:'调整研究任务',
-  SubmitCaseReportAction:'提交研究稿',
-  SubmitReportAction:'提交报告',
-  SubmitWorkpaperAction:'提交研究底稿',
-  find_related_research:'查找相关历史研究',
-  read_research_history:'查阅个人历史研究',
-  read_project_history:'查阅本项目的组织研究',
-  list_saved_knowledge:'查找已收藏来源',
-  read_saved_knowledge:'阅读已收藏原文',
-  list_research_memory:'查找已确认研究',
-  read_research_memory:'阅读已确认研究',
-  list_task_materials:'查看本次资料',
-  read_task_material:'阅读本次资料',
-  query_financial_data:'查询财务快照',
-  calculate_research_metric:'核算研究指标',
-  ReadWorkingNote:'阅读工作底稿',
-  discover_source_tools:'查找可用资料入口',
-  get_research_method:'查阅研究方法',
-  browse_context:'查阅会话记录',
+  find_model_workbooks:uiText("检索项目工作簿"),inspect_model_workbook:uiText("读取假设与公式"),
+  diagnose_model_workbook:uiText("分析历史预测偏差"),backtest_model_copy:uiText("在副本上回测"),
+  read_statement_rows:uiText("核对财报原表"),search_project_assets:uiText("检索项目资产"),read_project_asset:uiText("读取项目资产"),
+  save_research_progress:uiText("保存阶段底稿"),run_isolated_python:uiText("隔离计算"),WriteWorkingNote:uiText("提交底稿修订"),
+  save_sources_to_knowledge:uiText("保存研究资料"),read_financial_facts:uiText("核对财务数据"),
+  read_filing:uiText("查阅监管原文"),read_filing_table:uiText("读取报表"),read_public_data:uiText("查询公开数据"),
+  read_public_source:uiText("查阅公开网页"),
+  read_company_library:uiText("查询公司原文与财务数据"),
+  read_source_document:uiText("检索和阅读研究资料"),
+  RequestSourceAction:uiText("查询研究资料"),
+  RequestCalculationAction:uiText("核算指标"),
+  submit_report_review:uiText("提交报告复核意见"),
+  search_research_sources:uiText("查找报告依据"),
+  submit_workpaper:uiText("提交研究底稿"),
+  read_current_workpaper:uiText("阅读研究底稿"),
+  read_current_source:uiText("核查引用原文"),
+  RequestResearchAction:uiText("调整研究任务"),
+  SubmitCaseReportAction:uiText("提交研究稿"),
+  SubmitReportAction:uiText("提交报告"),
+  SubmitWorkpaperAction:uiText("提交研究底稿"),
+  find_related_research:uiText("查找相关历史研究"),
+  read_research_history:uiText("查阅个人历史研究"),
+  read_project_history:uiText("查阅本项目的组织研究"),
+  list_saved_knowledge:uiText("查找已收藏来源"),
+  read_saved_knowledge:uiText("阅读已收藏原文"),
+  list_research_memory:uiText("查找已确认研究"),
+  read_research_memory:uiText("阅读已确认研究"),
+  list_task_materials:uiText("查看本次资料"),
+  read_task_material:uiText("阅读本次资料"),
+  query_financial_data:uiText("查询财务快照"),
+  calculate_research_metric:uiText("核算研究指标"),
+  ReadWorkingNote:uiText("阅读工作底稿"),
+  discover_source_tools:uiText("查找可用资料入口"),
+  get_research_method:uiText("查阅研究方法"),
+  browse_context:uiText("查阅会话记录"),
 };
 export function sourceLabel(name?:string){
   return name && Object.hasOwn(sourceLabels,name) ? sourceLabels[name] : undefined;
@@ -111,12 +112,12 @@ export const generation=(e:Event)=>e.kind==='stage'&&e.event==='generation';
 const ended=(e:Event)=>['completed','failed','withdrawn'].includes(e.status||'');
 const valid=(e:Event)=>!!e.run_id&&!!e.call_id&&Number.isSafeInteger(e.sequence)&&(e.sequence??0)>0;
 const stages:Record<string,string>={
-  connecting:'正在连接模型服务',accepted:'模型服务已接收请求',generating:'正在等待公开输出',
-  writing:'正在生成回答',tool:'模型正在准备调用工具',completed:'本次模型响应已结束',
-  failed:'模型请求失败',withdrawn:'预览已撤回',
+  connecting:uiText("正在连接模型服务"),accepted:uiText("模型服务已接收请求"),generating:uiText("正在等待公开输出"),
+  writing:uiText("正在生成回答"),tool:uiText("模型正在准备调用工具"),completed:uiText("本次模型响应已结束"),
+  failed:uiText("模型请求失败"),withdrawn:uiText("预览已撤回"),
 };
 export function stageLabel(e:Event){
-  return stages[e.status||'']||'正在同步模型进度';
+  return stages[e.status||'']||uiText("正在同步模型进度");
 }
 
 // A snapshot replaces the whole previous one. Never merge text fields, including
@@ -165,8 +166,8 @@ export function failureInfo(events:Event[]){
   const generic=/原生checkpoint|工具、权限或上下文容量/i.test(last?.objective||'');
   const summary=detail?.objective||last?.objective;
   const message=summary&&!/原生checkpoint|工具、权限或上下文容量/i.test(summary)?summary:
-    failed?'模型请求失败，未取得完整回答。旧记录没有更具体的失败原因。':
-    generic?'本轮已停止，记录中没有更具体的失败原因。':last?.objective;
+    failed?uiText("模型请求失败，未取得完整回答。旧记录没有更具体的失败原因。"):
+    generic?uiText("本轮已停止，记录中没有更具体的失败原因。"):last?.objective;
   const ms=(detail?elapsed(detail):'')|| (failed?elapsed(failed):'');
   return {message,code:detail?.error_code,phase:detail?.error_phase,http:detail?.http_status_code,at:last?.recorded_at||detail?.recorded_at,estimated:(last||detail)?.estimated_time,duration:ms};
 }

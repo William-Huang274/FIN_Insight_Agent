@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useId,useRef,type ReactNode} from 'react';
 import {X} from 'lucide-react';
 import './reading.css';
@@ -23,7 +24,7 @@ export function ReadingDialog({title,caption,onClose,children}:{
     onClick={e=>{if(e.target===ref.current)onClose();}}>
     <div className="read-frame">
       <header className="read-head"><div><small>{caption}</small><h2 id={heading}>{title}</h2></div>
-        <button type="button" onClick={onClose} aria-label="关闭，返回阅读"><X size={18}/><span>返回阅读</span></button>
+        <button type="button" onClick={onClose} aria-label={uiText("关闭，返回阅读")}><X size={18}/><span>{uiText("返回阅读")}</span></button>
       </header>
       {children}
     </div>

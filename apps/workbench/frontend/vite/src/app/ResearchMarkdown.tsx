@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import { Children, cloneElement, isValidElement, useState, type ComponentProps, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import gfm from 'remark-gfm';
@@ -89,7 +90,7 @@ export function ReadingLink({
         target="_blank"
         rel="noopener noreferrer"
       >
-        {label || '查看来源'}
+        {label || uiText("查看来源")}
       </a>
       {trailing}
       {ids.length > 0 && (
@@ -97,7 +98,7 @@ export function ReadingLink({
           <button
             type="button"
             className="reading-id"
-            aria-label="查看来源编号"
+            aria-label={uiText("查看来源编号")}
             aria-expanded={show}
             title={detail}
             onClick={() => set(!show)}
@@ -125,7 +126,7 @@ export default function ResearchMarkdown({
       remarkPlugins={[cjk, ...(remarkPlugins ?? [])]}
       components={{
         a: ReadingLink,
-        img: ({ alt }) => <span>{alt || '图片未自动加载'}</span>,
+        img: ({ alt }) => <span>{alt || uiText("图片未自动加载")}</span>,
         table: ({ children }) => (
           <div className="fs-report-table" tabIndex={0}>
             <table>{children}</table>
@@ -148,7 +149,7 @@ export function ReadableCopy({ text }: { text: string }) {
     <>
       {format && (
         <button type="button" className="reading-switch" aria-pressed={raw} onClick={() => set(!raw)}>
-          {raw ? '返回排版阅读' : '查看逐字原文'}
+          {raw ? uiText("返回排版阅读") : uiText("查看逐字原文")}
         </button>
       )}
       {format && !raw ? (

@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import React, { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Decimal from "decimal.js";
 import { Check, FunctionSquare, X } from "lucide-react";
@@ -291,7 +292,7 @@ export const Grid = forwardRef<GridActions, Props>(function Grid({
 
   return <>
     <div className="fsx-formula">
-      <input key={rangeName(selected)} aria-label="名称框" title="输入 A1 或 A1:C8 并按 Enter 定位" className="fsx-address"
+      <input key={rangeName(selected)} aria-label={uiText("名称框")} title={uiText("输入 A1 或 A1:C8 并按 Enter 定位")} className="fsx-address"
         defaultValue={rangeName(selected)} onFocus={e => e.target.select()}
         onBlur={e => { e.currentTarget.value = rangeName(selected); }}
         onKeyDown={e => {
@@ -299,23 +300,23 @@ export const Grid = forwardRef<GridActions, Props>(function Grid({
           if (e.key !== "Enter") return;
           e.preventDefault();
           const target = parseRange(e.currentTarget.value);
-          if (!target) { notify("请输入有效地址，如 B2 或 A1:C8"); return; }
+          if (!target) { notify(uiText("请输入有效地址，如 B2 或 A1:C8")); return; }
           const b = bounds(target);
           if (b.bottom >= sheet.rows || b.right >= sheet.cols) {
-            if (readOnly) { notify("只读版本的选区超出当前工作表"); return; }
+            if (readOnly) { notify(uiText("只读版本的选区超出当前工作表")); return; }
             onGrow(b.bottom, b.right);
           }
           select(target);
         }} />
-      <button type="button" aria-label="公式与函数" title="公式与函数" onClick={onFunction}><FunctionSquare size={16} /></button>
-      <input ref={bar} aria-label="公式栏" className="fsx-formula-input" placeholder={readOnly ? "只读" : "输入数值、文字或 =SUM(B2:B8)"} readOnly={readOnly}
+      <button type="button" aria-label={uiText("公式与函数")} title={uiText("公式与函数")} onClick={onFunction}><FunctionSquare size={16} /></button>
+      <input ref={bar} aria-label={uiText("公式栏")} className="fsx-formula-input" placeholder={readOnly ? uiText("只读") : uiText("输入数值、文字或 =SUM(B2:B8)")} readOnly={readOnly}
         value={draft?.text ?? raw} maxLength={LIMIT.text}
         onFocus={() => { if (!readOnly) update({ mode: "bar", text: pending.current?.text ?? raw }); }}
         onChange={e => update({ mode: "bar", text: e.target.value })} onKeyDown={keyDown}
         onBlur={() => { if (pending.current?.mode === "bar") finish(); }} />
       {draft && <>
-        <button type="button" aria-label="取消编辑" title="取消编辑 (Esc)" onMouseDown={e => e.preventDefault()} onClick={() => { finish(false); focus(); }}><X size={15} /></button>
-        <button type="button" aria-label="确认输入" title="确认输入 (Enter)" onMouseDown={e => e.preventDefault()} onClick={() => { finish(); focus(); }}><Check size={15} /></button>
+        <button type="button" aria-label={uiText("取消编辑")} title={uiText("取消编辑 (Esc)")} onMouseDown={e => e.preventDefault()} onClick={() => { finish(false); focus(); }}><X size={15} /></button>
+        <button type="button" aria-label={uiText("确认输入")} title={uiText("确认输入 (Enter)")} onMouseDown={e => e.preventDefault()} onClick={() => { finish(); focus(); }}><Check size={15} /></button>
       </>}
     </div>
     <div className="fsx-viewport" ref={scroller} onScroll={measure}>
@@ -323,13 +324,13 @@ export const Grid = forwardRef<GridActions, Props>(function Grid({
         aria-readonly={readOnly} style={{ width: xs[sheet.cols] + rowLabel }}>
         <colgroup><col style={{ width: rowLabel }} />{cols.map(col => <col key={col.key} style={{ width: col.size }} />)}</colgroup>
         <thead><tr style={{ height: colLabel }}>
-          <th className="fsx-corner" title="选中已用范围" onClick={() => select(region(used(sheet)))}><span /></th>
+          <th className="fsx-corner" title={uiText("选中已用范围")} onClick={() => select(region(used(sheet)))}><span /></th>
           {cols.map(({ index: c, size, key }) => c < 0 ? <th key={key} aria-hidden /> :
             <th key={c} scope="col" data-col={columnName(c)} className={c >= box.left && c <= box.right ? "is-selected" : ""}
               style={c < frozenX ? { left: xs[c] + rowLabel, zIndex: 8 } : undefined}
               onClick={() => select({ anchor: { c, r: 0 }, focus: { c, r: sheet.rows - 1 } })}>
               {columnName(c)}
-              {!readOnly && <span className="fsx-resize-col" title="拖动调宽，双击适应内容" onPointerDown={e => resize(e, "c", c, size)}
+              {!readOnly && <span className="fsx-resize-col" title={uiText("拖动调宽，双击适应内容")} onPointerDown={e => resize(e, "c", c, size)}
                 onClick={e => e.stopPropagation()} onDoubleClick={() => fitColumn(c)} />}
             </th>)}
         </tr></thead>
@@ -341,7 +342,7 @@ export const Grid = forwardRef<GridActions, Props>(function Grid({
                 style={r < frozenY ? { top: ys[r] + colLabel, zIndex: 7 } : undefined}
                 onClick={() => select({ anchor: { r, c: 0 }, focus: { r, c: sheet.cols - 1 } })}>
                 {r + 1}
-                {!readOnly && <span className="fsx-resize-row" title="拖动调整行高" onPointerDown={e => resize(e, "r", r, height)} onClick={e => e.stopPropagation()} />}
+                {!readOnly && <span className="fsx-resize-row" title={uiText("拖动调整行高")} onPointerDown={e => resize(e, "r", r, height)} onClick={e => e.stopPropagation()} />}
               </th>
               {cols.map(({ index: c, key: colKey }) => {
                 if (c < 0) return <td key={colKey} aria-hidden />;
@@ -373,7 +374,7 @@ export const Grid = forwardRef<GridActions, Props>(function Grid({
                     onMenu(p);
                   }}>
                   <div className="fsx-cell" style={{ height: height - 1, lineHeight: (height - 1) + "px" }}>{text}</div>
-                  {cursor && <input ref={input} className="fsx-direct" aria-label={"编辑 " + label} readOnly={readOnly}
+                  {cursor && <input ref={input} className="fsx-direct" aria-label={(uiText("编辑") + " ") + label} readOnly={readOnly}
                     maxLength={LIMIT.text} value={editing ? draft.text : ""} autoComplete="off" spellCheck={false}
                     onBlur={() => { if (pending.current?.mode === "inline") finish(); }}
                     onChange={e => update({ mode: "inline", text: e.target.value })} onKeyDown={keyDown}
@@ -381,7 +382,7 @@ export const Grid = forwardRef<GridActions, Props>(function Grid({
                     onCopy={e => { if (!pending.current) onCopy(e); }}
                     onPaste={e => { if (!pending.current && !readOnly) onPaste(e); }} />}
                   {!readOnly && !draft && r === box.bottom && c === box.right &&
-                    <span className="fsx-fill" title="向右或向下拖动填充公式" onPointerDown={e => start(e, p, true)} />}
+                    <span className="fsx-fill" title={uiText("向右或向下拖动填充公式")} onPointerDown={e => start(e, p, true)} />}
                 </td>;
               })}
             </tr>)}

@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import { useState, useEffect, useRef } from 'react';
 import { assetRequest } from '../api/assetWorkspace';
 import { failure } from '../api/projectWork';
@@ -40,30 +41,30 @@ export type Filters = Record<string, string[]>;
 type Options = Filters & { counts?: Record<string, number> };
 type Page = { rows: Card[]; total: number };
 export const names: Record<string, string> = {
-  sec: 'SEC 披露',
-  reported: '其他披露',
-  industry: '行业指标',
-  external: '第三方财务',
-  market: '第三方行情',
-  fx: '第三方汇率',
-  holding: '机构持仓',
-  counterparty: '交易对手指标',
-  macro: '宏观指标',
-  review: '待核观察',
-  table: '原文表格',
-  derived: '公开库计算',
-  formula: '项目公式',
-  assumption: '项目假设',
-  pending: '待复核',
-  instant: '时点',
-  M9: '前三季累计',
-  H1: '上半年累计',
-  FY: '全年',
-  other: '其他期间',
-  unknown: '未核定',
-  '?': '未核定',
-  yes: '允许按项目字段复用',
-  no: '限制复用',
+  sec: uiText("SEC 披露"),
+  reported: uiText("其他披露"),
+  industry: uiText("行业指标"),
+  external: uiText("第三方财务"),
+  market: uiText("第三方行情"),
+  fx: uiText("第三方汇率"),
+  holding: uiText("机构持仓"),
+  counterparty: uiText("交易对手指标"),
+  macro: uiText("宏观指标"),
+  review: uiText("待核观察"),
+  table: uiText("原文表格"),
+  derived: uiText("公开库计算"),
+  formula: uiText("项目公式"),
+  assumption: uiText("项目假设"),
+  pending: uiText("待复核"),
+  instant: uiText("时点"),
+  M9: uiText("前三季累计"),
+  H1: uiText("上半年累计"),
+  FY: uiText("全年"),
+  other: uiText("其他期间"),
+  unknown: uiText("未核定"),
+  '?': uiText("未核定"),
+  yes: uiText("允许按项目字段复用"),
+  no: uiText("限制复用"),
 };
 export const period = (x: Partial<Card>) =>
   [
@@ -90,15 +91,15 @@ export function between(f: Filters, v: string | undefined, a: string, b: string)
   return (!f[a]?.length || (!!v && v >= f[a][0])) && (!f[b]?.length || (!!v && v <= f[b][0]));
 }
 const titles: Record<string, string> = {
-  issuer: '公司或主体',
-  sector: '行业',
-  kind: '来源与类型',
-  fy: '归属财年',
-  fp: '财务期间',
-  account: '科目分类',
-  topic: '具体科目',
-  form: '文件类型',
-  reuse: '项目复用权限',
+  issuer: uiText("公司或主体"),
+  sector: uiText("行业"),
+  kind: uiText("来源与类型"),
+  fy: uiText("归属财年"),
+  fp: uiText("财务期间"),
+  account: uiText("科目分类"),
+  topic: uiText("具体科目"),
+  form: uiText("文件类型"),
+  reuse: uiText("项目复用权限"),
 };
 function Facet({
   label,
@@ -141,8 +142,8 @@ function Facet({
       <div>
         {values.length > 10 && (
           <input
-            aria-label={'查找' + label}
-            placeholder={'查找' + label}
+            aria-label={uiText("查找") + label}
+            placeholder={uiText("查找") + label}
             value={term}
             onChange={(e) => set(e.target.value)}
           />
@@ -157,9 +158,9 @@ function Facet({
             {names[v] || v}
           </label>
         ))}
-        {list.length > limit && <button onClick={() => more(limit + 100)}>更多</button>}
-        <button onClick={() => change([])}>清除此项</button>
-        <button onClick={(e) => (e.currentTarget.closest('details')!.open = false)}>完成</button>
+        {list.length > limit && <button onClick={() => more(limit + 100)}>{uiText("更多")}</button>}
+        <button onClick={() => change([])}>{uiText("清除此项")}</button>
+        <button onClick={(e) => (e.currentTarget.closest('details')!.open = false)}>{uiText("完成")}</button>
       </div>
     </details>
   );
@@ -278,25 +279,25 @@ export function Controls({
   return (
     <div className="dc-tools">
       <div className="dc-bar">
-        <select aria-label="查询范围" value={scope} onChange={(e) => setScope(e.target.value)}>
-          <option value="all">全库与本项目</option>
-          <option value="public">仅公共库</option>
-          <option value="project">仅本项目</option>
+        <select aria-label={uiText("查询范围")} value={scope} onChange={(e) => setScope(e.target.value)}>
+          <option value="all">{uiText("全库与本项目")}</option>
+          <option value="public">{uiText("仅公共库")}</option>
+          <option value="project">{uiText("仅本项目")}</option>
         </select>
         <label>
           <Search />
           <input
             type="search"
             maxLength={160}
-            aria-label="搜索全库"
-            placeholder="搜索公司、科目、指标或表格内容"
+            aria-label={uiText("搜索全库")}
+            placeholder={uiText("搜索公司、科目、指标或表格内容")}
             value={q}
             onChange={(e) => find(e.target.value)}
           />
         </label>
         <button aria-expanded={open} onClick={() => show(!open)}>
           <SlidersHorizontal />
-          {open ? '收起筛选' : '展开筛选'}
+          {open ? uiText("收起筛选") : uiText("展开筛选")}
         </button>
         <button
           onClick={() => {
@@ -304,9 +305,7 @@ export function Controls({
             find('');
             setScope('all');
           }}
-        >
-          重置
-        </button>
+        >{uiText("重置")}</button>
       </div>
       {open && (
         <>
@@ -329,10 +328,10 @@ export function Controls({
           </div>
           <div className="dc-dates">
             {Object.entries({
-              from_date: '期末起',
-              to_date: '期末止',
-              published_from: '披露或可用日起',
-              published_to: '披露或可用日止',
+              from_date: uiText("期末起"),
+              to_date: uiText("期末止"),
+              published_from: uiText("披露或可用日起"),
+              published_to: uiText("披露或可用日止"),
             }).map(([k, label]) => (
               <label key={k}>
                 {label}
@@ -361,10 +360,10 @@ export function Controls({
               {titles[k] ||
                 (
                   {
-                    from_date: '期末起',
-                    to_date: '期末止',
-                    published_from: '披露起',
-                    published_to: '披露止',
+                    from_date: uiText("期末起"),
+                    to_date: uiText("期末止"),
+                    published_from: uiText("披露起"),
+                    published_to: uiText("披露止"),
                   } as Record<string, string>
                 )[k]}{' '}
               · {names[v] || v} ×
@@ -372,7 +371,7 @@ export function Controls({
           )),
         )}
       </div>
-      {f.reuse?.length > 0 && <small>复用权限仅适用于本项目已登记的字段。</small>}
+      {f.reuse?.length > 0 && <small>{uiText("复用权限仅适用于本项目已登记的字段。")}</small>}
     </div>
   );
 }
@@ -388,23 +387,23 @@ export function PublicList({
   if (!s.visible) return null;
   return (
     <>
-      <h3>公共库 {s.page?.total.toLocaleString()}</h3>
-      {s.loading && <small>正在查询公开记录…</small>}
-      {s.error && <p role="alert">{s.error} 可继续查看项目字段。</p>}
+      <h3>{uiText("公共库") + " "}{s.page?.total.toLocaleString()}</h3>
+      {s.loading && <small>{uiText("正在查询公开记录…")}</small>}
+      {s.error && <p role="alert">{s.error}{" " + uiText("可继续查看项目字段。")}</p>}
       {s.page && (
         <>
           <small>
             {s.page.total
               ? String(s.offset + 1) + '–' + (s.offset + s.page.rows.length)
-              : '没有匹配的公开记录'}
+              : uiText("没有匹配的公开记录")}
           </small>
           {s.page.total > 40 && (
             <div className="dc-bar">
-              <button aria-label="向前翻页" disabled={!s.offset} onClick={() => s.move(s.offset - 40)}>
+              <button aria-label={uiText("向前翻页")} disabled={!s.offset} onClick={() => s.move(s.offset - 40)}>
                 ←
               </button>
               <button
-                aria-label="向后翻页"
+                aria-label={uiText("向后翻页")}
                 disabled={s.offset + 40 >= s.page.total}
                 onClick={() => s.move(s.offset + 40)}
               >
@@ -418,8 +417,7 @@ export function PublicList({
                 {x.issuer} · {names[x.kind]}
               </small>
               {x.kind === 'table' ? (
-                <span className="dc-excerpt" title={x.title}>
-                  表内节选　{x.title}
+                <span className="dc-excerpt" title={x.title}>{uiText("表内节选") + " "}{x.title}
                 </span>
               ) : (
                 <b>{x.title}</b>
@@ -435,18 +433,14 @@ export function PublicList({
                 e.currentTarget.closest('aside')?.scrollTo(0, 0);
                 s.move(s.offset - 40);
               }}
-            >
-              上一页
-            </button>
+            >{uiText("上一页")}</button>
             <button
               disabled={s.offset + 40 >= s.page.total}
               onClick={(e) => {
                 e.currentTarget.closest('aside')?.scrollTo(0, 0);
                 s.move(s.offset + 40);
               }}
-            >
-              下一页
-            </button>
+            >{uiText("下一页")}</button>
           </div>
         </>
       )}
@@ -469,7 +463,7 @@ function Grid({ row }: { row: Edition }) {
     [];
   return (
     <>
-      <p>表内数字待核。请对照表头、单位、脚注和各列期间。</p>
+      <p>{uiText("表内数字待核。请对照表头、单位、脚注和各列期间。")}</p>
       <div className="dc-table">
         <table>
           <tbody>
@@ -532,13 +526,13 @@ export function PublicDetail({
     };
   }, [base, id, seq, edition]);
   const r = data?.versions[index];
-  if (!r || !data) return <p>{error || '正在读取公开记录…'}</p>;
+  if (!r || !data) return <p>{error || uiText("正在读取公开记录…")}</p>;
   return (
     <>
       <small>
         {names[r.kind]} · {r.issuer}
       </small>
-      <h2>{r.kind === 'table' ? r.document || r.form || '披露原表' : r.title}</h2>
+      <h2>{r.kind === 'table' ? r.document || r.form || uiText("披露原表") : r.title}</h2>
       {r.value && (
         <div className="ff-result">
           <strong>{amount(r)}</strong>
@@ -548,58 +542,54 @@ export function PublicDetail({
       <dl className="dc-meta">
         <dt>
           {['derived', 'market', 'fx', 'macro'].includes(r.kind)
-            ? '可用日期'
+            ? uiText("可用日期")
             : ['counterparty', 'review'].includes(r.kind)
-              ? '披露或可用日'
-              : '披露日期'}
+              ? uiText("披露或可用日")
+              : uiText("披露日期")}
         </dt>
-        <dd>{r.day || '未核定'}</dd>
-        <dt>{['market', 'fx'].includes(r.kind) ? '交易日' : '归属期间'}</dt>
+        <dd>{r.day || uiText("未核定")}</dd>
+        <dt>{['market', 'fx'].includes(r.kind) ? uiText("交易日") : uiText("归属期间")}</dt>
         <dd>
           {period({ ...r, fy: r.fy || data.summary.fy, fp: r.fp || data.summary.fp }) ||
-            (r.kind === 'table' ? '请查原表各列' : '未核定')}
+            (r.kind === 'table' ? uiText("请查原表各列") : uiText("未核定"))}
           {!data.summary.fy && ['sec', 'reported', 'derived', 'external'].includes(r.kind)
-            ? ' · 财年未核定'
+            ? (" " + uiText("· 财年未核定"))
             : ''}
         </dd>
-        <dt>来源文件</dt>
+        <dt>{uiText("来源文件")}</dt>
         <dd>
           {r.url ? (
             <a href={r.url} target="_blank" rel="noreferrer">
-              {r.kind === 'table' ? '查看原件' : r.document} ↗
+              {r.kind === 'table' ? uiText("查看原件") : r.document} ↗
             </a>
           ) : (
             r.document
           )}{' '}
           {r.original && (
-            <a href={r.original} target="_blank" rel="noreferrer">
-              查看存档正文 ↗
-            </a>
+            <a href={r.original} target="_blank" rel="noreferrer">{uiText("查看存档正文 ↗")}</a>
           )}
         </dd>
         {r.scope && (
           <>
-            <dt>口径</dt>
+            <dt>{uiText("口径")}</dt>
             <dd>{r.scope}</dd>
           </>
         )}
       </dl>
       {data.versions.length > 1 && (
-        <label>
-          披露数值变化
-          <select value={index} onChange={(e) => set(+e.target.value)}>
+        <label>{uiText("披露数值变化")}<select value={index} onChange={(e) => set(+e.target.value)}>
             {data.versions.map((v, i) => (
               <option key={i} value={i}>
                 {v.day} · {v.form} · {amount(v)}
               </option>
             ))}
           </select>
-          <small>同口径数值发生变化。是否属于正式重述，请核对披露文件。</small>
+          <small>{uiText("同口径数值发生变化。是否属于正式重述，请核对披露文件。")}</small>
         </label>
       )}
       {!!r.other?.length && (
         <details>
-          <summary>其他同值披露 · {r.other.length}</summary>
+          <summary>{uiText("其他同值披露 ·") + " "}{r.other.length}</summary>
           {r.other.map((v, i) => (
             <p key={i}>
               {v.day}{' '}
@@ -616,8 +606,7 @@ export function PublicDetail({
       )}
       {r.quote && <blockquote>{r.quote}</blockquote>}
       {r.expression && (
-        <p>
-          公式　<code>{r.expression}</code>
+        <p>{uiText("公式") + " "}<code>{r.expression}</code>
         </p>
       )}
       {r.inputs?.map((a, i) => (
@@ -630,9 +619,7 @@ export function PublicDetail({
             a.title + ' ' + amount(a)
           )}{' '}
           {a.url && (
-            <a href={a.url} target="_blank" rel="noreferrer">
-              来源 ↗
-            </a>
+            <a href={a.url} target="_blank" rel="noreferrer">{uiText("来源 ↗")}</a>
           )}
         </p>
       ))}

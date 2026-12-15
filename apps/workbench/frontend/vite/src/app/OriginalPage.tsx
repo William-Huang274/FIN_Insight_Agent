@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useRef,useState} from 'react'
 type Loaded={url:string;pdf:boolean;html?:string}
 // Rebuild archived markup from document elements. Only layout attributes and inline
@@ -23,10 +24,10 @@ export function OriginalPage({url,onMissing}:{url:string;onMissing?:()=>void}){
  if(!pdf&&!/html/i.test(r.headers.get('content-type')+' '+r.headers.get('content-disposition')))throw Error()
  if(!active)return;if(pdf){object=URL.createObjectURL(new Blob([blob],{type:'application/pdf'}));load({url:object,pdf:true})}
  else{const html=readingPage(await blob.text());if(active)load({url:'',pdf:false,html})}}
- read().catch(()=>{if(active){fail('当前记录没有可预览的 HTML 或 PDF 原件。');onMissing?.()}});return()=>{active=false;c.abort();if(object)URL.revokeObjectURL(object)}},[url])
+ read().catch(()=>{if(active){fail(uiText("当前记录没有可预览的 HTML 或 PDF 原件。"));onMissing?.()}});return()=>{active=false;c.abort();if(object)URL.revokeObjectURL(object)}},[url])
  function jump(){const body=frame.current?.contentDocument?.body;if(!body||!q.trim())return
  const w=document.createTreeWalker(body,NodeFilter.SHOW_TEXT),hits:Element[]=[];let n:Node|null
  while(n=w.nextNode())if(n.textContent?.toLowerCase().includes(q.trim().toLowerCase())&&n.parentElement)hits.push(n.parentElement)
  if(!hits.length){announce('没有找到');return}const i=cursor.current++%hits.length;hits[i].scrollIntoView({block:'center'});announce((i+1)+' / '+hits.length)}
- return <section className="native-original">{doc&&!doc.pdf&&<form onSubmit={e=>{e.preventDefault();jump()}}><input aria-label="查找原件内容" value={q} onChange={e=>{find(e.target.value);cursor.current=0}}/><button>查找下一处</button> {status}</form>}{error||(!doc?'正在读取原件…':doc.pdf?<iframe title="PDF 原件" src={doc.url}/>:<iframe ref={frame} sandbox="allow-same-origin" title="原件版式" onLoad={()=>{if(q)jump()}} srcDoc={doc.html}/>)}</section>
+ return <section className="native-original">{doc&&!doc.pdf&&<form onSubmit={e=>{e.preventDefault();jump()}}><input aria-label={uiText("查找原件内容")} value={q} onChange={e=>{find(e.target.value);cursor.current=0}}/><button>{uiText("查找下一处")}</button> {status}</form>}{error||(!doc?uiText("正在读取原件…"):doc.pdf?<iframe title={uiText("PDF 原件")} src={doc.url}/>:<iframe ref={frame} sandbox="allow-same-origin" title={uiText("原件版式")} onLoad={()=>{if(q)jump()}} srcDoc={doc.html}/>)}</section>
 }

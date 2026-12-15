@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import { bounds, parseRange } from './sheets/addresses';
 import type { JSONContent } from '@tiptap/core';
 import type { Content, TableSeed } from './EditorBridge';
@@ -8,33 +9,33 @@ import { parseMarkdown } from './DocumentModel';
 // No forecasts, investment ratings or invented observations are seeded by templates.
 type Pattern = {name: string; theme: ThemeName; pages: [string, string, string][]};
 export const patterns: Pattern[] = [
-  {name: '研究简报', theme: 'navy', pages: [
-    ['研究简报', '', '标明研究对象、问题及数据截止日。'],
-    ['本次判断', '最重要的变化是什么？\n这一变化会怎样影响原有判断？', '用一条有来源的事实支撑判断，并指出目前无法确认的事项。'],
-    ['关键证据', '选取同口径的历史数据，核对规模与变化率。', '从项目插入跟踪表或图表，核对来源、期间和单位。'],
-    ['下一步跟踪', '哪些信号会推翻当前判断？\n需要谁在何时核实？', '按重要性列出下一次披露前的跟踪任务。'],
+  {name: uiText("研究简报"), theme: 'navy', pages: [
+    [uiText("研究简报"), '', uiText("标明研究对象、问题及数据截止日。")],
+    [uiText("本次判断"), uiText("最重要的变化是什么？\n这一变化会怎样影响原有判断？"), uiText("用一条有来源的事实支撑判断，并指出目前无法确认的事项。")],
+    [uiText("关键证据"), uiText("选取同口径的历史数据，核对规模与变化率。"), uiText("从项目插入跟踪表或图表，核对来源、期间和单位。")],
+    [uiText("下一步跟踪"), uiText("哪些信号会推翻当前判断？\n需要谁在何时核实？"), uiText("按重要性列出下一次披露前的跟踪任务。")],
   ]},
-  {name: '财报点评', theme: 'jade', pages: [
-    ['财报点评', '', '填写公司名称、财报期间、发布日期和研究员。'],
-    ['本期业绩与预期差', '核对实际值、此前预期和上年同期的统计口径。', '如使用一致预期，请注明数据来源和取样时点。'],
-    ['增长与盈利驱动', '价格、销量和产品结构分别贡献了多少？\n毛利率与费用率变化能否持续？', '分清可持续经营变化和一次性损益。'],
-    ['现金流与资产质量', '经营现金流为何偏离利润？\n应收、存货与资本支出各有何变化？', '核对季节性、结算周期和减值。'],
-    ['预测调整与风险', '哪些假设需要修订？\n什么情况下结论会改变？', '分别记录原假设、新假设、变动原因与下次核查日期。'],
+  {name: uiText("财报点评"), theme: 'jade', pages: [
+    [uiText("财报点评"), '', uiText("填写公司名称、财报期间、发布日期和研究员。")],
+    [uiText("本期业绩与预期差"), uiText("核对实际值、此前预期和上年同期的统计口径。"), uiText("如使用一致预期，请注明数据来源和取样时点。")],
+    [uiText("增长与盈利驱动"), uiText("价格、销量和产品结构分别贡献了多少？\n毛利率与费用率变化能否持续？"), uiText("分清可持续经营变化和一次性损益。")],
+    [uiText("现金流与资产质量"), uiText("经营现金流为何偏离利润？\n应收、存货与资本支出各有何变化？"), uiText("核对季节性、结算周期和减值。")],
+    [uiText("预测调整与风险"), uiText("哪些假设需要修订？\n什么情况下结论会改变？"), uiText("分别记录原假设、新假设、变动原因与下次核查日期。")],
   ]},
-  {name: '行业周报', theme: 'blue', pages: [
-    ['行业周报', '', '填写行业、覆盖区间和数据截止日。'],
-    ['本周核心变化', '哪些信息改变了原有预期？\n哪些仍需核实？', '按事件发生、公开披露和市场反应的先后顺序整理。'],
-    ['高频指标跟踪', '核对本周、上周与去年同期的可比区间。', '周频数据应标明节假日、样本和统计口径变化。'],
-    ['重点公司与催化剂', '哪些公司可能受到影响？\n影响通过价格、销量还是成本传导？', '区分已披露事实和待验证推断。'],
-    ['下周观察日历', '披露或会议安排\n需要跟踪的数据与负责人', '核实日期、时区和信息来源。'],
+  {name: uiText("行业周报"), theme: 'blue', pages: [
+    [uiText("行业周报"), '', uiText("填写行业、覆盖区间和数据截止日。")],
+    [uiText("本周核心变化"), uiText("哪些信息改变了原有预期？\n哪些仍需核实？"), uiText("按事件发生、公开披露和市场反应的先后顺序整理。")],
+    [uiText("高频指标跟踪"), uiText("核对本周、上周与去年同期的可比区间。"), uiText("周频数据应标明节假日、样本和统计口径变化。")],
+    [uiText("重点公司与催化剂"), uiText("哪些公司可能受到影响？\n影响通过价格、销量还是成本传导？"), uiText("区分已披露事实和待验证推断。")],
+    [uiText("下周观察日历"), uiText("披露或会议安排\n需要跟踪的数据与负责人"), uiText("核实日期、时区和信息来源。")],
   ]},
-  {name: '内部投资建议', theme: 'umber', pages: [
-    ['内部投资建议', '', '填写研究标的、会议日期、适用范围和提案人。'],
-    ['待决事项', '希望讨论什么决策？\n哪些条件需要在决策前满足？', '明确当前持仓、约束和本次讨论范围。'],
-    ['投资逻辑与分歧', '市场预期是什么？\n我们的判断与共识差在哪里？\n最有力的反证是什么？', '列出可回查的原始依据。'],
-    ['估值与情景比较', '展示关键假设、估值方法与敏感性。', '记录估值基准日以及基准、乐观、审慎三种情景的口径。'],
-    ['风险与退出条件', '什么信号会使核心逻辑失效？\n流动性和回撤约束是什么？', '请分别标明风险、触发条件和应对预案。'],
-    ['复核与分工', '待补材料、复核人和下一次讨论日期', '会议后补充实际决议及保留意见。'],
+  {name: uiText("内部投资建议"), theme: 'umber', pages: [
+    [uiText("内部投资建议"), '', uiText("填写研究标的、会议日期、适用范围和提案人。")],
+    [uiText("待决事项"), uiText("希望讨论什么决策？\n哪些条件需要在决策前满足？"), uiText("明确当前持仓、约束和本次讨论范围。")],
+    [uiText("投资逻辑与分歧"), uiText("市场预期是什么？\n我们的判断与共识差在哪里？\n最有力的反证是什么？"), uiText("列出可回查的原始依据。")],
+    [uiText("估值与情景比较"), uiText("展示关键假设、估值方法与敏感性。"), uiText("记录估值基准日以及基准、乐观、审慎三种情景的口径。")],
+    [uiText("风险与退出条件"), uiText("什么信号会使核心逻辑失效？\n流动性和回撤约束是什么？"), uiText("请分别标明风险、触发条件和应对预案。")],
+    [uiText("复核与分工"), uiText("待补材料、复核人和下一次讨论日期"), uiText("会议后补充实际决议及保留意见。")],
   ]},
 ];
 
@@ -59,7 +60,7 @@ function columnName(index: number): string {
 
 export function tablePages(table: TableSeed): Pick<Slide, 'table' | 'tableSlice'>[] {
   const width = table.rows.reduce((max, row) => Math.max(max, row.length), 0);
-  if (!width || !table.rows.length) throw new Error('这张表没有可插入的数据。');
+  if (!width || !table.rows.length) throw new Error(uiText("这张表没有可插入的数据。"));
   const origin = table.sourceRange ? parseRange(table.sourceRange) : undefined;
   const {top, left} = origin ? bounds(origin) : {top: 0, left: 0};
   const columns = Array.from({length: width}, (_, i) => i);
@@ -200,16 +201,16 @@ export function initialDeck(data: Content, title: string): Deck {
     };
     if (raw.figure) {
       const png = imageData(raw.figure.png);
-      if (!png) throw new Error('图表数据无法读取。');
+      if (!png) throw new Error(uiText("图表数据无法读取。"));
       slide.figure = {...raw.figure, title: text(raw.figure.title), png};
     }
     if (raw.table) {
       if (!Array.isArray(raw.table.rows) || !raw.table.rows.length || !raw.table.rows.every(Array.isArray)) {
-        throw new Error('表格数据无法读取。');
+        throw new Error(uiText("表格数据无法读取。"));
       }
       slide.table = raw.table;
     }
-    if (slide.table && slide.figure) throw new Error('该页有多份素材。');
+    if (slide.table && slide.figure) throw new Error(uiText("该页有多份素材。"));
     if (slide.table || (slide.figure && ['cover', 'section'].includes(slide.layout))) slide.layout = 'evidence';
     return slide;
   });

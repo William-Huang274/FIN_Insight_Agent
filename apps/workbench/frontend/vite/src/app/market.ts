@@ -1,3 +1,4 @@
+import { displayLocale, uiText } from '../i18n/locale';
 import {useEffect,useState} from 'react';
 
 export const regions = {CN:'中国内地',HK:'中国香港',US:'美国'};
@@ -14,7 +15,7 @@ export type Quote = {
 export type Board = {benchmarks:string[];selected:string[];quotes:Quote[]};
 export const precision=(q:Quote)=>q.unit==='%'||q.region==='HK'||q.asset==='fund'||q.asset==='bond'?3:2;
 export function price(n:number|undefined, digits=2){
-  return n==null?'—':n.toLocaleString('zh-CN',{minimumFractionDigits:digits,maximumFractionDigits:digits});
+  return n==null?'—':n.toLocaleString(displayLocale,{minimumFractionDigits:digits,maximumFractionDigits:digits});
 }
 export function change(q:Quote){
   if(q.change==null)return '—';
@@ -42,7 +43,7 @@ export function useResource<T>(url:string,tick=0){
     const c=new AbortController();
     set(prev=>({...(prev.url===url?prev:initial),busy:true}));
     void fetch(url,{signal:c.signal,cache:'no-store'}).then(async r=>{
-      if(!r.ok)throw new Error('请求失败');
+      if(!r.ok)throw new Error(uiText("请求失败"));
       return await r.json() as T;
     }).then(data=>{if(c.signal.aborted)return;
       const checked=new Date();

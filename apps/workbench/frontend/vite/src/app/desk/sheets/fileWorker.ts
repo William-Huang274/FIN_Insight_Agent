@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import { exportFile, importFile } from "./spreadsheetFile";
 import type { Workbook } from "./types";
 import type { ScenarioDelivery } from "./scenarioFile";
@@ -15,7 +16,7 @@ self.onmessage = ({ data }: MessageEvent<FileRequest>) => {
     }
   } catch (error) {
     const message = error instanceof Error && /[\u4e00-\u9fff]/.test(error.message)
-      ? error.message : "工作簿格式异常，请检查文件是否损坏、加密或包含不受支持的内容";
+      ? error.message : uiText("工作簿格式异常，请检查文件是否损坏、加密或包含不受支持的内容");
     self.postMessage({ error: message });
   }
 };

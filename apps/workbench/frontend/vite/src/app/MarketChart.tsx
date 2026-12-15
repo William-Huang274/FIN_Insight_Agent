@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {AreaSeries,ColorType,createChart,LineStyle,type Time,type UTCTimestamp} from 'lightweight-charts';
 import {Tabs,TabsContent,TabsList,TabsTrigger} from '../ui/tabs';
@@ -48,11 +49,11 @@ function Plot({points,q,minutes}:{points:Point[];q:Quote;minutes:boolean}){
     chart.timeScale().fitContent();
     return ()=>chart.remove();
   },[points,zone,digits,q.unit,minutes]);
-  if(points.length<2)return <p className="mk-empty">来源未提供足够的历史点位，已保留可用报价。{!minutes&&q.asset==='bond'&&q.region==='CN'?'可切换到分时。':''}</p>;
-  return <><div className="mk-chart-caption"><span ref={caption}/><span>{minutes?(q.region==='US'?'美东时间':'北京时间'):'交易日'}</span></div>
-    <div className="mk-plot" ref={host} aria-label={q.name+'走势'}/>
-    <details className="mk-data"><summary>查看采样数据与图表署名</summary>
-      <small>TradingView Lightweight Charts™ · Copyright © 2026 TradingView, Inc. · <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a> · <a href="/assets/fin-notices.txt" target="_blank">开源说明</a></small>
+  if(points.length<2)return <p className="mk-empty">{uiText("来源未提供足够的历史点位，已保留可用报价。")}{!minutes&&q.asset==='bond'&&q.region==='CN'?uiText("可切换到分时。"):''}</p>;
+  return <><div className="mk-chart-caption"><span ref={caption}/><span>{minutes?(q.region==='US'?uiText("美东时间"):uiText("北京时间")):uiText("交易日")}</span></div>
+    <div className="mk-plot" ref={host} aria-label={q.name+uiText("走势")}/>
+    <details className="mk-data"><summary>{uiText("查看采样数据与图表署名")}</summary>
+      <small>TradingView Lightweight Charts™ · Copyright © 2026 TradingView, Inc. · <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a> · <a href="/assets/fin-notices.txt" target="_blank">{uiText("开源说明")}</a></small>
       <ol>{points.slice().reverse().map(p=><li key={p.time}>{typeof p.time==='number'?clock(p.time,zone,true):p.time}　{price(p.value,digits)} {q.unit}</li>)}</ol>
     </details></>;
 }
@@ -75,12 +76,12 @@ export default function MarketChart({q,tick}:{q:Quote;tick:number}){
   const last=points.at(-1)?.time;
   const different=minutes&&typeof last==='number'&&clock(last,q.region==='US'?'America/New_York':'Asia/Shanghai',true).slice(0,10)!==q.at?.slice(0,10);
   return <Tabs value={period} onValueChange={setPeriod}>
-    <div className="mk-chart-tools"><strong>{minutes?(intraday.data?intraday.data.interval+' 分钟 · '+intraday.data.source:'分时走势'):q.unit==='%'?'收益率走势':'价格走势'}<small>{!minutes&&q.unit!=='%'?' · 日线，按来源收盘价':''}</small></strong>
-      <TabsList aria-label="图表周期">{(['day','1','3','6'] as const).filter(k=>!dailyOnly||k!=='day').map(k=><TabsTrigger key={k} value={k}>{periods[k]}</TabsTrigger>)}</TabsList></div>
+    <div className="mk-chart-tools"><strong>{minutes?(intraday.data?intraday.data.interval+(" " + uiText("分钟 ·") + " ")+intraday.data.source:uiText("分时走势")):q.unit==='%'?uiText("收益率走势"):uiText("价格走势")}<small>{!minutes&&q.unit!=='%'?(" " + uiText("· 日线，按来源收盘价")):''}</small></strong>
+      <TabsList aria-label={uiText("图表周期")}>{(['day','1','3','6'] as const).filter(k=>!dailyOnly||k!=='day').map(k=><TabsTrigger key={k} value={k}>{periods[k]}</TabsTrigger>)}</TabsList></div>
     <TabsContent value={period}>
-      {minutes&&intraday.error&&<p className="mk-warning">分时更新失败。{intraday.data?'保留上次曲线。':'可切换到日线。'}</p>}
-      {different&&<p className="mk-warning">分时与最新报价的日期不同，请以图上时间为准。</p>}
-      {minutes&&intraday.busy&&!intraday.data?<p className="mk-empty">正在读取分时…</p>:<Plot q={q} points={points} minutes={minutes}/>}
+      {minutes&&intraday.error&&<p className="mk-warning">{uiText("分时更新失败。")}{intraday.data?uiText("保留上次曲线。"):uiText("可切换到日线。")}</p>}
+      {different&&<p className="mk-warning">{uiText("分时与最新报价的日期不同，请以图上时间为准。")}</p>}
+      {minutes&&intraday.busy&&!intraday.data?<p className="mk-empty">{uiText("正在读取分时…")}</p>:<Plot q={q} points={points} minutes={minutes}/>}
     </TabsContent>
   </Tabs>;
 }

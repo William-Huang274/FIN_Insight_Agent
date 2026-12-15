@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/locale';
 import {ReadableCopy} from './ResearchMarkdown';
 import { useEffect, useRef, useState } from 'react';
 import { assetRequest } from '../api/assetWorkspace';
@@ -88,7 +89,7 @@ export function DeskDocuments({
         (more &&
           (!page || page.sha256 !== r.sha256 || page.digest !== r.digest || page.end_offset !== offset))
       )
-        throw Error('文件版本或范围变化，请重新选择。');
+        throw Error(uiText("文件版本或范围变化，请重新选择。"));
       set(more ? { ...r, offset: 0, text: page!.text + r.text } : r);
       setDoc(doc);
     } catch (e) {
@@ -128,16 +129,14 @@ export function DeskDocuments({
   return (
     <>
       <div className="rd-row">
-        <h3>项目原件摘录</h3>
+        <h3>{uiText("项目原件摘录")}</h3>
         {!ro && (
           <button
             onClick={() => {
               warn('');
               add(true);
             }}
-          >
-            从文件摘录
-          </button>
+          >{uiText("从文件摘录")}</button>
         )}
       </div>
       {items.map((x) => (
@@ -152,8 +151,8 @@ export function DeskDocuments({
       ))}
       {adding && (
         <WorkDialog
-          title="从项目原件摘录"
-          caption="在原文中选中一段，最多 16,000 字"
+          title={uiText("从项目原件摘录")}
+          caption={uiText("在原文中选中一段，最多 16,000 字")}
           locked={busy}
           close={() => add(false)}
         >
@@ -170,9 +169,9 @@ export function DeskDocuments({
             ) : (
               <>
                 <b>{page.title}</b>
-                <button onClick={() => set(undefined)}>换文件</button>
+                <button onClick={() => set(undefined)}>{uiText("换文件")}</button>
                 <textarea
-                  aria-label="文件原文"
+                  aria-label={uiText("文件原文")}
                   rows={16}
                   readOnly
                   value={page.text}
@@ -180,8 +179,7 @@ export function DeskDocuments({
                   onSelect={mark}
                 />
                 {range && (
-                  <small role="status">
-                    已选第 {range[0] + 1} 至 {range[1]} 字 ·{' '}
+                  <small role="status">{uiText("已选第") + " "}{range[0] + 1}{" " + uiText("至") + " "}{range[1]}{" " + uiText("字 ·")}{' '}
                     {Array.from(page.text)
                       .slice(range[0], Math.min(range[1], range[0] + 80))
                       .join('')}
@@ -189,18 +187,14 @@ export function DeskDocuments({
                   </small>
                 )}
                 {page.next_offset != null && (
-                  <button onClick={() => load(doc, page.next_offset!, true)}>继续读取</button>
+                  <button onClick={() => load(doc, page.next_offset!, true)}>{uiText("继续读取")}</button>
                 )}
-                <label>
-                  摘录标题
-                  <input maxLength={160} value={title} onChange={(e) => name(e.target.value)} />
+                <label>{uiText("摘录标题")}<input maxLength={160} value={title} onChange={(e) => name(e.target.value)} />
                 </label>
                 <button
                   disabled={!title.trim() || !range || range[1] <= range[0] || range[1] - range[0] > 16000}
                   onClick={() => write(false)}
-                >
-                  保存选段（{range ? range[1] - range[0] : 0} 字）
-                </button>
+                >{uiText("保存选段（")}{range ? range[1] - range[0] : 0}{" " + uiText("字）")}</button>
               </>
             )}
             {error && <p role="alert">{error}</p>}
@@ -209,11 +203,11 @@ export function DeskDocuments({
       )}
       {id && (
         <WorkDialog
-          title={item?.title || '摘录不可用'}
+          title={item?.title || uiText("摘录不可用")}
           caption={
             item?.source_title
-              ? item.source_title + ' · 第 ' + ((item.start || 0) + 1) + ' 至 ' + item.end + ' 字'
-              : '项目原件 · 固定选段'
+              ? item.source_title + (" " + uiText("· 第") + " ") + ((item.start || 0) + 1) + (" " + uiText("至") + " ") + item.end + (" " + uiText("字"))
+              : uiText("项目原件 · 固定选段")
           }
           locked={busy}
           close={close}
@@ -222,15 +216,13 @@ export function DeskDocuments({
           <ReadableCopy text={text}/>
           {!ro && item && text && (
             <>
-              <a href={link(p, 'network', { attach: item.id, iv: String(item.revision) })}>关联到问题</a> ·{' '}
-              <a href={carry(p, { ...item, kind: 'item' })}>带入会话</a>{' '}
+              <a href={link(p, 'network', { attach: item.id, iv: String(item.revision) })}>{uiText("关联到问题")}</a> ·{' '}
+              <a href={carry(p, { ...item, kind: 'item' })}>{uiText("带入会话")}</a>{' '}
               <button
                 onClick={() => {
-                  if (confirm('移除此摘录将影响引用它的关系和后续读取。确认移除？')) void write(true);
+                  if (confirm(uiText("移除此摘录将影响引用它的关系和后续读取。确认移除？"))) void write(true);
                 }}
-              >
-                移除摘录
-              </button>
+              >{uiText("移除摘录")}</button>
             </>
           )}
         </WorkDialog>

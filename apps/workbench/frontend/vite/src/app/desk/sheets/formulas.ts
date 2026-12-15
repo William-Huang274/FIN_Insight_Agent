@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import Decimal from "decimal.js";
 import { parseAddress, refName, type Reference } from "./addresses";
 
@@ -12,17 +13,17 @@ export class FormulaError extends Error {
 }
 
 export const Fx = Decimal.clone({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
-export const limitError = () => new FormulaError("#LIMIT!", "公式过长、引用过多或嵌套太深，请拆开计算");
-export const refError = () => new FormulaError("#REF!", "引用的工作表或单元格不存在");
-const syntax = () => new FormulaError("#ERROR!", "请检查运算符、括号、参数和单元格地址");
+export const limitError = () => new FormulaError("#LIMIT!", uiText("公式过长、引用过多或嵌套太深，请拆开计算"));
+export const refError = () => new FormulaError("#REF!", uiText("引用的工作表或单元格不存在"));
+const syntax = () => new FormulaError("#ERROR!", uiText("请检查运算符、括号、参数和单元格地址"));
 const unknown = (name: string) => new FormulaError("#NAME?", "暂不支持此函数或名称 " + name);
 
 export const FUNCTIONS = {
-  SUM: "求和", AVERAGE: "平均值", AVG: "平均值", COUNT: "数值计数", COUNTA: "非空计数",
-  MIN: "最小值", MAX: "最大值", MEDIAN: "中位数", PRODUCT: "连乘", SUMPRODUCT: "对应项乘积之和",
-  IF: "按条件返回值", IFERROR: "错误时返回备用值", AND: "全部满足", OR: "任一满足", NOT: "逻辑取反",
-  ABS: "绝对值", ROUND: "四舍五入", ROUNDUP: "向远离零的方向取整", ROUNDDOWN: "向零取整",
-  SQRT: "平方根", POWER: "乘方", NPV: "等间隔期末现金流净现值",
+  SUM: uiText("求和"), AVERAGE: uiText("平均值"), AVG: uiText("平均值"), COUNT: uiText("数值计数"), COUNTA: uiText("非空计数"),
+  MIN: uiText("最小值"), MAX: uiText("最大值"), MEDIAN: uiText("中位数"), PRODUCT: uiText("连乘"), SUMPRODUCT: uiText("对应项乘积之和"),
+  IF: uiText("按条件返回值"), IFERROR: uiText("错误时返回备用值"), AND: uiText("全部满足"), OR: uiText("任一满足"), NOT: uiText("逻辑取反"),
+  ABS: uiText("绝对值"), ROUND: uiText("四舍五入"), ROUNDUP: uiText("向远离零的方向取整"), ROUNDDOWN: uiText("向零取整"),
+  SQRT: uiText("平方根"), POWER: uiText("乘方"), NPV: uiText("等间隔期末现金流净现值"),
 } as const;
 
 type Token = {

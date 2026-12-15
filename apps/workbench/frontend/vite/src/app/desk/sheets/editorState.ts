@@ -1,3 +1,4 @@
+import { uiText } from '../../../i18n/locale';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EditorProps, Selection } from "../EditorBridge";
 import { area, bounds, rangeName, single, type Region } from "./addresses";
@@ -34,9 +35,9 @@ export function useEditorState(props: EditorProps, incoming: Workbook) {
     return () => { alive.current = false; actions.current.onSelection(null); };
   }, []);
   function write(next: Workbook, selection?: Region, record = true) {
-    if (!alive.current || live.current.book !== book) throw new Error("工作簿版本已改变，请基于当前版本重试");
-    if (actions.current.readOnly) throw new Error("当前版本只读");
-    if (next.sheets.length > 24) throw new Error("每个工作簿最多保存 24 张表");
+    if (!alive.current || live.current.book !== book) throw new Error(uiText("工作簿版本已改变，请基于当前版本重试"));
+    if (actions.current.readOnly) throw new Error(uiText("当前版本只读"));
+    if (next.sheets.length > 24) throw new Error(uiText("每个工作簿最多保存 24 张表"));
     validateBook(next);
     const value = { book: next, selected: selection ?? (next.active === book.active ? live.current.selected : single()) };
     if (record) {
@@ -79,7 +80,7 @@ export function useEditorState(props: EditorProps, incoming: Workbook) {
     const revision = version.current;
     const apply = props.readOnly ? undefined : (replacement: string) => {
       if (!alive.current || version.current !== revision || live.current.book !== book) {
-        throw new Error("表格在建议生成后已变更，请重新选取需要修改的内容");
+        throw new Error(uiText("表格在建议生成后已变更，请重新选取需要修改的内容"));
       }
       const raw = replacement.replace(/^```(?:tsv|text)?\r?\n([\s\S]*?)\r?\n```\s*$/i, "$1");
       const target = bounds(selected);

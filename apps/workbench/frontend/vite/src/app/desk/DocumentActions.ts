@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/locale';
 import type { Editor, JSONContent } from '@tiptap/core';
 import { DOMParser } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
@@ -13,7 +14,7 @@ export function describeSelection(editor: Editor, latest: {current: EditorProps}
   const to = selection.empty ? selection.$from.end() : selection.to;
   const text = doc.textBetween(from, to, '\n', node => node.type.name === 'hardBreak' ? '\n' : node.attrs.alt || '');
   if (!text.trim() && !selection.empty) return null;
-  const result: Selection = {label: selection.empty ? '文稿 · 当前段落' : '文稿 · 选中内容', text};
+  const result: Selection = {label: selection.empty ? uiText("文稿 · 当前段落") : uiText("文稿 · 选中内容"), text};
   let structured = !(selection instanceof TextSelection);
   doc.nodesBetween(from, to, node => {
     if (!['paragraph', 'heading', 'text', 'hardBreak'].includes(node.type.name)) structured = true;
@@ -56,16 +57,16 @@ export async function readDocument(editor: Editor, file: File) {
     if (omitted) hint += ' 未导入 ' + omitted + ' 张图片。';
     if (warnings) hint += ' 有 ' + warnings + ' 项格式或内容转换提示，请对照原件。';
   } else {
-    if (file.size > 4 * 1024 * 1024) throw new Error('纯文本或 Markdown 文件最大 4 MiB。');
+    if (file.size > 4 * 1024 * 1024) throw new Error(uiText("纯文本或 Markdown 文件最大 4 MiB。"));
     const value = await file.text();
     if (/\.(?:md|mdown|markdown)$/i.test(file.name)) doc = parseMarkdown(value);
     else if (/\.txt$/i.test(file.name)) doc = {type: 'doc', content: value.split(/\r?\n/).map(line => ({type: 'paragraph', content: literal(line)}))};
-    else throw new Error('请选择 DOCX、Markdown 或 TXT 文件。');
+    else throw new Error(uiText("请选择 DOCX、Markdown 或 TXT 文件。"));
   }
   checkSize({doc});
   const parsed = editor.schema.nodeFromJSON(doc);
   parsed.check();
-  if (!parsed.textContent.trim() && !parsed.textBetween(0, parsed.content.size, '', '•')) throw new Error('没有找到可导入的正文。');
+  if (!parsed.textContent.trim() && !parsed.textBetween(0, parsed.content.size, '', '•')) throw new Error(uiText("没有找到可导入的正文。"));
   return {doc, hint, name: file.name, preview: parsed.textBetween(0, parsed.content.size, '\n', '【图】').slice(0, 300)};
 }
 

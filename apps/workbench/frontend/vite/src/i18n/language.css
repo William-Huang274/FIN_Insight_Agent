@@ -1,0 +1,12 @@
+.fin-frame .rd-rail footer .fin-language {
+  display:flex; align-items:center; gap:9px; padding:8px 10px;
+  width:100%; border:0; border-radius:7px; font:inherit; font-size:13px;
+  cursor:pointer; color:inherit; background:transparent; text-align:left;
+}
+.fin-frame .rd-rail footer .fin-language:hover {
+  background:color-mix(in srgb, currentColor 7%, transparent);
+}
+.fin-frame .rd-rail footer .fin-language:focus-visible { outline:2px solid #6074da }
+html:lang(en) .fin-frame .rd-rail :is(nav a, summary, button, footer a) { line-height:1.4 }
+html:lang(en) .fin-frame .rd-rail svg { flex-shrink:0 }
+html:lang(en) .fin-frame :is(.pw-toolbar,.adk-actions,.studio-tools) { flex-wrap:wrap }

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56">
+  <title>FinSight</title>
+  <rect width="56" height="56" rx="14" fill="#102e3c"/>
+  <path d="M10 20 28 11 46 20 28 29Z M10 28 28 37 46 28 M10 36 28 45 46 36" fill="none" stroke="#75e6c2" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

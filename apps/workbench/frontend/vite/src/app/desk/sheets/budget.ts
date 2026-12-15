@@ -129,7 +129,7 @@ export function numericDriver(sheet: Worksheet, key: string, calc: Calculation):
 }
 
 /** Prefer a deliberate selection, then a saved relationship or a numeric input actually used by a formula. */
-export function scenarioDraft(sheet: Worksheet, key: string, calc: Calculation): Scenario {
+export function scenarioDraft(sheet: Worksheet, key: string, calc: Calculation, prefix = "方案"): Scenario {
   const selectedOutput = isFormula(sheet.cells[key]);
   let input = numericDriver(sheet, key, calc) ? key : "";
   let otherInputs: string[] = [];
@@ -186,9 +186,10 @@ export function scenarioDraft(sheet: Worksheet, key: string, calc: Calculation):
     outputs = selectedOutput ? [key] : byInput.get(input) ?? [];
   }
   let n = sheet.scenarios.length + 1;
-  while (sheet.scenarios.some(s => s.name === "方案 " + n)) n++;
+  const name = (number: number) => prefix + " " + number;
+  while (sheet.scenarios.some(s => s.name === name(n))) n++;
   return {
-    id: uid(), name: "方案 " + n,
+    id: uid(), name: name(n),
     inputs: [input, ...otherInputs].map(cell => ({ cell, value: sheet.cells[cell]?.raw ?? "" })),
     outputs: outputs.length ? outputs : [""],
   };

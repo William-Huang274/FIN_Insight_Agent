@@ -1,4 +1,5 @@
 import { uiText } from '../i18n/locale';
+import { groupOrder } from './statementDisplay'
 import React,{useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Plus,Settings2,X,ChartColumn,ChartLine,Maximize2,Minimize2} from 'lucide-react'
@@ -116,7 +117,11 @@ function Charts({scope,legacy,original,metrics,caption,group,get,children}:{
  const current=charts.find(c=>c.id===active)||charts[charts.length-1]
  const series=current&&selectPeriod(get(current.key),current.bucket)
  const preview=draft&&selectPeriod(get(draft.key),draft.bucket)
- const options=draft?metrics.filter(k=>(caption(k)+' '+group(k)+' '+k).toLowerCase().includes(filter.trim().toLowerCase())):[]
+ const groupLabel=(key:string)=>{
+   const label=group(key)
+   return !original&&groupOrder.includes(label)?uiText(label):label
+ }
+ const options=draft?metrics.filter(k=>(caption(k)+' '+group(k)+' '+groupLabel(k)+' '+k).toLowerCase().includes(filter.trim().toLowerCase())):[]
  const command=<div className="chart-command"><button disabled={!metrics.length} onClick={()=>open(metrics[0])}><Plus size={16}/>{uiText("创建图表")}</button></div>
  const panel=current&&series?<section className={'chart-panel'+(expanded?' enlarged':'')}>
     <header><div className="chart-tabs">{charts.map(c=><button key={c.id} aria-pressed={current===c}
@@ -141,7 +146,7 @@ function Charts({scope,legacy,original,metrics,caption,group,get,children}:{
        <div className="chart-subjects">
         <input type="search" placeholder={uiText("查找科目或证券")} aria-label={uiText("搜索图表指标")} value={filter} onChange={e=>search(e.target.value)}/>
         <div>{options.map((key,i)=><React.Fragment key={key}>
-          {group(key)&&group(options[i-1])!==group(key)&&<small>{group(key)}</small>}
+          {group(key)&&group(options[i-1])!==group(key)&&<small>{groupLabel(key)}</small>}
           <button aria-pressed={draft.key===key} onClick={()=>setDraft({...draft,key,bucket:undefined})}>{caption(key)} <small>{get(key).unit}</small></button>
         </React.Fragment>)}{!options.length&&<p>{uiText("未找到匹配的指标")}</p>}</div>
        </div>

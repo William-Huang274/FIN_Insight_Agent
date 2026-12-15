@@ -76,7 +76,8 @@ function difference(value: Value, base: Value, sheet: Worksheet, key: string) {
 export function ScenarioDialog({ sheet, current, book, calc, close, readOnly, update }: Base & {
   readOnly: boolean; update: (next: Worksheet) => boolean;
 }) {
-  const [trial, set] = useState(() => scenarioDraft(sheet, current, calc));
+  const newScenario = () => scenarioDraft(sheet, current, calc, uiText("方案"));
+  const [trial, set] = useState(newScenario);
   const [step, setStep] = useState(() => defaultStep(sheet, trial.inputs[0].cell, trial.inputs[0].value));
   const [notice, setNotice] = useState("");
   const comparison = useRef<HTMLDivElement>(null);
@@ -132,7 +133,7 @@ export function ScenarioDialog({ sheet, current, book, calc, close, readOnly, up
     <div className="fsx-analysis">
       <section className="fsx-config">
         <div className="fsx-line">
-          <label>{uiText("方案")}<select value={saved?.id ?? ""} aria-label={uiText("切换方案")} onChange={e => choose(sheet.scenarios.find(s => s.id === e.target.value) ?? scenarioDraft(sheet, current, calc))}>
+          <label>{uiText("方案")}<select value={saved?.id ?? ""} aria-label={uiText("切换方案")} onChange={e => choose(sheet.scenarios.find(s => s.id === e.target.value) ?? newScenario())}>
             <option value="">{uiText("新方案")}</option>
             {sheet.scenarios.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select></label>

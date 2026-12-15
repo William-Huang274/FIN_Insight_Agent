@@ -6,11 +6,18 @@ Find a past forecast, change the review criterion mid-run, then trace a claim to
 
 [中文](README.md) · [Try it without a key](#replay-the-case) · [Install](docs/public/quickstart.en.md) · [Product tour](docs/public/tour.en.md) · [Technical report](docs/public/research-verification.en.md)
 
-[![20-second replay. An analyst reviews a revised Amazon cash forecast and follows a figure to the saved workbook.](docs/public/images/forecast-review.gif)](docs/public/images/forecast-review.mp4?raw=1)
+![20-second replay. An analyst reviews a revised Amazon cash forecast and follows a figure to the saved workbook.](docs/public/images/forecast-review.gif)
 
 **Four quarters improved. The worst shortfall estimate missed by an extra $672.5 million. Would you switch models?** [Walk through the case](examples/amazon-cash/README.en.md)
 
-[Watch the 20s MP4](docs/public/images/forecast-review.mp4?raw=1) · [View the workbook](docs/public/images/amazon-sheet.png)
+<details>
+<summary>Play the 20-second demo with playback controls</summary>
+
+https://github.com/user-attachments/assets/ec8c287b-939e-44ce-a832-6977fa26cade
+
+</details>
+
+[Download MP4](docs/public/images/forecast-review.mp4?raw=1) · [View the workbook](docs/public/images/amazon-sheet.png)
 
 ## Replay the case
 

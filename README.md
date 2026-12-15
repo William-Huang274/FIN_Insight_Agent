@@ -6,11 +6,18 @@
 
 [English](README.en.md) · [无需密钥，马上复算](#复算示例) · [安装](docs/public/quickstart.zh-CN.md) · [图文导览](docs/public/tour.zh-CN.md) · [技术报告](docs/public/research-verification.zh-CN.md)
 
-[![20 秒界面回放。Amazon 的新版预测平均误差更低，最差一季却额外低估了 6.725 亿美元。点击打开 MP4。](docs/public/images/forecast-review.gif)](docs/public/images/forecast-review.mp4?raw=1)
+![20 秒界面回放。Amazon 的新版预测平均误差更低，最差一季却额外低估了 6.725 亿美元。](docs/public/images/forecast-review.gif)
 
 **四季更准，最差一季却多低估了 6.725 亿美元的缺口。你会换模型吗？** [逐步核对这次回放](examples/amazon-cash/README.md)
 
-[20 秒回放 · MP4](docs/public/images/forecast-review.mp4?raw=1) · [对照工作簿](docs/public/images/amazon-sheet.png)
+<details>
+<summary>播放 20 秒演示，可暂停、拖动或全屏查看</summary>
+
+https://github.com/user-attachments/assets/ec8c287b-939e-44ce-a832-6977fa26cade
+
+</details>
+
+[下载 MP4](docs/public/images/forecast-review.mp4?raw=1) · [对照工作簿](docs/public/images/amazon-sheet.png)
 
 ## 复算示例
 

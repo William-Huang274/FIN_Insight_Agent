@@ -1,27 +1,37 @@
+<p align="center">
+  <img src="docs/public/images/zh-CN/finsight.svg" alt="FinSight AI 投研工作台 · 让每一次研究，成为下一次研究的起点。右图为 Amazon 七季历史预测的绝对误差。" width="100%">
+</p>
+
+<p align="center">
+  <b>简体中文</b> · <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#行业研究">行业研究</a> ·
+  <a href="#财务建模">财务建模</a> ·
+  <a href="#与-agent-协作">与 Agent 协作</a> ·
+  <a href="#研究交付">研究交付</a> ·
+  <a href="#部署与开发">部署与开发</a>
+</p>
+
 # FinSight · AI 投研工作台
 
-**A self-hosted financial research agent that checks forecasts against the formulas in your workbook.**
+**FinSight 是一款可以自托管的公司与行业研究工作台。** 把财报、研究笔记、Excel 模型、不同意见和汇报材料放在同一个项目里。你可以自己完成分析，也可以授权研究 Agent 查找旧模型、检查公式、在副本上试验，再沿着回答中的引用回到原文和单元格。
 
-从财报分析到模型复核。让 AI 找回旧预测，追到当时的公式和原文，再决定这次要不要改。
+想象一下，财报刚出，基金经理问你两件事。**上次为什么没采用新公式？这一季的数据会改变判断吗？** 在 FinSight 里，回答这两个问题可以从上次留下的模型、分歧和复核条件开始。
 
-[English](README.en.md) · [无需密钥，马上复算](#复算示例) · [安装](docs/public/quickstart.zh-CN.md) · [图文导览](docs/public/tour.zh-CN.md) · [技术报告](docs/public/research-verification.zh-CN.md)
+https://github.com/user-attachments/assets/635cb39b-b4af-4b90-8004-019e6b12ae8d
 
-![20 秒界面回放。Amazon 的新版预测平均误差更低，最差一季却额外低估了 6.725 亿美元。](docs/public/images/forecast-review.gif)
+*约 1 分钟 · 在中文工作台复核 Amazon 现金流预测，从误差表追到公式和披露编号，再把决定写进短评、导出汇报页。*
 
-**四季更准，最差一季却多低估了 6.725 亿美元的缺口。你会换模型吗？** [逐步核对这次回放](examples/amazon-cash/README.md)
+[图文导览](docs/public/tour.zh-CN.md) · [可复算案例](examples/amazon-cash/README.md) · [研究验证报告](docs/public/research-verification.zh-CN.md) · [安装手册](docs/public/quickstart.zh-CN.md) · [版本记录](https://github.com/William-Huang274/FIN_Insight_Agent/releases) · [反馈问题](https://github.com/William-Huang274/FIN_Insight_Agent/issues)
 
-<details>
-<summary>播放 20 秒演示，可暂停、拖动或全屏查看</summary>
+## 快速开始
 
-https://github.com/user-attachments/assets/ec8c287b-939e-44ce-a832-6977fa26cade
+### 先用三条命令复算一次
 
-</details>
-
-[下载 MP4](docs/public/images/forecast-review.mp4?raw=1) · [对照工作簿](docs/public/images/amazon-sheet.png)
-
-## 复算示例
-
-只需要 Git 和 Python 3.10+。克隆后用标准库即可复算，不用 Docker 或 API 密钥。
+准备 Git 和 Python 3.10 或更新版本。代码下载后，下面的回放只用 Python 标准库，离线即可运行，无需密钥和 Docker。
 
 ```sh
 git clone --depth 1 https://github.com/William-Huang274/FIN_Insight_Agent.git
@@ -29,33 +39,11 @@ cd FIN_Insight_Agent
 python examples/amazon-cash/replay.py
 ```
 
-看最后两行的 `G` 和 `G revised`。把应付账款变动的调整权重减半后，七季平均绝对误差下降了 3.2%，但对大额失误更敏感的均方根误差反而上升。
+看最后两行的 `G` 和 `G revised`。新公式在七季里有四季更准，平均绝对误差也下降了 **3.2%**。但对误差最大的那个季度，它又多错了 **6.725 亿美元**。你会把哪个版本交给负责资金安排的同事？
 
-| G 组 · 百万美元 | 原版 | 修改版 |
-| --- | ---: | ---: |
-| 平均绝对误差 MAE | 5,489.21 | 5,313.68 |
-| 均方根误差 RMSE | 8,701.60 | 8,800.70 |
-| 最差一季的绝对误差 | 21,199.50 | 21,872.00 |
+### 在浏览器里动手试
 
-**为什么这次保留原版？** 在一次真实的 DeepSeek Flash 会话里，研究员让助手自己找工作簿，随后补充“如果最怕低估资金缺口呢？” 助手核对了最差一季，建议保留原版。若只看平均偏差，修改版仍值得继续试。
-
-[![同值线索定位 v1 工作簿。实际值 N5、原版 N7 和修改版 N9 可以逐一核对。](docs/public/images/workbook-proof.png)](docs/public/research-verification.zh-CN.md)
-
-本例用 13 季预先整理的公开数据，评估其中七季。Agent 读取了已有工作簿。数字匹配只帮助定位，需再核对单位、期间和公式。历史回放不能证明未来表现。[公开输入与申报编号](examples/amazon-cash/quarters.csv) · [计算脚本](examples/amazon-cash/replay.py) · [失败记录和限制](docs/public/research-verification.zh-CN.md)
-
-## 没有模型，怎样开始覆盖一个行业？
-
-> 明天周会要回答一个问题。客户增加了 TPU 采购，能证明原来的 GPU 任务迁走了吗？
-
-先把“新增算力用在哪里”和“原有负载有没有迁移”分开。在项目中保存两份披露的日期、出处和不同解释。把判断写进一页简报，再写下什么证据会让你改变观点。下次公告到来，打开原来的分歧继续核查。
-
-[![工作台里的周会汇报。把计划上限和签约容量并列展示，避免重复计算。](docs/public/images/brief-deck.jpg)](docs/public/tour.zh-CN.md#行业周会)
-
-[从接任务到交付的图文导览](docs/public/tour.zh-CN.md) · [工作簿与 Excel](docs/public/analyst-sheets.zh-CN.md) · [文稿、图表和 PowerPoint](docs/public/analyst-workspace.zh-CN.md)
-
-## 在本机打开工作台
-
-首次安装需 Docker Compose。已有安装保留密钥、数据库和配置，跳过初始化。[安装前检查与排错](docs/public/quickstart.zh-CN.md)
+首次安装时，准备好 Docker Compose，在仓库根目录运行下面的命令。已有部署请保留原有配置、密钥和数据，跳过初始化。构建之前建议给代码和 Docker 数据所在的盘各留至少 12 GB 空间。[检查磁盘、端口和网络](docs/public/quickstart.zh-CN.md#启动工作台)
 
 ```sh
 python scripts/deployment/preflight.py
@@ -63,16 +51,200 @@ python scripts/deployment/initialize.py
 docker compose up -d --build --wait
 ```
 
-打开[本机项目页](http://127.0.0.1:8765/workspace/projects)，选择 **开始研究 · 示例和运行设置 → 打开 Amazon 示例**。在工作簿里检查第 7、9 行公式和第 18、19 行指标。无需连接模型。
+打开 [本机工作台](http://127.0.0.1:8765/workspace/projects?lang=zh-CN)，展开 **开始研究 · 示例和运行设置**，点击 **打开 Amazon 示例**。首次打开会创建一份个人工作簿。查看模型、改公式、复算和编辑文稿都可以先不接模型 API。
 
-| 要做的事 | 要准备什么 |
+![项目首页的 Amazon 公开示例入口，可直接创建个人工作簿](docs/public/images/zh-CN/setup.jpg)
+
+侧栏底部可切换 **English / 简体中文**。切换前先保存正在编辑的内容。语言偏好保存在当前浏览器，原始资料、项目标题和研究记录会保留原文。
+
+| 你手头的任务 | 建议从这里开始 | 最后留下什么 |
+| --- | --- | --- |
+| 刚开始覆盖 AI 行业 | [梳理订单和实际部署的区别](#行业研究) | 研究对象、资料、反方意见和下一次要查的事 |
+| 已有 Excel 模型 | [检查公式和预测误差](#财务建模) | 原版、试算副本、七季对照和取舍依据 |
+| 想让 Agent 接手部分工作 | [让它自己找工作簿](#与-agent-协作) | 可回看的操作、来源、版本和待核事项 |
+| 明早就要开会 | [准备一页短评和汇报材料](#研究交付) | 可编辑的文档、表格、幻灯片和交付清单 |
+
+> 两段视频都录自运行中的工作台。Amazon 工作簿随仓库提供。为演示而整理的研究记录、任务和汇报页没有预装。下文的算力采购和利用率案例使用虚构的教学情景。
+
+## 行业研究
+
+### 从一句提问开始建立覆盖
+
+> 客户追加了 TPU 订单，能否据此推断它正在减少 GPU 用量？
+
+在 **我的研究** 里把客户、供应商和技术路线关联起来。项目首页同时显示正在推进的工作和最近产出。即使刚开始覆盖这个行业，手里还没有财务模型，也可以先写下要判断的事。
+
+![AI 基础设施项目的当前工作、研究笔记、测算表和周会材料](docs/public/images/zh-CN/sector-home.jpg)
+
+进入 **工作计划**，把问题拆成三个能完成的动作。先查公告中的采购上限，再核对合同究竟承诺了多少，最后找客户说明实际部署了哪些工作负载。把要交给谁、截止时间和交付要求一起写进任务，周会前就能看到还缺哪一步。
+
+![工作计划中的 TPU 订单专题，任务步骤和相关成果放在一起](docs/public/images/zh-CN/sector-work.jpg)
+
+### 让一条证据只回答它能回答的问题
+
+在知识库里并排查看公开原文和项目文件，保留发布日、版本和相关段落。可以给归档材料补上用途和标签。下次看到一份很久以前存下的合同，能直接知道当时要核对的是交付时间、采购承诺，还是付款条件。
+
+| 拿到的材料 | 可以支持的说法 | 还得再问一句 |
+| --- | --- | --- |
+| 扩建计划 | 客户给出了采购或容量上限 | 分几年落地？ |
+| 采购合同 | 双方已经约定一定规模的供给 | 这笔订单是否已经包含在计划里？ |
+| 部署说明 | 某项业务已开始使用 TPU | 这是新增任务，还是从 GPU 迁来的存量任务？ |
+
+把“合同可能已计入原先的上限”单独保存。它既能关联到任务，也能关联到研究对象。下一位接手的人能看到为什么两个数字暂时不能相加。
+
+![一条待核判断保留了可能重复计算的原因，并关联技术主题和任务](docs/public/images/zh-CN/sector-claim.jpg)
+
+### 让下次跟踪有明确的起点
+
+一页周报可以只给出一个判断。客户扩大了可用算力的选择范围，现有证据还无法确认存量任务迁移。下次要找的是**同一客户、同一任务、同一期间**的用量变化。把这个条件留在 **跟踪与复盘** 中，新披露出现后再回来确认或修订。
+
+![在演示文稿中对照计划、合同和实际部署各自可以证明的内容](docs/public/images/zh-CN/sector-deck.jpg)
+
+[项目资料与归档](docs/public/project-work.zh-CN.md) · [研究记忆和历史范围](docs/public/research-history.zh-CN.md) · [持续研究与跟踪](docs/public/ongoing-research.zh-CN.md)
+
+## 财务建模
+
+### 从已有的 Excel 工作簿继续
+
+把工作簿导入项目，或从模型库打开此前保存的版本。对准备调整的模型先保留原版，再在副本里改假设。试算、图表和复核围绕同一组单元格展开。复杂 Excel 文件建议先按[兼容性说明](docs/public/analyst-sheets.zh-CN.md)核对工作表、公式和导出结果。
+
+![Amazon 模型库显示可继续编辑的现金流工作簿](docs/public/images/zh-CN/models.jpg)
+
+要给模型找输入时，可以在已接入的财务数据库里切换公司、报表、期间和金额单位，做同业对比或创建图表。注意现金流量表里的半年累计与第二季度单季可能同日截止。用数前先检查期间、币种、单位和来源。[财务字段与公式](docs/public/financial-fields.zh-CN.md) · [跨期计算](docs/public/period-analysis.zh-CN.md)
+
+### 一分钟看懂模型里改了什么
+
+打开示例中 `Cash` 表的第 9 行，选中 `N9`。原版 G 把应付账款变化的调整项全部计入预测，修改版只计一半。先读公式，再沿着引用看它用了哪些历史季度。
+
+![Cash 工作表中的原版、修改版和误差区，选中最后一期的修改版预测 N9](docs/public/images/zh-CN/formula.jpg)
+
+右侧的公式检查器会列出直接引用和来源输入。沿着 `N9` 往回看，能发现属于不同季度的投入数据。判断它是否适合预测时，首先要确认预测当天能看到哪些数据。
+
+![N9 的公式引用和跨季输入，含每个来源的单位和披露标识](docs/public/images/zh-CN/trace.jpg)
+
+再看 `N5`。2026 年第三季度经营现金流为 42,422，现金购置支出为 77,259，单位均为百万美元。两者相减得到 **−34,837**。这是 Amazon 集团层面的历史现金差额，不能据此单独推断 AI 项目的收益率。
+
+![N5 由 N2 减 N3 算出，两个输入都带有 2026Q3 和原始披露编号](docs/public/images/zh-CN/filing.jpg)
+
+### 假设变了，结论会翻过来吗
+
+同样的方法可以用来检查业务假设。下面这段录屏只改一个条件，把算力项目的可计费利用率从 68% 分别调到 50% 和 80%，同时查看收入与现金余量。
+
+https://github.com/user-attachments/assets/c2a3b367-d5c8-4adf-a815-9a52a7e10706
+
+*约 22 秒 · 查看跨表试算、展开变动明细，再切换观察指标。*
+
+教学模型中，利用率提高到 80% 时，现金差额从约 −14.07 收窄到 −8.08 百万美元，仍有缺口。带着这个结果去调研，接下来就知道该追问计费单价、电费还是付款进度。点击变动明细能看到本轮究竟改了哪个输入。
+
+![利用率敏感性试算，列出基准值、两种情景、变动金额与输入单元格](docs/public/images/zh-CN/inputs.jpg)
+
+## 与 Agent 协作
+
+### 让它自己找模型，再临时换一个判断标准
+
+配置好[研究服务和模型凭据](docs/public/quickstart.zh-CN.md#发起研究)后，在示例项目中新建普通会话，允许访问工作簿。可以先只问业务问题，不附工作表、公式或答案。
+
+> 找一下项目里之前做的 Amazon 现金流模型。比较两组改法过去七个季度的表现，告诉我原版和修改版的平均绝对误差。先别改文件。
+
+当活动记录显示已找到工作簿时，使用 **补充指令**。如果已经回答完，直接追问。
+
+> 这次给资金团队用，他们最怕低估大额缺口。再比较一下均方根误差，算出最差一季多错了多少钱。你建议保留哪版？
+
+汇报会出现在会话中，工具动作可展开检查。对有工作簿依据的段落或表格行，点开 **同值线索**，核对已读版本、工作表和单元格。相同数值可能有多种含义，引用仍需核对期间和公式。若希望实际落地改法，可明确要求在独立副本上修改和回测，并检查新版本。
+
+[查看真实 DeepSeek Flash 会话中的中途补充](docs/public/images/amazon-steering.png) · [查看一次额外计算失败的记录](docs/public/images/amazon-decision.png)
+
+### 到底该保留哪一个版本
+
+这次回放读取 [13 个季度的公开输入](examples/amazon-cash/quarters.csv)，用前六季建立起点，随后逐季预测 2025 年第一季度至 2026 年第三季度。每次计算只向预测函数传入此前季度的数据。
+
+| G 方案 · 百万美元 | 原版 | 修改版 | 谁占优 |
+| --- | ---: | ---: | --- |
+| 平均绝对误差 MAE | 5,489.21 | 5,313.68 | 修改版 |
+| 均方根误差 RMSE | 8,701.60 | 8,800.70 | 原版 |
+| 最差单季绝对误差 | 21,199.50 | 21,872.00 | 原版 |
+
+在误差最大的 2026 年第三季度，原版预测 `N7` 为 −13,637.5，修改版 `N9` 为 −12,965。两版都低估了缺口。与实际值 `N5` 比较，修改版多错了 **672.5 百万美元**。
+
+如果资金团队更关心大额缺口，可以保留原版 G。若目标是降低一般季度的平均误差，修改版仍值得继续跟踪。把两个意见并排留在项目里，下次复核时就不必靠记忆猜测当时的选择。
+
+![跟踪与复盘中保留原版理由，也保留支持修改版的独立意见](docs/public/images/zh-CN/tradeoff.jpg)
+
+这组结果证明了给定输入下的计算可以复现。七个季度不足以证明未来表现。真实会话曾出现基准识别错误和额外计算失败。[技术报告](docs/public/research-verification.zh-CN.md)记录了可验证的部分、失败案例和下一次检验条件。
+
+### 更长的研究如何分工
+
+| 工作方式 | 适用场景 | 研究员可以控制什么 |
+| --- | --- | --- |
+| 普通会话 | 核对一笔数、找到旧模型、追问结论 | 附件、项目历史范围、工作簿权限、中途补充 |
+| 个人研究 | 多轮取证，形成可追溯的长文 | 研究问题、允许的资料、模型、预算和结果复核 |
+| 多角色研究 | 分开搜集证据、提出异议、汇总成稿 | 按部署启用的角色分工、来源和版本、最终采纳 |
+
+上面的 Amazon 会话使用普通会话。多角色流程需要额外配置。研究记忆可以保留重要判断、已采纳观点和待跟踪问题。新会话是否能查到旧内容，还取决于项目范围、复用设置和权限。[个人研究](docs/public/personal-research.zh-CN.md) · [研究服务](deploy/agent_server/README.md)
+
+## 研究交付
+
+### 把决定写成一页短评
+
+在文档编辑器里写清楚本次建议、关键数字、最有力的反对理由和下一次改判条件。支持标题、表格、图片和版本保存。写给资金团队的第一句可以直接说明，暂时沿用原版，下季继续对照两版的缺口误差。
+
+![Amazon 现金流复核短评，文档与项目内其他成果可一起查看](docs/public/images/zh-CN/memo.jpg)
+
+### 给周会留一张能追问的图表
+
+在汇报页上把三个指标放在一起，读者能看到两个版本各自的优势。演讲备注里写明单位和来源，导出后还可以在 PowerPoint 里继续编辑。
+
+![可编辑的汇报页比较平均误差、均方根误差和最差季度](docs/public/images/zh-CN/briefing.jpg)
+
+### 交付后，保留下次能接手的版本
+
+从 **文件与成果** 找到工作簿、短评和演示文稿。任务中使用 **打包交付**，将选定的 Office 文件、交接清单和版本信息下载到本地。下一次财报发布，先打开上次的反方意见和验证条件，再决定哪些数、哪些段落需要更新。
+
+![项目的文件与成果，工作簿、研究短评和汇报材料保存在同一个项目](docs/public/images/zh-CN/library.jpg)
+
+[文档、工作簿与演示文稿](docs/public/analyst-workspace.zh-CN.md) · [交付与发布](docs/public/publishing.zh-CN.md) · [完整图文导览](docs/public/tour.zh-CN.md)
+
+## 部署与开发
+
+### 安装到哪一步，能做什么
+
+| 想使用的能力 | 需要准备 |
 | --- | --- |
-| 在示例里改公式、看结果 | 基础工作台即可。行业周会展示的个人项目不随安装导入 |
-| 让 Agent 找模型、读公式、接受中途补充 | [启用原生研究服务](docs/public/quickstart.zh-CN.md#发起研究)，配置 LangSmith 和模型凭据，授予工作簿访问权限。此权限含另存副本。调用可能发送授权材料并产生费用 |
-| 查找资料、运行多角色研究 | [准备授权资料与索引](docs/public/quickstart.zh-CN.md#知识库与检索配置)，按需配置[组织服务和预算](apps/workbench/README.md)。上面的 Amazon 示例使用普通会话 |
+| 复算公开案例 | Git、Python 3.10+ 和仓库中的 CSV |
+| 本地项目、模型与编辑器 | [Docker Compose 基础部署](docs/public/quickstart.zh-CN.md#启动工作台) |
+| 新建真实研究 | [原生研究服务](docs/public/quickstart.zh-CN.md#发起研究)、LangSmith 凭据、模型连接和可用额度 |
+| 私人资料或组织知识库 | [授权材料与检索索引](docs/public/quickstart.zh-CN.md#知识库与检索配置)，按需配置向量模型和重排模型 |
+| 多人协作 | [身份服务、HTTPS 和组织项目权限](apps/workbench/README.md) |
 
-## 给开发者
+**自托管时请留意数据去向。** 模型请求可能将授权的内容发送给你选择的服务商并产生费用。接入前请检查服务地址、资料范围和预算。项目示例不含私人资料、商业行情订阅、向量库或模型额度。工作簿访问权限包含另存副本的能力。
 
-React 与 TypeScript 提供可编辑工作台，Python API 串联资料与计算，Java 和 PostgreSQL 管理项目权限及版本，LangGraph 执行研究会话。查看[系统架构](docs/public/architecture.zh-CN.md)、[工具与数据治理](docs/public/tool-data-governance.zh-CN.md)、[回归检查](tests/contracts/)和[全部文档](docs/README.md)。
+### 系统如何工作
 
-如果想在下次财报季再用这套方法，可以 **Star** 收藏。遇到结果不一致，请在 [Issues](https://github.com/William-Huang274/FIN_Insight_Agent/issues) 附上运行命令、版本和脱敏后的差异。请勿上传密钥或私有工作簿。
+| 层次 | 主要职责 |
+| --- | --- |
+| React + TypeScript | 中文和英文界面、研究项目、文档、电子表格和汇报页 |
+| Python API | 资料访问、模型工具、财务口径、计算和引用回查 |
+| Java + PostgreSQL | 项目访问控制、来源版本和持久化 |
+| LangGraph | 研究任务、检查点、工具调用和分工执行 |
+
+[系统架构](docs/public/architecture.zh-CN.md) · [工具与数据治理](docs/public/tool-data-governance.zh-CN.md) · [前端与部署说明](apps/workbench/README.md) · [工程验证](tests/contracts/) · [全部文档](docs/README.md)
+
+## 常见问题
+
+**我只想看看产品，需要先购买模型额度吗？**
+
+可以免费在本地回放案例，或者启动基础工作台打开示例。只有你启用需要外部服务的能力时，才需要对应的账户和凭据。
+
+**为什么我刚装好，看不到视频里的全部资料？**
+
+开箱示例包含 Amazon 的历史数据和公式。行业研究、归档资料、会话、反方意见和交付页都是项目内容。可以按上面的步骤创建自己的版本。
+
+**我可以拿回自己的工作成果吗？**
+
+可以导出 Word、Excel 和 PowerPoint 文件。保留原件，交付前用常用的 Office 软件核对公式、图表和排版。
+
+## 参与项目
+
+欢迎带着一个可以复现的研究问题来试用。发现公式差异、引用跳错位置、英文标签不自然，或部署说明漏了一步，请在 [Issues](https://github.com/William-Huang274/FIN_Insight_Agent/issues) 附上版本、操作步骤、期望结果和脱敏后的实际结果。请勿上传密钥、私有工作簿或客户资料。
+
+如果你想在下一次财报季继续用这套方法，欢迎 **Star** 收藏。开发前可先读 [贡献指南](AGENTS.md)。

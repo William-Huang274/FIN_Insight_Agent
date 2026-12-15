@@ -1,5 +1,7 @@
 # Installation and use
 
+Open [Projects in English](http://127.0.0.1:8765/workspace/projects?lang=en) or [in Chinese](http://127.0.0.1:8765/workspace/projects?lang=zh-CN) after startup. On the first visit the workbench follows the browser’s first supported language. Save your work before switching languages at the bottom of the sidebar. Switching reloads the page and saves the preference in this browser. It leaves your files, conversations and source text intact. Provider responses and some server notices may still use their original language.
+
 Open a personal project from the sidebar to see its research desk. Expand the project to resume a conversation or select the adjacent plus sign to start one. The plus sign inside the composer lets you inspect and attach specific versions of saved excerpts, questions and scenarios. Review each turn's public actions and open available source records inline. Older actions with ambiguous ownership remain separate. The [project guide in Chinese](project-work.zh-CN.md) covers access, versions and the cash coverage calculation.
 
 The report-session workbench opens on a regional market monitor. Quotes may be delayed. Check each source, time and unit. In the knowledge library, open a public document beside a personal project file and select an underlined amount to locate matching text. Verify the period and units before using a match. See the [workbench guide](../../apps/workbench/README.md) for data sources, component attribution and local review settings.
@@ -24,13 +26,13 @@ python scripts/deployment/initialize.py
 docker compose -f compose.yaml -f deploy/network-subnet.yaml up -d --build --wait
 ```
 
-Open [Projects](http://127.0.0.1:8765/workspace/projects) to create a project. The default listener is on loopback. Keep the generated secrets with the database and storage backups.
+Open [Projects](http://127.0.0.1:8765/workspace/projects?lang=en) to create a project. The default listener is on loopback. Keep the generated secrets with the database and storage backups.
 
-On the project home page, open **我的研究** to organize subjects, **工作计划** for assignments, **文件与成果** to edit deliverables, or **跟踪与复盘** to compare forecasts with actuals. Use **打包交付** in an assignment to download selected Office files, an editable handoff list and a version manifest in a local ZIP. See the [analyst workflow](analyst-workspace.zh-CN.md) and [spreadsheet and Excel compatibility notes](analyst-sheets.zh-CN.md) in Chinese.
+On the project home page, open **My research** to organize subjects, **Work plan** for assignments, **Files & reports** to edit deliverables, or **Tracking & review** to compare forecasts with actuals. Use **Package for delivery** in an assignment to download selected Office files, an editable handoff list and a version manifest in a local ZIP. See the [analyst workflow](analyst-workspace.zh-CN.md) and [spreadsheet and Excel compatibility notes](analyst-sheets.zh-CN.md) in Chinese.
 
 ## Recovering a browser session
 
-If model or budget lookup is temporarily unavailable, keep the tab open. A visible tab retries the read with increasing delays of up to one minute. Select **重新核对额度** to check immediately. This preserves the draft and never replays a message, research run or settings change. For an explicit access denial, check the account and project.
+If model or budget lookup is temporarily unavailable, keep the tab open. A visible tab retries the read with increasing delays of up to one minute. Select **Recheck budget** to check immediately. This preserves the draft and never replays a message, research run or settings change. For an explicit access denial, check the account and project.
 
 Leave the tab open during a connection problem. The workspace checks the session again and covers private content if it cannot confirm the account. A failed request does not automatically resend a message or restart research.
 
@@ -49,13 +51,13 @@ uv run --locked --extra workbench-auth python scripts/deployment/initialize_iden
 docker compose --env-file .env --env-file .secrets/identity/identity.env -f compose.yaml -f deploy/identity/compose.identity.yaml up -d --build --wait
 ```
 
-**Start native research.** Set `LANGSMITH_API_KEY` in the private deployment `.env`. Save an official DeepSeek connection under **账号与设置 → API 连接** and confirm **用于个人研究**, or use **个人模型密钥**. Optional HTTPS base URLs and a server proxy can be set with `FINSIGHT_PROVIDER_ENDPOINTS` and `FINSIGHT_MODEL_HTTPS_PROXY` in the private deployment environment. Personal chat trials, vector comparisons and reranking tests bill the selected provider directly. They do not switch the published retrieval index. See [provider connections and limits (Chinese)](model-access.zh-CN.md). For a single local user, run the following command.
+**Start native research.** Set `LANGSMITH_API_KEY` in the private deployment `.env`. Save an official DeepSeek connection under **Account & settings → API connections** and confirm **For personal research**, or use **Personal model key**. Optional HTTPS base URLs and a server proxy can be set with `FINSIGHT_PROVIDER_ENDPOINTS` and `FINSIGHT_MODEL_HTTPS_PROXY` in the private deployment environment. Personal chat trials, vector comparisons and reranking tests bill the selected provider directly. They do not switch the published retrieval index. See [provider connections and limits (Chinese)](model-access.zh-CN.md). For a single local user, run the following command.
 
 ```sh
 docker compose -f compose.yaml -f deploy/agent_server/compose.native.yaml up -d --build
 ```
 
-**If sign-in is enabled**, use the combined command below and open **新建个人研究** from the HTTPS workbench. Keep the same environment files, overlays and Compose project on subsequent starts.
+**If sign-in is enabled**, use the combined command below and open **New research** from the HTTPS workbench. Keep the same environment files, overlays and Compose project on subsequent starts.
 
 ```sh
 docker compose --env-file .env --env-file .secrets/identity/identity.env -f compose.yaml -f deploy/agent_server/compose.native.yaml -f deploy/identity/compose.identity.yaml up -d --build --wait
@@ -87,7 +89,7 @@ Mount the FinancialFilings key as a read-only file at `/run/secrets/financialfil
 
 ## Knowledge base and retrieval setup
 
-Start with keyword retrieval. Enable the identity and native services and apply the [organization retrieval Compose configuration](../../deploy/organization/README.md). Sign in, publish a project document version to an authorized organization space, link it to the project and select it on a research input sheet. Prepare the execution, open **检索本次研究资料**, search for a phrase in the file and select **读取原文**. BM25 reads the bound text without external retrieval requests. For a missing search box, check the retrieval overlay and execution preparation. For zero hits, check the selected version and whether its text is searchable. Project text lookup does not cover text inside images or scanned pages.
+Start with keyword retrieval. Enable the identity and native services and apply the [organization retrieval Compose configuration](../../deploy/organization/README.md). Sign in, publish a project document version to an authorized organization space, link it to the project and select it on a research input sheet. Prepare the execution, open **Search this research's materials**, search for a phrase in the file and select **Read original text**. BM25 reads the bound text without external retrieval requests. For a missing search box, check the retrieval overlay and execution preparation. For zero hits, check the selected version and whether its text is searchable. Project text lookup does not cover text inside images or scanned pages.
 
 For hybrid retrieval, export the authorized inputs, prepare document vectors, publish and register the index, then select it on a new sheet. For new query embeddings, set `FINSIGHT_ORGANIZATION_QUERY_EMBEDDING=qwen` and `QWEN_API_KEY` in the private deployment environment. Complete chunk releases also support `FINSIGHT_ORGANIZATION_RERANK=qwen`. Apply these settings with the guide's `fin up -d` command. Embeddings send input text to the provider; reranking sends the query and authorized candidates. These operations may incur fees. Uploading a file does not itself purchase embeddings. [Index publication commands](../../deploy/organization/README.md#publish-a-release)
 

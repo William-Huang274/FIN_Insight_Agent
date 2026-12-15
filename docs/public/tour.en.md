@@ -8,7 +8,7 @@ Why did we reject that forecast last quarter? If a new filing changes our view, 
 
 FinSight is a self-hosted workbench for analysts. Keep filings, editable workbooks, dissenting views and deliverables in one project. Give an agent access to selected research, redirect it mid-run and inspect the source version behind an answer. Reopen that decision when the next disclosure arrives.
 
-[![In the presentation editor, an analyst explains why two capacity announcements cannot be added together.](../../docs/public/images/brief-deck.jpg)](../../docs/public/analyst-workspace.zh-CN.md)
+[![In the presentation editor, an analyst explains why two capacity announcements cannot be added together.](../../docs/public/images/en/sector-deck.jpg)](../../docs/public/analyst-workspace.zh-CN.md)
 
 | Your assignment | Start here | What you keep |
 | --- | --- | --- |
@@ -23,11 +23,11 @@ FinSight is a self-hosted workbench for analysts. Keep filings, editable workboo
 
 > A customer is buying more TPUs. Is its incumbent GPU supplier losing business?
 
-These screenshots illustrate an analyst’s workflow using an existing project. The interface shown is in Chinese. The example project history is private and excluded from the installation.
+These screenshots illustrate an analyst’s workflow using an existing project. The training scenario is fictional. Its screenshots show the English interface. The base installation lets you create a project of your own.
 
 Create a thematic assignment under the work plan. Specify who needs the answer, when it is due and what would make it useful. Ask for a conclusion, the strongest competing explanation and a condition that could change the view. Connect the work to the customer, supplier and technology so a colleague can find it from any of those starting points.
 
-![A brief with a named audience, research question and delivery criteria](../../docs/public/images/brief-assignment.jpg)
+![The assignment records the research question and tracks progress on a delivery checklist](../../docs/public/images/en/sector-work.jpg)
 
 ### Separate two claims before weighing the evidence
 
@@ -40,7 +40,7 @@ Attach each disclosure to the relevant section. Keep its publication date, versi
 
 Record the competing explanation as a disagreement. Leave the status open when the evidence is inconclusive. Save the next verification step alongside the view so another analyst can pick it up.
 
-![An analyst records the alternative explanation and sets a condition for revision](../../docs/public/images/brief-judgment.jpg)
+![A saved review item explains how overlapping announcements can lead to double counting](../../docs/public/images/en/sector-claim.jpg)
 
 ### A short brief for the meeting
 
@@ -56,7 +56,7 @@ Turn selected sections into a draft, check the nearby citations, and revise a pa
 
 Find the prior view by question and start a follow-up from its saved version. Keep the original test. If the announcement only changes planned capacity, update that observation and leave migration open.
 
-![The follow-up starts with a specific earlier judgment and verification condition](../../docs/public/images/brief-next.jpg)
+![The project overview collects open work, a briefing, notes and a model](../../docs/public/images/en/sector-home.jpg)
 
 Project records, summaries authorized for AI reuse and actual tool reads are separate. Sharing a summary does not automatically grant access to the underlying workbook. [Project workflow, in Chinese](../../docs/public/analyst-workspace.zh-CN.md)
 
@@ -64,7 +64,7 @@ Project records, summaries authorized for AI reuse and actual tool reads are sep
 
 ### Would you accept a 3.2% drop in average error?
 
-[![Average error improves while the metric that penalizes large misses goes up](../../docs/public/images/brief-scores.jpg)](../../examples/amazon-cash/README.en.md)
+[![Average error improves while the metric that penalizes large misses goes up](../../docs/public/images/en/briefing.jpg)](../../examples/amazon-cash/README.en.md)
 
 You cover Amazon’s expansion spending. The model estimates consolidated operating cash flow less gross cash purchases of property and equipment. This measure cannot isolate returns on AI spending. A colleague proposes two changes.
 
@@ -81,7 +81,7 @@ In a recorded DeepSeek Flash run on a fresh installation, the analyst created th
 
 The analyst then asked about the worst cash shortfall while the run was in progress.
 
-![A researcher changes the decision criterion while an agent is checking a workbook](../../docs/public/images/amazon-steering.png)
+[Original DeepSeek Flash session with the mid-run instruction (Chinese)](../../docs/public/images/amazon-steering.png)
 
 Mean absolute error improved, but the metric that penalizes larger errors rose. Inspect the worst quarter separately.
 
@@ -91,11 +91,11 @@ Mean absolute error improved, but the metric that penalizes larger errors rose. 
 | Root mean square error | 8,701.60 | 8,800.70 |
 | Absolute error in 2026 Q3 | 21,199.50 | 21,872.00 |
 
-![Workbook evidence with the original forecast, revision and actual value](../../docs/public/images/workbook-proof.png)
+![The cash flow calculation in N5 traces to two source inputs with the same quarter, unit and accession number.](../../docs/public/images/en/filing.jpg)
 
 ### Follow the recommendation to three cells
 
-The agent favored original G. Open the matching-value hint (同值线索) and check version 1 of the Cash sheet. Actual N5 was −34,837, original N7 was −13,637.5 and revised N9 was −12,965 in USD millions.
+The agent favored original G. Open the **Matching values** shortcut and check version 1 of the Cash sheet. Actual N5 was −34,837, original N7 was −13,637.5 and revised N9 was −12,965 in USD millions.
 
 - The original underestimated the shortfall by 21,199.5. The revision missed by 21,872. The additional miss was **$672.5 million**.
 - Keep the revision as a candidate if routine absolute error matters most. For a team unwilling to accept a larger single-quarter miss, this replay favors the original.
@@ -160,9 +160,9 @@ python scripts/deployment/initialize.py
 docker compose up -d --build --wait
 ```
 
-Open [Projects](http://127.0.0.1:8765/workspace/projects). In the Chinese UI, choose **开始研究 · 示例和运行设置 → 打开 Amazon 示例**. Select cells in rows 7 and 9 to inspect the formulas and compare rows 18 and 19. No model calls are needed.
+Open [Projects](http://127.0.0.1:8765/workspace/projects?lang=en). Choose **Get started · Example and setup → Open Amazon example**. Select cells in rows 7 and 9 to inspect the formulas and compare rows 18 and 19. No model calls are needed.
 
-![The four forecasts and the seven evaluation quarters](../../docs/public/images/amazon-sheet.png)
+![The four forecasts and the seven evaluation quarters](../../docs/public/images/en/formula.jpg)
 
 ### 3 · Ask the agent to locate the workbook
 
@@ -170,6 +170,6 @@ Follow the [native service setup](../../docs/public/quickstart.en.md). Configure
 
 > Find the Amazon workbook in this project. Compare mean absolute error for the two formula revisions without modifying the file.
 
-After the search, use **补充指令** to ask about the largest shortfall. If the answer has already arrived, send a follow-up. [See the complete example](../../examples/amazon-cash/README.en.md).
+After the search, use **Additional instructions** to ask about the largest shortfall. If the answer has already arrived, send a follow-up. [See the complete example](../../examples/amazon-cash/README.en.md).
 
 [Quickstart](../../docs/public/quickstart.en.md) · [Team deployment](../../apps/workbench/README.md) · [Documentation](../../docs/README.md)

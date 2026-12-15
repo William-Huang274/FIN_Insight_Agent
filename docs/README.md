@@ -1,5 +1,7 @@
 # FinSight 文档 · Documentation
 
+[简体中文与 English 界面设置 · Interface languages](../apps/workbench/README.md#interface-languages) · [中文图文导览](public/tour.zh-CN.md) · [Illustrated walkthrough](public/tour.en.md)
+
 第一次访问，可从[中文产品导览](../README.md)或 [English overview](../README.en.md) 看一次研究如何从原始披露走到可核对的判断。以下按要完成的任务选入口。
 
 | 我想做什么 / Task | 从哪里开始 / Guide |

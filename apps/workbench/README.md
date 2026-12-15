@@ -1,5 +1,13 @@
 # Workbench
 
+## Interface languages
+
+Use the sidebar switch or open a workbench link with `?lang=en` or `?lang=zh-CN`. Save edits first. A language link takes precedence over a saved preference and the browser’s language list. The fallback is Simplified Chinese. A top-level visit with a supported language saves it in local storage if available. The switch navigates to the current URL with the language changed.
+
+[Bootstrap](frontend/vite/src/bootstrap.ts) loads the [English catalog](frontend/vite/src/i18n/en.json) on demand before building menus. For new interface copy, call `uiText("已保存")` or `uiText("共 {0} 项", count)` and provide an English value under the same key with matching placeholders. Keep document text, generated research, identifiers, parser tokens, formulas, API values and stored names outside the catalog. The browser does not contact a translation service. Some server and provider messages can retain their source language.
+
+From `apps/workbench/frontend`, run `npm ci` and `npm run build`. With the Playwright Chromium browser installed, run `node --test tests/language.test.mjs` for catalog checks and an English browser session that switches to Chinese while retaining project text. To use installed Edge, set `FINSIGHT_TEST_BROWSER=msedge` in the test environment.
+
 The project workspace supports versioned questions, models, forecasts and methods. See the [ongoing research walkthrough](../../docs/public/ongoing-research.zh-CN.md) for the personal and organization flows, spreadsheet limits and optional recall configuration.
 
 See [个人研究和资料库](../../docs/public/personal-research.zh-CN.md) for navigation, drafts, live activity and historical reports.
